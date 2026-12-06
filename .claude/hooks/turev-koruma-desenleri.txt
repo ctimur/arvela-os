@@ -1,0 +1,6 @@
+# karar<TAB>regex<TAB>açıklama — Arvela OS
+ask	git[[:space:]]+push[^|;&]*[[:space:]](origin[[:space:]]+)?(HEAD:)?main([[:space:]]|$)	main'e doğrudan gönderim yok. Değişiklik PR olarak açılır ve Arvela OS Forge ekranında Yönetici onayıyla yayına girer.
+ask	(pulls/[0-9]+/merge|gh[[:space:]]+pr[[:space:]]+merge)	PR'ı birleştirmek Forge onayını atlar. Yalnız Yönetici açıkça izin verdiyse onaylayın.
+ask	arvela-src[^|;&]*(delete|remove|rm|down)|(delete|remove|rm|down)[^|;&]*arvela-src	arvela-src-NN projeleri/diski silinmemeli (README: kaynak disk onlara bağlı).
+ask	(psql|pg_dump|pg_restore)[^|;&]*(drop[[:space:]]|truncate[[:space:]]|delete[[:space:]]+from|--clean)	Veritabanında silme/temizleme komutu; canlı Arvela OS verisi olabilir.
+ask	(cat|less|more|head|tail)[[:space:]][^|;&]*\.env([[:space:]]|$)	.env sır içerir. Bu depo HERKESE AÇIK: içerik çıktıya, commit'e, PR'a yazılmamalı.
