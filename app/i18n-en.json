@@ -1261,5 +1261,13 @@
 "Aylık hizmet: kitap, aşamalar ve aşama sorumluları yeni dönem projesine taşınır; bu proje olduğu gibi kalır.": "Monthly service: the playbook, stages and stage owners carry over to the new period project; this project stays as it is.",
 "Sonraki ayı başlat": "Start next month",
 "Ekip üyesi": "Team member",
-"ödenen faturalar": "paid invoices"
+"ödenen faturalar": "paid invoices",
+"Künye": "Masthead",
+"Editoryal: yıllık rapor gibi okunur. Kutular yerine mürekkep çizgileri, büyük başlıklar, numaralı dizin menüsü, keskin köşeler. Açık ve koyu mod; mobilde soldan açılan menü.": "Editorial: reads like an annual report. Ink rules instead of boxes, large headings, a numbered index menu, sharp corners. Light and dark mode; slide-in menu on mobile.",
+"Vurgu rengi (etkin öğe, alt çizgiler)": "Accent colour (active item, underlines)",
+"Bölüm çizgileri": "Section rules",
+"Kalın (2 px)": "Bold (2 px)",
+"İnce (1 px)": "Thin (1 px)",
+"Menü grup numaraları": "Menu group numbers",
+"Göster (01, 02…)": "Show (01, 02…)"
 }

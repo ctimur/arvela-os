@@ -123,6 +123,54 @@ input:focus,select:focus,textarea:focus{border-color:${a.fill};box-shadow:0 0 0 
       return css;
     },
   },
+  kunye: {
+    name: 'Künye',
+    desc: 'Editoryal: yıllık rapor gibi okunur. Kutular yerine mürekkep çizgileri, büyük başlıklar, numaralı dizin menüsü, keskin köşeler. Açık ve koyu mod; mobilde soldan açılan menü.',
+    swatch: ['#F7F4EE', '#141A22', '#B08433', '#E2BE7A'], dark: true,
+    options: {
+      vurgu: { label: 'Vurgu rengi (etkin öğe, alt çizgiler)', type: 'color', values: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.label])), colors: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.fill])), default: 'altin' },
+      cizgi: sel('Bölüm çizgileri', { kalin: 'Kalın (2 px)', ince: 'İnce (1 px)' }, 'kalin'),
+      numara: sel('Menü grup numaraları', { goster: 'Göster (01, 02…)', gizle: 'Gizle' }, 'goster'),
+      yogunluk: sel('Yoğunluk', { rahat: 'Rahat', sik: 'Sıkı' }, 'rahat'),
+    },
+    css: (o) => {
+      const a = ACCENTS[o.vurgu] || ACCENTS.altin; const w = o.cizgi === 'ince' ? 1 : 2;
+      // --rule: bölüm çizgisi rengi (açıkta Ink, koyuda Champagne). Koyu kurallar DARK_CSS'ten sonra da geçerli kalsın diye :root ile güçlendirilir.
+      const darkVars = `--paper:#0B0D12;--rule:#E2BE7A;--acc-k:#E2BE7A`;
+      let css = `:root{--rule:#141A22;--acc-k:${a.text};--r-card:0px}
+html[data-mode=koyu]:root{${darkVars}}@media (prefers-color-scheme:dark){html[data-mode=sistem]:root{${darkVars}}}
+body{background:var(--paper)}
+h1{font-size:40px;line-height:1.1;letter-spacing:-.6px}.page-head h1{font-size:40px}
+.eyebrow,.insp h2,.sechead h2,th{font:600 11px/1.3 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--stone)}
+.sechead{border-bottom:${w}px solid var(--rule);padding-bottom:8px;margin-bottom:0}.sechead+.rows,.sechead+.card,.sechead+.tbl table{border-top:0}
+.card,.act{background:transparent;border:0;border-top:${w}px solid var(--rule);border-radius:0;box-shadow:none;padding:18px 0}.act.hero{border:0;border-top:${w}px solid var(--rule);background:transparent}
+.card .card{border-top-width:1px;border-top-color:var(--line3)}
+.rows{background:transparent;border:0;border-top:${w}px solid var(--rule);border-radius:0}.rows .rh{background:transparent;padding-left:0;padding-right:0}
+.r{background:transparent;padding-left:4px;padding-right:4px}.r.nt:hover,.r:hover{background:var(--soft)}
+.kpi{background:transparent;border:0;border-top:${w}px solid var(--rule);border-bottom:1px solid var(--line3);border-radius:0}.kpi>div{padding:16px 18px 16px 0;border-left:0;margin-left:0}.kpi>div+div{padding-left:18px;border-left:1px solid var(--line3)}
+.kpi b,.stat{font:500 32px/1.1 Poppins,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+table,.tbl{background:transparent;border:0;border-radius:0}table{border-top:${w}px solid var(--rule)}th{background:transparent;border-bottom:1px solid var(--rule)}td{font-variant-numeric:tabular-nums}
+.stepper{background:transparent;border:0;border-top:${w}px solid var(--rule);border-radius:0;padding:18px 0 12px}.stepper i{border-radius:2px}.stepper li.done::before{background:var(--rule)}
+.insp{background:transparent;border-left:1px solid var(--line3)}
+button,.btn,input,select,textarea,.tb-search,.info-btn,.seg,.viewseg,.fseg,.badge,.tb-menu,.cmdk,.flash,.err,.callout,.brief,.summary,.kcol,.kcard,.later-row,.pulse{border-radius:2px}
+.seg button,.viewseg a,.fseg button{border-radius:0}.seg,.viewseg,.fseg{background:transparent;padding:0;gap:0;border:0;border-bottom:1px solid var(--line3)}.fseg button[aria-pressed=true]{background:transparent;box-shadow:inset 0 -2px 0 var(--acc-k);color:var(--ink)}.seg button.on,.viewseg a.on{background:transparent;box-shadow:inset 0 -2px 0 var(--acc-k);color:var(--ink)}
+.badge{text-transform:none;letter-spacing:0;font-size:12px}
+.topbar{background:var(--paper);border-bottom:1px solid var(--rule)}.tb-search{background:transparent}
+a{text-underline-offset:3px}:focus-visible{outline:2px solid var(--acc-k);outline-offset:2px}input[type=radio],input[type=checkbox]{accent-color:${a.fill}}
+.ng-h{letter-spacing:.14em}.side .side-nav a.on{box-shadow:inset 2px 0 0 var(--acc-k)}
+.grid:has(> .card > .stat){background:transparent;border:0;border-top:${w}px solid var(--rule);border-bottom:1px solid var(--line3);border-radius:0}.grid:has(> .card > .stat)>.card{border-top:0;padding:16px 18px}
+.flowbar,.guide.in-insp>div,.insp .flowbar{border-radius:2px}
+@media (max-width:900px){h1,.page-head h1{font-size:30px}}@media (max-width:520px){.kpi b,.stat{font-size:24px}}`;
+      if (o.numara !== 'gizle') css += `.side-nav{counter-reset:ng}.ng-h{justify-content:flex-start}.ng-h svg{margin-left:auto}.ng-h::before{counter-increment:ng;content:counter(ng,decimal-leading-zero);font:500 12px Poppins,sans-serif;letter-spacing:0;color:var(--acc-k)}`;
+      css += lightOnly(`.side{background:#F2EEE5;color:var(--ink);border-right:1px solid var(--line3)}.side .brand{color:var(--ink)}.side .brand span{color:${a.text}}
+.side .side-nav a{color:#3C3A33;border-radius:0}.side .side-nav a:hover{background:#EAE5DA;color:var(--ink)}.side .side-nav a.on{background:transparent;color:var(--ink);font-weight:600;box-shadow:inset 2px 0 0 ${a.fill}}.side .side-nav a.on svg{color:${a.text}}
+.ng-h{color:#5E5849}.ng-h:hover{background:#EAE5DA;color:var(--ink)}.side .who{border-top-color:var(--line3);color:var(--stone)}.side .who strong{color:var(--ink)}
+.side .btn-out{color:var(--ink);border-color:var(--line3)}.side .lang.dark{border-color:var(--line3)}.side .lang.dark button{color:#5E5849}.side .lang.dark button.on{color:#0B0D12}.side .side-x{border-color:var(--line3);color:var(--ink)}.side .side-nav{scrollbar-color:#D8D1C3 transparent}
+button.gold,.btn.gold{background:var(--ink);color:#E2BE7A;border-color:var(--ink)}button.gold:hover,.btn.gold:hover{background:#2A2F38;color:#F3E6CC}`);
+      if (o.yogunluk === 'sik') css += `.page-main{gap:16px}.card,.act{padding:12px 0}th,td{padding:8px 12px}.r{padding-top:10px;padding-bottom:10px;min-height:52px}.kpi>div{padding-top:12px;padding-bottom:12px}.insp{gap:16px;padding:18px}`;
+      return css;
+    },
+  },
 };
 
 export const DEFAULT_THEME = 'atlas';
