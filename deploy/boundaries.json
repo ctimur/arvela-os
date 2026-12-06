@@ -107,7 +107,8 @@
   "    await put(a, 'lead_months', clampMonths(b.lead_months, DEFAULTS.lead_months)); await put(a, 'audit_months', clampMonths(b.audit_months, DEFAULTS.audit_months)); await put(a, 'auto', b.auto ? '1' : '0');"
  ],
  "themes.js": [
-  "      if (o.menuGrup === 'acik') css += `.ng-h{pointer-events:none}.ng-h svg{display:none}.ng.shut .ng-b{grid-template-rows:1fr;opacity:1}.ng.shut .ng-i a{visibility:visible}`;"
+  "      if (o.hareket === 'azalt') css += `*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}`;",
+  "      vurgu: { label: 'Vurgu rengi (etkin öğe, alt çizgiler)', type: 'color', values: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.label])), colors: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.fill])), default: 'altin' },"
  ],
  "ext-settings.js": [],
  "ext-playbooks.js": [
