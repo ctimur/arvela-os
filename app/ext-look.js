@@ -110,6 +110,11 @@ main.has-insp{display:grid;grid-template-columns:minmax(0,1fr) var(--insp-w,360p
 th button.sort{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px}th button.sort:focus-visible{outline:2px solid var(--champ);outline-offset:2px}th button.sort::after{content:"↕";opacity:.35;font-size:11px}th[aria-sort=ascending] button.sort::after{content:"↑";opacity:1}th[aria-sort=descending] button.sort::after{content:"↓";opacity:1}
 .viewseg{display:inline-flex;gap:4px;background:var(--sand);padding:4px;border-radius:12px;max-width:100%;overflow-x:auto;scrollbar-width:none}.viewseg a{flex:none}.viewseg a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9px;color:var(--ink2);text-decoration:none;font-size:14px;font-weight:500}.viewseg a.on{background:var(--surf);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(20,26,34,.12)}
 .ptbl-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tbar select{max-width:100%}
+@media (max-width:900px){.tb-brand{min-width:0;overflow:hidden;white-space:nowrap;flex:0 1 auto}.tb-new>summary{min-height:44px}.tb-menu a{min-height:44px}
+.tbar select,.tbar input[type=search]{min-height:44px}.r .ra .btn{min-height:44px}.seg button,.fseg button,.viewseg a{min-height:44px}details.card>summary{min-height:44px;padding-block:10px;box-sizing:border-box}}
+@media (max-width:380px){.topbar{gap:4px}.tb-brand span{display:none}}
+@media (max-width:520px){.kpi{grid-template-columns:1fr 1fr}.kpi>div:nth-child(n+3){border-top:1px solid var(--line2)}.kpi>div:nth-child(odd){border-left:0;margin-left:0}}
 `;
 
 const VARS = '--paper:#0E1116;--surf:#161A21;--soft:#1B2029;--gold-soft:#231E14;--sand:#1D222B;--chip:#262C36;--line:#272D37;--line2:#20262F;--line3:#3A414D;--ink:#ECEEF1;--ink2:#C4C9D1;--stone:#9EA6B2;--stone2:#9EA6B2;--acc-t:#E2BE7A;--ok-bg:#1A2C20;--ok-t:#93CFA0;--warn-bg:#2D2514;--warn-t:#E9C886;--bad-bg:#34211C;--bad-t:#F4A48E;--bad-line:#5C3328;--gold-line:#4A3E22;--track:#2A303A;--dot:#4A5260;--champ-l:#2A2315;--btn:#E2BE7A;--btn-t:#0B0D12;--btn-h:#ECCB8E;--graphite:#2A2F38;--night:#0A0C10;--ok:#7FBF8E;--bad:#F08A62;color-scheme:dark';

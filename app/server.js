@@ -21,7 +21,7 @@ import { registerDecisions, migrateDecisions, parseMultipart, decisionForm, pars
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.34.0';
+const VERSION = '0.34.1';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -175,7 +175,7 @@ button.ghost,.btn.ghost,.btn.sec{background:var(--surf);color:var(--ink);border:
 .flash{background:var(--champ-l);border:1px solid var(--champ);padding:12px 16px;border-radius:14px}
 .err{background:var(--bad-bg);border:1px solid var(--bad-line);padding:12px 16px;border-radius:14px;color:var(--bad-t)}
 .auth{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--night);padding:24px}
-.auth .card{width:100%;max-width:420px;border-radius:24px;padding:32px}
+.auth .card{width:100%;max-width:420px;border-radius:24px;padding:32px}@media (max-width:480px){.auth{padding:10px}.auth .card{padding:22px 16px;border-radius:18px}.auth .card .card{padding:16px}}
 details summary{cursor:pointer;font-weight:600}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--dot);flex:none}.dot.bad{background:var(--bad)}.dot.warn{background:var(--gold)}.dot.ok{background:var(--ok)}
 .grow{flex:1;min-width:0;display:flex;flex-direction:column}

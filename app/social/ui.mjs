@@ -69,7 +69,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12p
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff}
 .cal .dow{padding:8px 10px;font-size:12px;font-weight:600;color:var(--stone);background:var(--soft);border-bottom:1px solid var(--line)}
 .cal .day{min-height:128px;padding:8px;border-right:1px solid #ECE6DA;border-bottom:1px solid #ECE6DA;display:flex;flex-direction:column;gap:6px}
-.cal .day:nth-child(7n){border-right:0}.cal .day.out{background:#FAF8F3;color:#B5AE9F}.cal .day.today .n{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px}
+.cal .day:nth-child(7n){border-right:0}.cal .day.out{background:#FAF8F3;color:#766F60}.cal .day.today .n{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px}
 .cal .n{font-size:13px;font-weight:600;align-self:flex-start}.cal .add{font-size:12px;color:var(--stone);text-decoration:none;margin-top:auto;opacity:.6}.cal .day:hover .add{opacity:1}
 .chipp{display:block;font-size:12.5px;line-height:1.35;padding:6px 8px;border-radius:8px;background:var(--soft);border:1px solid #ECE6DA;color:var(--ink);text-decoration:none;border-left:3px solid #C9C1B0;overflow:hidden}
 .chipp.onay{border-left-color:#D69A2D}.chipp.onaylandi{border-left-color:#5E9E6A}.chipp.paylasildi{border-left-color:#2F6B3A;background:#F1F7F1}.chipp.duzeltme{border-left-color:#D9663A}.chipp.fikir{border-style:dashed}
