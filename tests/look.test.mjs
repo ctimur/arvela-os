@@ -21,6 +21,10 @@ assert.ok(DARK_CSS.includes('prefers-color-scheme:dark') && DARK_CSS.includes('c
 assert.equal((DARK_CSS.match(/\{/g) || []).length, (DARK_CSS.match(/\}/g) || []).length, 'parantez dengesi');
 assert.equal((NAV_CSS.match(/\{/g) || []).length, (NAV_CSS.match(/\}/g) || []).length);
 assert.ok(NAV_CSS.includes('prefers-reduced-motion'), 'hareket azaltma tercihi');
+// mobil: 360 px'de üst çubuk taşmaz, dokunma hedefleri 44 px, tablo filtresi kartı aşmaz, rakam şeridi 2 sütun
+assert.ok(/@media \(max-width:900px\)\{\.tb-brand\{min-width:0/.test(NAV_CSS) && NAV_CSS.includes('@media (max-width:380px){.topbar{gap:4px}.tb-brand span{display:none}}'), 'dar ekranda marka küçülür');
+for (const s of ['.tb-new>summary{min-height:44px}', '.tb-menu a{min-height:44px}', '.r .ra .btn{min-height:44px}', '.seg button,.fseg button,.viewseg a{min-height:44px}']) assert.ok(NAV_CSS.includes(s), 'dokunma hedefi: ' + s);
+assert.ok(NAV_CSS.includes('.tbar select{max-width:100%}') && NAV_CSS.includes('.kpi{grid-template-columns:1fr 1fr}'));
 
 // istemci betiği sözdizimi ve tarayıcı dışı güvenli çalışma
 new Function(LOOK_JS);

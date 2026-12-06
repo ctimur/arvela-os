@@ -56,5 +56,8 @@ assert.equal((await post('/api/cancel', { token: 'a'.repeat(24) })).status, 404)
 assert.equal((await fetch(base + '/api/book', { method: 'POST', body: 'x' })).status, 415);
 assert.equal((await fetch(base + '/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://kotu.example' }, body: '{}' })).status, 403);
 
+// açık zeminde altın metin AA kontrastı için koyu ton kullanır (dolgu altını #B08433 kalır)
+{ const { CSS } = await import('../app/web/style.mjs');
+  assert.ok(CSS.includes('--gold-t:#7A5A1E') && CSS.includes('.row .svc{font-size:14px;color:var(--gold-t)') && CSS.includes('.dark .steps li::before{color:var(--champ)}')); }
 server.close(); bridge.close();
 console.log('web sitesi testleri tamam');
