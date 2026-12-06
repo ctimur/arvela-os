@@ -4,3 +4,4 @@ node_modules/
 *.secret
 chunks/
 __pycache__/
+.taste-skill/
