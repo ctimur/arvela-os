@@ -18,7 +18,12 @@ Hedef: beğenilen tasarımlara alışkın birine bile "farklı bir anlayış" hi
 ## Kullanılacak skill'ler
 - `ui-ux-pro-max` — `--design-system` ile yön araştırması, `--domain ux` ile erişilebilirlik/etkileşim kuralları, "Pre-delivery checklist".
 - `gstack-review` — PR öncesi inceleme.
-- Varsa: `frontend-design` (Anthropic), `taste-skill` / `hallmark` (yapay zekâ görünümünden kaçınma), `webapp-testing` (ekran görüntüsü).
+- `arvela-marka` — her adımdan önce; palet ve font buradan.
+- `frontend-design` ve `design-taste-frontend` — yeni tema yönleri için estetik yön ve sanat yönetimi.
+- `hallmark` — bulgular ve yeni tema için "yapay zekâ yapmış gibi" kalıplarını ayıklama.
+- `webapp-testing` — 1440 px / 360 px, açık/koyu ekran görüntüleri (önce/sonra).
+- `brainstorming` → `writing-plans` — tema yönlerini kullanıcıyla seçme ve uygulama planı.
+- `verification-before-completion` — teslimden önce görüntülerle doğrulama.
 
 ## Adımlar
 1. **Envanter:** `app/server.js` (temel CSS değişkenleri, `layout`), `app/ext-look.js` (Atlas: menü, üst çubuk, çekmece, mod), `app/themes.js`,

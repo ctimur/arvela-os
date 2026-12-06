@@ -1,0 +1,4 @@
+# GitHub arşivine (Arvela OS açılışta indirdiği tarball) Claude araçları girmez.
+/.claude export-ignore
+/.claude/** export-ignore
+/CLAUDE.md export-ignore
