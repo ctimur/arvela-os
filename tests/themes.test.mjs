@@ -13,6 +13,17 @@ assert.deepEqual(r.opts, { kenar: 'acik', zemin: 'beyaz', vurgu: 'lacivert', kos
 const css = themeCss('defter', r.opts);
 assert.ok(css.includes('#2F4A6B') && css.includes('padding:8px 12px') && !css.includes('<'), 'ayarlar CSS\'e yansır');
 assert.ok(!themeCss('defter', { kenar: 'koyu' }).includes('.side{background'), 'koyu kenar çubuğunda kenar rengi değişmez');
+// Künye: editoryal tema; açık/koyu mod, numaralı menü, çizgi kalınlığı
+{ assert.ok(THEMES.kunye && THEMES.kunye.dark, 'Künye kayıtlı, koyu mod destekli');
+  const k = themeCss('kunye', {}); const kin = themeCss('kunye', { cizgi: 'ince', numara: 'gizle', vurgu: 'lacivert' });
+  assert.ok(k.includes('border-top:2px solid var(--rule)') && kin.includes('border-top:1px solid var(--rule)') && !kin.includes('2px solid var(--rule)'), 'çizgi kalınlığı');
+  assert.ok(k.includes('counter(ng,decimal-leading-zero)') && !kin.includes('counter(ng'), 'menü numaraları ayarla açılır/kapanır');
+  assert.ok(kin.includes('--acc-k:#2F4A6B') && k.includes('--acc-k:#7A5A1E'), 'açık modda vurgu metin tonu (AA)');
+  assert.ok(k.includes('html[data-mode=koyu]:root{--paper:#0B0D12;--rule:#E2BE7A') && k.includes('html[data-mode=sistem]:root'), 'koyu modda Night zemin, Champagne çizgi');
+  assert.ok(/html\[data-mode=acik\] \.side\{background:#F2EEE5/.test(k) && !/(^|\})\.side\{background/.test(k), 'açık dizin menüsü yalnız açık modda');
+  assert.equal((k.match(/\{/g) || []).length, (k.match(/\}/g) || []).length, 'parantez dengesi');
+  assert.ok(!themeCss('kunye', { cizgi: '<x>' }).includes('<'), 'geçersiz ayar varsayılana döner');
+  assert.ok(themeCss('kunye', { yogunluk: 'sik' }).includes('.r{padding-top:10px')); }
 for (const [id, th] of Object.entries(THEMES)) { assert.ok(th.name && th.desc && th.swatch?.length, id + ' tanımı eksiksiz'); for (const d of Object.values(th.options)) assert.ok(Object.hasOwn(d.values, d.default), id + ' varsayılanı geçerli'); }
 
 // kaydetme ve önbellek
