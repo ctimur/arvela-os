@@ -16,7 +16,7 @@ ready() {
   [ "$(gh "$API/repos/$REPO" | jq -r .private)" = "true" ] || { log "yedek deposu yok, erişilemiyor ya da herkese açık: gönderilmedi"; return 1; }
 }
 last_age() { # son n8n yedeğinin yaşı (sn); yoksa çok büyük
-  t=$(gh "$API/repos/$REPO/releases?per_page=50" | jq -r '[.[] | select(.tag_name|startswith("n8n-"))][0] | (.published_at // .created_at) // empty')
+  t=$(gh "$API/repos/$REPO/releases?per_page=100" | jq -r '[.[] | select(.tag_name|startswith("n8n-")) | (.published_at // .created_at)] | sort | last // empty')
   [ -n "$t" ] && echo $(( $(date -u +%s) - $(date -u -d "$(echo "$t" | sed 's/T/ /; s/Z//')" +%s 2>/dev/null || echo 0) )) || echo 999999999
 }
 backup_once() {

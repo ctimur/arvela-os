@@ -74,7 +74,7 @@ prune() { # 30 günden eski yedekleri (sürüm + etiket) siler
 }
 
 restore_test() {
-  rel=$(gh "$API/repos/$REPO/releases?per_page=20" | jq -c '[.[] | select(.tag_name|startswith("yedek-"))][0]')
+  rel=$(gh "$API/repos/$REPO/releases?per_page=100" | jq -c '[.[] | select(.tag_name|startswith("yedek-"))] | sort_by(.published_at // .created_at) | last')
   url=$(echo "$rel" | jq -r '.assets[0].url // empty'); tag=$(echo "$rel" | jq -r '.tag_name // empty')
   [ -n "$url" ] || { event geri_yukleme false "Test edilecek yedek bulunamadı"; return 1; }
   rm -rf /tmp/r /tmp/pgt && mkdir -p /tmp/r
@@ -94,8 +94,8 @@ restore_test() {
 }
 
 n8n_check() { # n8n yedeği ayrı serviste alınır (deploy/n8n_backup.sh); burada yalnız son "n8n-" sürümünün yaşı denetlenir
-  # Yaş published_at'ten: created_at etiketin işaret ettiği commit'in tarihidir, yedeğin alındığı an değil
-  rel=$(gh "$API/repos/$REPO/releases?per_page=50" | jq -c '[.[] | select(.tag_name|startswith("n8n-"))][0] // empty') || return 0
+  # Yaş ve sıra published_at'ten: created_at etiketin işaret ettiği commit'in tarihidir (tüm yedeklerde aynı), API sırası da ona göredir
+  rel=$(gh "$API/repos/$REPO/releases?per_page=100" | jq -c '[.[] | select(.tag_name|startswith("n8n-"))] | sort_by(.published_at // .created_at) | last // empty') || return 0
   [ -n "$rel" ] || return 0 # henüz kurulmadı: sessiz
   tag=$(echo "$rel" | jq -r .tag_name); at=$(echo "$rel" | jq -r '(.published_at // .created_at)|fromdateiso8601'); kb=$(( $(echo "$rel" | jq -r '.assets[0].size // 0') / 1024 ))
   age=$(( ( $(date -u +%s) - at ) / 3600 ))
