@@ -1,4 +1,5 @@
-// Arvela Social — kanal sağlayıcıları: Meta (Facebook sayfası + Instagram işletme) ve LinkedIn (kişisel profil, onaylıysa şirket sayfası).
+// Arvela Social — kanal sağlayıcıları: Meta (Facebook sayfası + Instagram işletme), LinkedIn (kişisel profil, onaylıysa şirket sayfası),
+// TikTok (fotoğraf gönderisi) ve Pinterest (pano başına pin).
 // Adresler ortam değişkeniyle değiştirilebilir (testlerde sahte sunucu kullanılır). Sürümler: META_GRAPH_VERSION, LINKEDIN_VERSION.
 const env = (k, d) => process.env[k] || d;
 const GRAPH = () => env('META_GRAPH_URL', 'https://graph.facebook.com').replace(/\/$/, '');
@@ -15,9 +16,13 @@ export const LI_SCOPES = () => ['openid', 'profile', 'w_member_social', ...(proc
 export const PROVIDERS = {
   meta: { name: 'Instagram + Facebook', ready: () => !!(process.env.META_APP_ID && process.env.META_APP_SECRET) },
   linkedin: { name: 'LinkedIn', ready: () => !!(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET) },
+  tiktok: { name: 'TikTok', ready: () => !!(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET) },
+  pinterest: { name: 'Pinterest', ready: () => !!(process.env.PINTEREST_APP_ID && process.env.PINTEREST_APP_SECRET) },
 };
 // Hesap türü → platform anahtarı (plans.PLATFORMS)
-export const KIND_PLATFORM = { fb_page: 'facebook', ig_business: 'instagram', li_person: 'linkedin', li_org: 'linkedin' };
+export const KIND_PLATFORM = { fb_page: 'facebook', ig_business: 'instagram', li_person: 'linkedin', li_org: 'linkedin', tt_user: 'tiktok', pin_board: 'pinterest' };
+// Hesap türü → sağlayıcı anahtarı
+export const KIND_PROV = { fb_page: 'meta', ig_business: 'meta', li_person: 'linkedin', li_org: 'linkedin', tt_user: 'tiktok', pin_board: 'pinterest' };
 
 export class ProviderError extends Error {
   constructor(msg, { auth = false, retry = true, code } = {}) { super(msg); this.auth = auth; this.retry = retry; this.code = code; }
@@ -173,4 +178,116 @@ export const linkedin = {
     return r.ok ? j.firstDegreeSize ?? null : null;
   },
 };
-export const providerFor = (kind) => (kind === 'fb_page' || kind === 'ig_business') ? meta : (kind === 'li_person' || kind === 'li_org') ? linkedin : null;
+export const providerFor = (kind) => ({ meta, linkedin, tiktok, pinterest })[KIND_PROV[kind]] || null;
+
+// ---------------- Yenilenen anahtarlar (TikTok, Pinterest) ----------------
+// Anahtar kasada JSON olarak durur: { a: erişim, r: yenileme, e: erişimin bittiği an (ms) }
+export const packToken = (j, now = Date.now()) => JSON.stringify({ a: j.access_token, r: j.refresh_token || null, e: j.expires_in ? now + Number(j.expires_in) * 1000 : null });
+export function unpackToken(tok) { try { const j = JSON.parse(tok); return j && j.a ? j : { a: tok }; } catch { return { a: tok }; } }
+const dueRefresh = (t, now = Date.now()) => !!(t.r && t.e && t.e - now < 10 * 60e3);
+
+// ---------------- TikTok (Content Posting API · fotoğraf gönderisi) ----------------
+const TT_API = () => env('TIKTOK_API_URL', 'https://open.tiktokapis.com').replace(/\/$/, '');
+const TT_WWW = () => env('TIKTOK_OAUTH_URL', 'https://www.tiktok.com').replace(/\/$/, '');
+export const TT_SCOPES = ['user.info.basic', 'user.info.stats', 'video.publish', 'video.list'];
+function ttErr(j, status) {
+  const e = j?.error || {}; const code = e.code || j?.error; const msg = e.message || j?.error_description || `TikTok hatası (${status})`;
+  const auth = status === 401 || /access_token_invalid|token_expired|scope_not_authorized/.test(String(code));
+  return new ProviderError(/scope|unaudited|privacy/i.test(String(code) + msg) ? `İzin/denetim eksik: ${msg}` : msg, { auth, retry: status === 429 || status >= 500 || code === 'rate_limit_exceeded', code });
+}
+async function ttCall(path, token, body, method = 'POST') {
+  const { r, j } = await call(`${TT_API()}${path}`, { method, headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json; charset=UTF-8' }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok || (j?.error?.code && j.error.code !== 'ok')) throw ttErr(j, r.status); return j.data || {};
+}
+async function ttToken(params) {
+  const { r, j } = await call(`${TT_API()}/v2/oauth/token/`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form({ client_key: process.env.TIKTOK_CLIENT_KEY, client_secret: process.env.TIKTOK_CLIENT_SECRET, ...params }) });
+  if (!r.ok || !j.access_token) throw ttErr(j, r.status); return j;
+}
+export const tiktok = {
+  authUrl(state) {
+    const u = new URL(`${TT_WWW()}/v2/auth/authorize/`);
+    u.search = form({ client_key: process.env.TIKTOK_CLIENT_KEY, scope: TT_SCOPES.join(','), response_type: 'code', redirect_uri: redirectUri('tiktok'), state }).toString(); return u.toString();
+  },
+  async connect(code) {
+    const j = await ttToken({ code, grant_type: 'authorization_code', redirect_uri: redirectUri('tiktok') }); const tok = packToken(j);
+    const u = (await ttCall('/v2/user/info/?fields=open_id,display_name,avatar_url,username,follower_count', j.access_token, null, 'GET')).user || {};
+    return [{ kind: 'tt_user', external_id: u.open_id || j.open_id, name: u.display_name || 'TikTok hesabı', handle: u.username ? '@' + u.username : (u.display_name || ''), avatar: u.avatar_url || null, token: tok, expires: j.refresh_expires_in ? new Date(Date.now() + j.refresh_expires_in * 1000).toISOString() : null, followers: u.follower_count ?? null }];
+  },
+  async fresh(acc, tok) {
+    const t = unpackToken(tok); if (!dueRefresh(t)) return tok;
+    return packToken({ refresh_token: t.r, ...(await ttToken({ grant_type: 'refresh_token', refresh_token: t.r })) });
+  },
+  async publish(acc, tok, post, media) {
+    const token = unpackToken(tok).a; const imgs = media.filter(m => /^image\/(jpeg|webp)$/.test(m.mime)).slice(0, 35);
+    if (!imgs.length) throw new ProviderError(media.length ? 'TikTok yalnız JPEG ya da WEBP görsel kabul ediyor; görseli JPEG olarak kaydedin.' : 'TikTok fotoğraf gönderisi için en az bir görsel gerekli.', { retry: false });
+    const info = await ttCall('/v2/post/publish/creator_info/query/', token, {});
+    const opts = info.privacy_level_options || []; const want = process.env.TIKTOK_PRIVACY || 'PUBLIC_TO_EVERYONE';
+    const text = String(post.text || '');
+    const d = await ttCall('/v2/post/publish/content/init/', token, { media_type: 'PHOTO', post_mode: 'DIRECT_POST',
+      post_info: { title: String(post.title || text.split('\n')[0]).slice(0, 90), description: text.slice(0, 4000), privacy_level: opts.includes(want) ? want : opts[0] || 'SELF_ONLY', disable_comment: false, auto_add_music: true },
+      source_info: { source: 'PULL_FROM_URL', photo_cover_index: 0, photo_images: imgs.map(m => m.url) } });
+    let id = d.publish_id;
+    for (let i = 0; i < 10; i++) { // yayın durumunu izle; herkese açık gönderi kimliği gelirse onu sakla
+      await new Promise(r => setTimeout(r, Number(process.env.TIKTOK_POLL_MS || 3000)));
+      const s = await ttCall('/v2/post/publish/status/fetch/', token, { publish_id: d.publish_id }).catch(() => ({}));
+      if (s.status === 'FAILED') throw new ProviderError('TikTok gönderiyi işleyemedi: ' + (s.fail_reason || 'bilinmeyen neden'), { retry: false });
+      if (s.status === 'PUBLISH_COMPLETE') { id = (s.publicaly_available_post_id || [])[0] || id; break; }
+    }
+    return { id: String(id), url: /^\d+$/.test(String(id)) && acc.handle?.startsWith('@') ? `https://www.tiktok.com/${acc.handle}/photo/${id}` : null };
+  },
+  async postMetrics(acc, tok, extId) {
+    if (!/^\d+$/.test(String(extId))) return null; // gönderi henüz herkese açık kimlik almadı
+    const d = await ttCall('/v2/video/query/?fields=id,like_count,comment_count,share_count,view_count', unpackToken(tok).a, { filters: { video_ids: [String(extId)] } });
+    const v = (d.videos || [])[0]; return v ? { views: v.view_count ?? 0, likes: v.like_count ?? 0, comments: v.comment_count ?? 0, shares: v.share_count ?? 0 } : null;
+  },
+  async followers(acc, tok) { const u = (await ttCall('/v2/user/info/?fields=follower_count', unpackToken(tok).a, null, 'GET')).user || {}; return u.follower_count ?? null; },
+};
+
+// ---------------- Pinterest (API v5 · her pano bir hesap) ----------------
+const PIN_API = () => env('PINTEREST_API_URL', 'https://api.pinterest.com').replace(/\/$/, '');
+const PIN_WWW = () => env('PINTEREST_OAUTH_URL', 'https://www.pinterest.com').replace(/\/$/, '');
+export const PIN_SCOPES = ['boards:read', 'boards:write', 'pins:read', 'pins:write', 'user_accounts:read'];
+function pinErr(j, status) {
+  const msg = j?.message || j?.error_description || `Pinterest hatası (${status})`;
+  return new ProviderError(status === 403 ? `İzin eksik: ${msg}` : msg, { auth: status === 401, retry: status === 429 || status >= 500, code: j?.code });
+}
+async function pinCall(path, token, body, method = 'GET') {
+  const { r, j } = await call(`${PIN_API()}${path}`, { method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw pinErr(j, r.status); return j;
+}
+async function pinToken(params) {
+  const basic = Buffer.from(`${process.env.PINTEREST_APP_ID}:${process.env.PINTEREST_APP_SECRET}`).toString('base64');
+  const { r, j } = await call(`${PIN_API()}/v5/oauth/token`, { method: 'POST', headers: { Authorization: 'Basic ' + basic, 'content-type': 'application/x-www-form-urlencoded' }, body: form(params) });
+  if (!r.ok || !j.access_token) throw pinErr(j, r.status); return j;
+}
+export const pinterest = {
+  authUrl(state) {
+    const u = new URL(`${PIN_WWW()}/oauth/`);
+    u.search = form({ client_id: process.env.PINTEREST_APP_ID, redirect_uri: redirectUri('pinterest'), response_type: 'code', scope: PIN_SCOPES.join(','), state }).toString(); return u.toString();
+  },
+  async connect(code) {
+    const j = await pinToken({ grant_type: 'authorization_code', code, redirect_uri: redirectUri('pinterest'), continuous_refresh: 'true' }); const tok = packToken(j);
+    const me = await pinCall('/v5/user_account', j.access_token);
+    const boards = await pinCall('/v5/boards?page_size=50', j.access_token);
+    const expires = j.refresh_token_expires_in ? new Date(Date.now() + j.refresh_token_expires_in * 1000).toISOString() : null;
+    return (boards.items || []).filter(b => b.privacy !== 'SECRET').map(b => ({ kind: 'pin_board', external_id: b.id, name: b.name, handle: me.username ? `@${me.username} · ${b.name}` : b.name, avatar: me.profile_image || null, token: tok, expires, followers: me.follower_count ?? null }));
+  },
+  async fresh(acc, tok) {
+    const t = unpackToken(tok); if (!dueRefresh(t)) return tok;
+    return packToken({ refresh_token: t.r, ...(await pinToken({ grant_type: 'refresh_token', refresh_token: t.r, continuous_refresh: 'true' })) });
+  },
+  async publish(acc, tok, post, media) {
+    const imgs = media.filter(m => /^image\/(jpeg|png|webp)$/.test(m.mime)).slice(0, 5);
+    if (!imgs.length) throw new ProviderError('Pinterest pini için en az bir görsel gerekli.', { retry: false });
+    const text = String(post.text || '');
+    const media_source = imgs.length === 1 ? { source_type: 'image_url', url: imgs[0].url } : { source_type: 'multiple_image_urls', items: imgs.map(m => ({ url: m.url })) };
+    const j = await pinCall('/v5/pins', unpackToken(tok).a, { board_id: acc.external_id, title: String(post.title || text.split('\n')[0]).slice(0, 100), description: text.slice(0, 800), ...(post.link ? { link: post.link } : {}), media_source }, 'POST');
+    return { id: j.id, url: j.id ? `https://www.pinterest.com/pin/${j.id}/` : null };
+  },
+  async postMetrics(acc, tok, extId) {
+    const end = new Date().toISOString().slice(0, 10); const start = new Date(Date.now() - 89 * 86400e3).toISOString().slice(0, 10);
+    const j = await pinCall(`/v5/pins/${encodeURIComponent(extId)}/analytics?start_date=${start}&end_date=${end}&metric_types=IMPRESSION,SAVE,PIN_CLICK,OUTBOUND_CLICK`, unpackToken(tok).a);
+    const s = j?.all?.summary_metrics || j?.summary_metrics || {}; return { views: s.IMPRESSION ?? 0, saved: s.SAVE ?? 0, clicks: (s.PIN_CLICK ?? 0) + (s.OUTBOUND_CLICK ?? 0) };
+  },
+  async followers(acc, tok) { const me = await pinCall('/v5/user_account', unpackToken(tok).a); return me.follower_count ?? null; },
+};

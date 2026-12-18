@@ -3,7 +3,7 @@
 import { one, all, q } from './db.mjs';
 import { canUse } from './plans.mjs';
 import { providerFor, ProviderError } from './providers.mjs';
-import { open as unseal, signedMediaPath } from './vault.mjs';
+import { open as unseal, seal, signedMediaPath } from './vault.mjs';
 import { recipients, sendMail, mailHtml, base } from './notify.mjs';
 
 export const RETRY_MIN = [5, 15, 60]; export const MAX_ATTEMPTS = 3;
@@ -31,11 +31,19 @@ async function mediaFor(p) {
   return p.media_ids.map(id => by.get(id)).filter(Boolean).map(m => ({ ...m, url: b + signedMediaPath(m.id) }));
 }
 
+// Süreli anahtarı (TikTok, Pinterest) gerekirse yeniler; aynı anahtarı paylaşan hesapları (Pinterest panoları) birlikte günceller
+export async function liveToken(acc, prov) {
+  const tok = unseal(acc.token_enc); if (!tok || !prov?.fresh) return tok;
+  const nt = await prov.fresh(acc, tok); if (nt === tok) return tok;
+  const enc = seal(nt); await q('UPDATE accounts SET token_enc=$1, token_expires=NULL WHERE kind=$2 AND token_enc=$3', [enc, acc.kind, acc.token_enc]); acc.token_enc = enc; return nt;
+}
+
 async function publishTarget(p, t, acc, media) {
-  const prov = providerFor(acc.kind); const token = unseal(acc.token_enc);
-  if (!prov || !token || acc.status !== 'bagli') { await q(`UPDATE post_targets SET status='hata', error=$1, attempts=$2 WHERE id=$3`, ['Kanal bağlantısı geçersiz; Kanallar sayfasından yeniden bağlayın.', MAX_ATTEMPTS, t.id]); return false; }
+  const prov = providerFor(acc.kind);
+  if (!prov || !acc.token_enc || acc.status !== 'bagli') { await q(`UPDATE post_targets SET status='hata', error=$1, attempts=$2 WHERE id=$3`, ['Kanal bağlantısı geçersiz; Kanallar sayfasından yeniden bağlayın.', MAX_ATTEMPTS, t.id]); return false; }
   try {
-    const r = await prov.publish(acc, token, { text: postText(p), first_comment: p.first_comment }, media);
+    const token = await liveToken(acc, prov); if (!token) throw new ProviderError('Kanal anahtarı açılamadı; Kanallar sayfasından yeniden bağlayın.', { auth: true, retry: false });
+    const r = await prov.publish(acc, token, { text: postText(p), title: p.title, first_comment: p.first_comment }, media);
     await q(`UPDATE post_targets SET status='paylasildi', external_id=$1, url=$2, error=NULL, attempts=attempts+1, published_at=now() WHERE id=$3`, [r.id, r.url, t.id]);
     if (acc.last_error) await q('UPDATE accounts SET last_error=NULL WHERE id=$1', [acc.id]);
     return true;
@@ -103,14 +111,14 @@ export async function refreshMetrics() {
     AND t.published_at > now() - interval '30 days' AND (t.metrics_at IS NULL OR t.metrics_at < now() - interval '6 hours') AND a.status='bagli' ORDER BY t.metrics_at NULLS FIRST LIMIT 60`);
   let n = 0;
   for (const r of rows) {
-    const prov = providerFor(r.kind); const tok = unseal(r.token_enc); if (!prov || !tok) continue;
-    try { const m = await prov.postMetrics(r, tok, r.post_ext); await q('UPDATE post_targets SET metrics=$1, metrics_at=now() WHERE id=$2', [m ? JSON.stringify(m) : null, r.target_id]); n++; }
+    const prov = providerFor(r.kind); if (!prov) continue;
+    try { const tok = await liveToken(r, prov); if (!tok) continue; const m = await prov.postMetrics(r, tok, r.post_ext); await q('UPDATE post_targets SET metrics=$1, metrics_at=now() WHERE id=$2', [m ? JSON.stringify(m) : null, r.target_id]); n++; }
     catch (e) { await q('UPDATE post_targets SET metrics_at=now() WHERE id=$1', [r.target_id]); if (e.auth) await q(`UPDATE accounts SET status='yeniden', last_error=$1 WHERE id=$2`, [e.message.slice(0, 300), r.account_id]); }
   }
   const accs = await all(`SELECT * FROM accounts WHERE kind IS NOT NULL AND status='bagli' AND (followers_at IS NULL OR followers_at < now() - interval '20 hours') LIMIT 40`);
   for (const a of accs) {
-    const prov = providerFor(a.kind); const tok = unseal(a.token_enc); if (!prov || !tok) continue;
-    try { const f = await prov.followers(a, tok); await q('UPDATE accounts SET followers=COALESCE($1, followers), followers_at=now() WHERE id=$2', [f, a.id]); } catch { await q('UPDATE accounts SET followers_at=now() WHERE id=$1', [a.id]); }
+    const prov = providerFor(a.kind); if (!prov) continue;
+    try { const tok = await liveToken(a, prov); if (!tok) continue; const f = await prov.followers(a, tok); await q('UPDATE accounts SET followers=COALESCE($1, followers), followers_at=now() WHERE id=$2', [f, a.id]); } catch { await q('UPDATE accounts SET followers_at=now() WHERE id=$1', [a.id]); }
   }
   // Süresi dolan bağlantılar
   await q(`UPDATE accounts SET status='yeniden', last_error='Bağlantının süresi doldu.' WHERE status='bagli' AND token_expires IS NOT NULL AND token_expires < now()`);
