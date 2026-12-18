@@ -117,7 +117,7 @@ export function register() {
     const all_n = cats.reduce((s, c) => s + c.n, 0); const withImg = (await one('SELECT count(*)::int n FROM products WHERE brand_id=$1 AND active AND thumb IS NOT NULL', [b.id])).n;
     const live = scan?.status === 'calisiyor';
     const link = (o) => { const u = new URLSearchParams(); const v = { k: cat, q: qq, ...o }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); return '/urunler' + (u.size ? '?' + u : ''); };
-    const hero = `<section class="hero"><div class="hero-top"><div><p class="eyebrow">🛍️ Ürün kataloğu</p><h1>${esc(b.name)}</h1><p class="sub">${b.website ? `Kaynak: ${esc(siteOrigin(b.website) || b.website)}` : 'Marka kartına web sitesi ekleyin.'}${scan?.done_at ? ` · son tarama ${fmtDateTime(scan.done_at)}` : ''}</p></div></div>
+    const hero = `<section class="hero"><div class="hero-top"><div><p class="eyebrow">🛍️ Ürün kataloğu</p><h1>${esc(b.name)}</h1><p class="sub">${b.website ? `Kaynak: ${esc(siteOrigin(b.website) || b.website)}` : 'Aşağıya markanın web sitesini yazıp taramayı başlatın.'}${scan?.done_at ? ` · son tarama ${fmtDateTime(scan.done_at)}` : ''}</p></div></div>
 <div class="hero-kpi"><div><i aria-hidden="true">📦</i><b>${all_n}</b><span>ürün</span></div><div><i aria-hidden="true">🗂️</i><b>${cats.length}</b><span>kategori</span></div><div><i aria-hidden="true">🖼️</i><b>${withImg}</b><span>fotoğraflı</span></div></div></section>`;
     const status = live ? `<div class="flash" data-reload="5">⏳ Site taranıyor… ${esc(scan.progress || 'başlıyor')}</div>`
       : scan?.status === 'hata' ? `<div class="err">Son tarama başarısız: ${esc(scan.error || '')}</div>`
@@ -129,9 +129,10 @@ export function register() {
       : `<div class="empty"><p>${all_n ? 'Bu filtrede ürün yok.' : 'Katalog boş. "Siteyi tara" ile başlatın.'}</p></div>`;
     const pages = Math.ceil(total / per);
     send(res, 200, layout(ctx, 'Ürün kataloğu', `${hero}
-<section class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div style="min-width:0;flex:1">${status}</div>
-<form method="post" action="/urunler/tara">${f}<button ${live || !b.website ? 'disabled' : ''}>🔎 Siteyi tara</button></form></div>
-<p class="muted" style="font-size:12px;margin:8px 0 0">Ürünler, kategoriler ve orijinal ürün fotoğrafları sitenizden alınır; ajanlar plan ve görsel istemlerinde yalnız bu ürünleri kullanır.</p></section>
+<section class="card">${status}
+<form method="post" action="/urunler/tara" class="scan-form" data-busy="Tarama başlatılıyor…">${f}<label>Marka web sitesi<input name="website" type="text" inputmode="url" autocomplete="url" maxlength="200" required value="${esc(b.website || '')}" placeholder="ornek.com.tr"></label>
+<button class="gold" ${live ? 'disabled' : ''}>🔎 Siteyi tara</button></form>
+<p class="muted" style="font-size:12px;margin:6px 0 0">Adresi yazın ya da düzeltin (https:// gerekmez); kaydedilip tarama başlar. Ürünler, kategoriler ve orijinal ürün fotoğrafları bu siteden alınır; ajanlar plan ve görsel istemlerinde yalnız bu ürünleri kullanır.</p></section>
 ${HELP}
 <section class="card"><form method="get" action="/urunler" class="cat-form"><input name="q" value="${esc(qq || '')}" placeholder="Ürün adı ya da stok kodu ara">
 <select name="k" aria-label="Kategori"><option value="">Tüm kategoriler · ${all_n}</option>${cats.map(c => `<option value="${esc(c.c)}"${cat === c.c ? ' selected' : ''}>${esc(c.c)} · ${c.n}</option>`).join('')}</select><button class="ghost">Filtrele</button></form>
@@ -143,6 +144,9 @@ ${pages > 1 ? `<div class="row" style="justify-content:center;gap:8px;margin-top
 
   route('POST', '/urunler/tara', async (ctx, res) => {
     needAgency(ctx); const b = await fullBrand(ctx); if (!b) return redirect(res, '/markalar');
+    const raw = String(ctx.body.website ?? b.website ?? '').trim(); const origin = siteOrigin(raw);
+    if (!origin) throw new HttpError(400, 'Web sitesi adresi geçersiz. Örnek: bluestore.cb.com.tr');
+    if (raw !== b.website) { await q('UPDATE brands SET website=$1 WHERE id=$2 AND workspace_id=$3', [clip(raw, 200), b.id, ctx.ws.id]); b.website = raw; }
     await startScan({ brand: b, userId: ctx.user.id }); await audit(ctx, 'urun.tara', { brand: b.id });
     redirect(res, '/urunler');
   });
