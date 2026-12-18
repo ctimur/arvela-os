@@ -37,7 +37,7 @@ export function register() {
     const late = await all(`SELECT * FROM posts WHERE brand_id=$1 AND status NOT IN ('iptal','paylasildi','fikir') AND scheduled_at < now() ORDER BY scheduled_at LIMIT 8`, [b]);
     const row = (p, act) => `<div class="row" style="align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ECE6DA">${thumb(p)}<div style="flex:1;min-width:200px"><a href="/gonderi/${p.id}"><strong>${esc(p.title || (p.caption || 'Başlıksız').slice(0, 60))}</strong></a><br><span class="muted">${fmtDateTime(p.scheduled_at)} · ${plats(p)}</span></div>${badge(POST_ST[p.status], POST_TONE[p.status])}${act || ''}</div>`;
     const sec = (title, list, empty, act) => `<section class="card"><h2>${title}</h2>${list.length ? list.map(p => row(p, act?.(p))).join('') : `<p class="muted">${empty}</p>`}</section>`;
-    send(res, 200, layout(ctx, 'Bugün', `<div class="page-head"><div><h1>Merhaba ${esc(ctx.user.name.split(' ')[0])}</h1><p>${esc(ctx.brand.name)} için bugünün işleri</p></div><div class="row">${aiReady() && ctx.ws.ai_consent_at && ctx.user.role !== 'approver' ? '<a class="btn gold" href="/planla">Aylık plan oluştur</a>' : ''}<a class="btn ghost" href="/takvim">Takvimi aç</a></div></div>
+    send(res, 200, layout(ctx, 'Bugün', `<div class="page-head"><div><h1>Merhaba ${esc(ctx.user.name.split(' ')[0])}</h1><p>${esc(ctx.brand.name)} için bugünün işleri</p></div><div class="row">${ctx.admin && ctx.user.role !== 'approver' ? '<a class="btn gold" href="/ajans">Ajans merkezi</a>' : aiReady() && ctx.ws.ai_consent_at && ctx.user.role !== 'approver' ? '<a class="btn gold" href="/planla">Aylık plan oluştur</a>' : ''}<a class="btn ghost" href="/takvim">Takvimi aç</a></div></div>
 <div class="kpi"><div><b>${cnt.planned}</b><span>planlanmış gönderi</span></div><div><b>${cnt.pub}</b><span>bu ay paylaşıldı</span></div><div><b>${waiting.length}</b><span>onay bekliyor</span></div><div><b>${ideas.n}</b><span>fikir havuzunda</span></div></div>
 ${late.length ? sec('Zamanı geçti, paylaşılmadı', late, '', p => p.status === 'onaylandi' || !ctx.lim.approvals ? `<a class="btn gold" href="/gonderi/${p.id}/paylas">Paylaş</a>` : '') : ''}
 ${sec('Bugün paylaşılacaklar', today, 'Bugün için planlanmış gönderi yok.', p => `<a class="btn ${p.status === 'onaylandi' ? 'gold' : 'ghost'}" href="/gonderi/${p.id}/paylas">Paylaş</a>`)}
@@ -94,7 +94,7 @@ ${hours.map(h => `<div class="wk-t">${String(h).padStart(2, '0')}:00</div>${days
     const byKey = new Map(); for (const p of posts) { const k = dayKey(p.scheduled_at); if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(p); }
     const unscheduled = await all(`SELECT * FROM posts WHERE brand_id=$1 AND status NOT IN ('iptal','paylasildi') AND scheduled_at IS NULL ORDER BY id DESC LIMIT 20`, [ctx.brand.id]);
     const keep = (q2) => `/takvim?${q2}${tagF ? '&etiket=' + encodeURIComponent(tagF) : ''}${accF ? '&kanal=' + accF : ''}`;
-    send(res, 200, layout(ctx, 'Takvim', `<div class="page-head"><div><h1>${esc(label)}</h1><p>${posts.length} gönderi · ⚡ otomatik paylaşım · ↻ tekrarlayan${canMove ? ' · Gönderileri sürükleyip başka güne taşıyabilirsiniz' : ''}</p></div>
+    send(res, 200, layout(ctx, 'Takvim', `<div class="page-head"><div><h1>${esc(label)}</h1><p>${posts.length} gönderi · ⚡ otomatik paylaşım · ↻ tekrarlayan${canMove ? '<span class="dnd-hint"> · Gönderileri sürükleyip başka güne taşıyabilirsiniz</span>' : ''}</p></div>
 <div class="row"><div class="seg"><a class="${week ? '' : 'on'}" href="/takvim">Ay</a><a class="${week ? 'on' : ''}" href="/takvim?gorunum=hafta">Hafta</a></div><a class="btn ghost" href="${keep(prevQ)}">←</a><a class="btn ghost" href="${keep(week ? 'gorunum=hafta' : '')}">Bugün</a><a class="btn ghost" href="${keep(nextQ)}">→</a></div></div>
 ${accs.size ? `<div class="cal-filter"><a class="${accF ? '' : 'on'}" href="/takvim${week ? '?gorunum=hafta' : ''}">Tüm kanallar</a>${[...accs.values()].map(a => `<a class="${accF === a.id ? 'on' : ''}" href="/takvim?${week ? 'gorunum=hafta&' : ''}kanal=${a.id}" title="${esc(a.name || a.handle)}">${avatar(a, 22)}</a>`).join('')}${tagColors.size ? `<span class="sep"></span>${[...tagColors.entries()].map(([t, c]) => `<a class="tagp${tagF === t ? ' on' : ''}" style="border-color:${esc(c)}" href="/takvim?${week ? 'gorunum=hafta&' : ''}etiket=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}` : ''}</div>` : ''}
 <div data-dnd="${canMove ? 1 : 0}">${canMove ? csrf(ctx) : ''}${await body(byKey)}</div>
@@ -104,12 +104,15 @@ ${unscheduled.length ? `<section class="card"><h2>Tarihsiz gönderiler ve fikirl
   // ---------- Liste ----------
   route('GET', '/gonderiler', async (ctx, res) => {
     if (!ctx.brand) return redirect(res, '/baslangic');
-    const st = POST_ST[ctx.url.searchParams.get('durum')] ? ctx.url.searchParams.get('durum') : '';
-    const rows = await all(`SELECT * FROM posts WHERE brand_id=$1 ${st ? 'AND status=$2' : "AND status<>'iptal'"} ORDER BY scheduled_at DESC NULLS FIRST, id DESC LIMIT 300`, st ? [ctx.brand.id, st] : [ctx.brand.id]);
+    const LIST_ST = { hazirlik: 'Taslak + düzeltme istenen', ...POST_ST }; const st = LIST_ST[ctx.url.searchParams.get('durum')] ? ctx.url.searchParams.get('durum') : '';
+    const bulkOk = ctx.user.role !== 'approver' && ctx.lim.usable;
+    const rows = await all(`SELECT * FROM posts WHERE brand_id=$1 ${st === 'hazirlik' ? "AND status IN ('taslak','duzeltme')" : st ? 'AND status=$2' : "AND status<>'iptal'"} ORDER BY scheduled_at DESC NULLS FIRST, id DESC LIMIT 300`, st && st !== 'hazirlik' ? [ctx.brand.id, st] : [ctx.brand.id]);
     send(res, 200, layout(ctx, 'Gönderiler', `<div class="page-head"><div><h1>Gönderiler</h1><p>${rows.length} gönderi</p></div>
-<form class="row" method="get" action="/gonderiler"><label>Durum<select name="durum" data-autosubmit><option value="">Tümü (iptal hariç)</option>${opts(POST_ST, st)}</select></label></form></div>
-<div class="tbl"><table><tr><th></th><th>Gönderi</th><th>Zaman</th><th>Platform</th><th>Durum</th></tr>${rows.map(p => `<tr><td style="width:72px">${thumb(p)}</td><td><a href="/gonderi/${p.id}">${esc(p.title || (p.caption || 'Başlıksız').slice(0, 70))}</a>${p.pillar ? `<br><span class="muted">${esc(p.pillar)}</span>` : ''}</td>
-<td>${p.scheduled_at ? fmtDateTime(p.scheduled_at) : '<span class="muted">Tarihsiz</span>'}</td><td>${plats(p)}</td><td>${badge(POST_ST[p.status], POST_TONE[p.status])}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Gönderi yok.</td></tr>'}</table></div>`, '/gonderiler'));
+<form class="row" method="get" action="/gonderiler"><label>Durum<select name="durum" data-autosubmit><option value="">Tümü (iptal hariç)</option>${opts(LIST_ST, st)}</select></label></form></div>
+${ctx.url.searchParams.get('sonuc') ? `<div class="flash">${esc(ctx.url.searchParams.get('sonuc'))}</div>` : ''}
+<form method="post" action="/gonderiler/toplu" class="stack" id="bulk">${csrf(ctx)}<input type="hidden" name="durum" value="${esc(st)}">${bulkOk && rows.length ? `<div class="bulk"><strong>Seçilenleri:</strong><select name="action" aria-label="Toplu işlem">${opts(BULK, st === 'onay' || !ctx.lim.approvals ? 'onayla' : 'onaya')}</select><button class="gold sm">Uygula</button><span class="muted" style="font-size:12.5px">Kutuları işaretleyin; uygun olmayanlar atlanır.</span></div>` : ''}
+<div class="tbl"><table><tr><th>${bulkOk && rows.length ? '<input type="checkbox" data-check-all="#bulk input[name=ids]" aria-label="Tümünü seç">' : ''}</th><th></th><th>Gönderi</th><th>Zaman</th><th>Platform</th><th>Durum</th></tr>${rows.map(p => `<tr><td style="width:28px">${bulkOk && !['paylasildi', 'iptal'].includes(p.status) ? `<input type="checkbox" name="ids" value="${p.id}" aria-label="Seç">` : ''}</td><td style="width:72px">${thumb(p)}</td><td><a href="/gonderi/${p.id}">${esc(p.title || (p.caption || 'Başlıksız').slice(0, 70))}</a>${p.pillar ? `<br><span class="muted">${esc(p.pillar)}</span>` : ''}</td>
+<td>${p.scheduled_at ? fmtDateTime(p.scheduled_at) : '<span class="muted">Tarihsiz</span>'}</td><td>${plats(p)}</td><td>${badge(POST_ST[p.status], POST_TONE[p.status])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Gönderi yok.</td></tr>'}</table></div></form>`, '/gonderiler'));
   });
 
   // ---------- Yeni / düzenle ----------
@@ -117,7 +120,7 @@ ${unscheduled.length ? `<section class="card"><h2>Tarihsiz gönderiler ve fikirl
     need(ctx, 'owner', 'editor'); needUsable(ctx); needBrand(ctx);
     const gun = /^\d{4}-\d{2}-\d{2}$/.test(ctx.url.searchParams.get('gun') || '') ? ctx.url.searchParams.get('gun') : '';
     send(res, 200, layout(ctx, 'Yeni gönderi', `<div class="page-head"><div><h1>Yeni gönderi</h1><p>${esc(ctx.brand.name)}</p></div></div>
-<form class="card stack" method="post" action="/gonderi/yeni" style="max-width:560px">${csrf(ctx)}<label>Başlık (yalnız sizin için)<input name="title" maxlength="120" placeholder="Kış harmanı lansmanı" autofocus></label>
+<form class="card stack" method="post" action="/gonderi/yeni" style="max-width:560px">${csrf(ctx)}<label>Başlık (yalnız sizin için)<input name="title" maxlength="120" placeholder="Örn. Ay sonu kampanya duyurusu" autofocus></label>
 <label>Gün<input type="date" name="gun" value="${gun}"></label><div><button class="gold">Oluştur ve düzenle</button></div></form>`, '/takvim'));
   });
   route('POST', '/gonderi/yeni', async (ctx, res) => {
@@ -165,7 +168,7 @@ ${canRevise ? `<details class="card"${p.status === 'onay' && ctx.user.role === '
 <label>İçerik sütunu<select name="pillar"${edit ? '' : ' disabled'}><option value="">—</option>${opts(Object.fromEntries((brand.pillars || []).map(x => [x, x])), p.pillar)}</select></label></div>
 <label>Metin <span class="count" id="cap-count"></span><textarea id="caption" name="caption" rows="9" maxlength="63206" data-count="#cap-count" data-max="${max}"${edit ? '' : ' disabled'}>${esc(p.caption || '')}</textarea></label>
 ${edit && sigs.length ? `<div class="row" style="align-items:end"><label>İmza<select id="sig-pick">${sigs.map(g => `<option value="${esc(g.body)}">${esc(g.name)}${g.is_default ? ' (varsayılan)' : ''}</option>`).join('')}</select></label><button type="button" class="ghost" data-sig="#sig-pick" data-target="#caption">İmzayı ekle</button></div>` : ''}
-<label>Hashtag'ler<input id="hashtags" name="hashtags" maxlength="600" value="${esc(p.hashtags || '')}" placeholder="#kahve #moda"${edit ? '' : ' disabled'}></label>
+<label>Hashtag'ler<input id="hashtags" name="hashtags" maxlength="600" value="${esc(p.hashtags || '')}" placeholder="#marka #kampanya"${edit ? '' : ' disabled'}></label>
 <label>Etiketler (iç takip; virgülle)<input name="tags" maxlength="200" list="tag-list" value="${esc((p.tags || []).join(', '))}" placeholder="kampanya, kış"${edit ? '' : ' disabled'}><datalist id="tag-list">${wsTags.map(t => `<option value="${esc(t.name)}">`).join('')}</datalist></label>
 <label>İlk yorum (isteğe bağlı)<textarea name="first_comment" rows="2" maxlength="2200"${edit ? '' : ' disabled'}>${esc(p.first_comment || '')}</textarea></label>
 <label>Görsel fikri / çekim notu<textarea name="visual_brief" rows="2" maxlength="1000"${edit ? '' : ' disabled'}>${esc(p.visual_brief || '')}</textarea></label>
@@ -204,17 +207,37 @@ ${notes.map(n => `<div style="border-top:1px solid #ECE6DA;padding-top:8px"><str
     await audit(ctx, 'post.update', { id: p.id }); redirect(res, `/gonderi/${p.id}`);
   });
   route('POST', '/gonderi/:id/durum', async (ctx, res, pr) => {
-    const p = await postFor(ctx, pr.id); if (!['duzeltme', 'onayla'].includes(ctx.body.action)) needUsable(ctx);
-    const t = transition(ctx.body.action, p, ctx.user.role, ctx.lim); if (t.error) throw new HttpError(400, t.error);
+    const p = await postFor(ctx, pr.id); await setStatus(ctx, p, ctx.body.action, ctx.body.comment);
+    redirect(res, ctx.body.back === 'paylas' ? `/gonderi/${p.id}/paylas` : `/gonderi/${p.id}`);
+  });
+  // Toplu durum değişikliği (Gönderiler listesi): her gönderi tek tek aynı kurallardan geçer
+  route('POST', '/gonderiler/toplu', async (ctx, res) => {
+    const ids = [].concat(ctx.body.ids || []).map(int).filter(Boolean).slice(0, 100); const action = String(ctx.body.action || '');
+    if (!ids.length) throw new HttpError(400, 'En az bir gönderi seçin.'); if (!BULK[action]) throw new HttpError(400, 'Geçersiz işlem.');
+    let ok = 0; const errs = [];
+    for (const id of ids) { const p = await one('SELECT p.*, b.name brand FROM posts p JOIN brands b ON b.id=p.brand_id WHERE p.id=$1 AND p.workspace_id=$2', [id, ctx.ws.id]); if (!p) continue;
+      try { await setStatus(ctx, p, action, ''); ok++; } catch (e) { errs.push(`${p.title || 'Gönderi ' + p.id}: ${e.message}`); } }
+    const msg = `${ok} gönderi "${BULK[action]}" yapıldı.${errs.length ? ` ${errs.length} gönderi atlandı: ${errs.slice(0, 3).join(' · ')}${errs.length > 3 ? ' …' : ''}` : ''}`;
+    redirect(res, `/gonderiler?${new URLSearchParams({ ...(ctx.body.durum ? { durum: ctx.body.durum } : {}), sonuc: msg })}`);
+  });
+  registerRest();
+}
+const BULK = { onaya: 'Onaya gönder', onayla: 'Onayla', taslak: 'Taslağa al', iptal: 'İptal et' };
+async function setStatus(ctx, p, action, rawComment) {
+  {
+    if (!['duzeltme', 'onayla'].includes(action)) needUsable(ctx);
+    const t = transition(action, p, ctx.user.role, ctx.lim); if (t.error) throw new HttpError(400, t.error);
     if (t.to === 'onay' && !p.caption) throw new HttpError(400, 'Onaya göndermeden önce metni yazın.');
-    const comment = clip(nn(ctx.body.comment), 1000); if (t.to === 'duzeltme' && !comment) throw new HttpError(400, 'Neyin düzeltilmesini istediğinizi yazın.');
+    const comment = clip(nn(rawComment), 1000); if (t.to === 'duzeltme' && !comment) throw new HttpError(400, 'Neyin düzeltilmesini istediğinizi yazın.');
     await q(`UPDATE posts SET status=$1, updated_at=now()${t.to === 'paylasildi' ? ', published_at=now(), published_by=$3' : ''} WHERE id=$2`, t.to === 'paylasildi' ? [t.to, p.id, ctx.user.id] : [t.to, p.id]);
     await q(`INSERT INTO post_notes (post_id, user_id, author, kind, body) VALUES ($1,$2,$3,$4,$5)`, [p.id, ctx.user.id, ctx.user.name, t.to === 'duzeltme' ? 'duzeltme' : 'durum', t.to === 'duzeltme' ? comment : `${POST_ST[p.status]} → ${POST_ST[t.to]}${comment ? ': ' + comment : ''}`]);
     if (t.to === 'paylasildi') await createNextRepeat(p);
     if (t.to === 'onay' && ctx.ws.editor_service) await q(`UPDATE posts SET editor_status='bekliyor' WHERE id=$1 AND editor_status IS DISTINCT FROM 'bekliyor'`, [p.id]);
     await onStatus({ ...ctx.ws, lim: ctx.lim }, p, t.to, { actorId: ctx.user.id, actorName: ctx.user.name, comment });
-    await audit(ctx, 'post.status', { id: p.id, from: p.status, to: t.to }); redirect(res, ctx.body.back === 'paylas' ? `/gonderi/${p.id}/paylas` : `/gonderi/${p.id}`);
-  });
+    await audit(ctx, 'post.status', { id: p.id, from: p.status, to: t.to }); return t.to;
+  }
+}
+function registerRest() {
   route('POST', '/gonderi/:id/editore', async (ctx, res, pr) => {
     need(ctx, 'owner', 'editor'); needUsable(ctx); const p = await postFor(ctx, pr.id);
     if (!ctx.ws.editor_service) throw new HttpError(402, 'İnsan editör kontrolü bir eklentidir; Paket sayfasından isteyebilirsiniz.');

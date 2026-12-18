@@ -14,6 +14,16 @@ document.addEventListener('submit',function(e){var f=e.target;var q=f.getAttribu
 document.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f.hasAttribute('data-busy'))return;var b=e.submitter||f.querySelector('button');if(!b)return;if(f.__busy){e.preventDefault();return}f.__busy=1;
   if(b.name){var h=document.createElement('input');h.type='hidden';h.name=b.name;h.value=b.value;f.appendChild(h)}b.setAttribute('aria-busy','true');b.textContent=f.getAttribute('data-busy');setTimeout(function(){b.disabled=true},0)});
 $$('[data-reload]').forEach(function(el){setTimeout(function(){location.reload()},(+el.getAttribute('data-reload')||5)*1000)});
+// sayfa rehberi: ilk ziyarette kendiliğinden açılır (her sayfa bir kez); "?" düğmesi her zaman açar
+var gd=$('#guide');
+if(gd&&gd.showModal){var gk='asg:'+gd.getAttribute('data-guide');var ls=function(k,v){try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+  var off=$('[data-guide-off]',gd);if(off){off.checked=ls('asg:off')==='1';off.addEventListener('change',function(){ls('asg:off',off.checked?'1':'0')})}
+  gd.addEventListener('close',function(){ls(gk,'1')});
+  gd.addEventListener('click',function(e){if(e.target!==gd)return;var r=gd.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)gd.close()});
+  document.addEventListener('click',function(e){if(e.target.closest('[data-guide-open]')){e.preventDefault();if(!gd.open)gd.showModal()}});
+  if(ls(gk)!=='1'&&ls('asg:off')!=='1'&&!location.hash)setTimeout(function(){if(!gd.open)gd.showModal()},350)}
+// toplu seçim: başlıktaki kutu tüm satırları işaretler
+$$('[data-check-all]').forEach(function(a){a.addEventListener('change',function(){$$(a.getAttribute('data-check-all')).forEach(function(x){x.checked=a.checked})})});
 $$('[data-autosubmit]').forEach(function(s){s.addEventListener('change',function(){s.form.submit()})});
 // karakter sayacı: data-count="#hedef" data-max="2200"
 $$('[data-count]').forEach(function(el){var out=$(el.getAttribute('data-count'));var max=+el.getAttribute('data-max')||0;

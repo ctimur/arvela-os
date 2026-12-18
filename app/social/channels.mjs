@@ -41,7 +41,7 @@ ${accStatus(a)}${a.followers != null ? `<span class="muted">${a.followers.toLoca
 ${a.token_expires ? `<span class="muted">Bağlantı ${fmtDateTime(a.token_expires)} tarihine kadar geçerli</span>` : ''}</div>
 ${owner ? `<div class="row">${a.kind && PROVIDERS[KIND_PROV[a.kind]]?.ready() ? `<form method="post" action="/kanallar/${KIND_PROV[a.kind]}/baglan">${f}<button class="ghost">Yenile</button></form>` : ''}<form method="post" action="/hesaplar/${a.id}/sil" data-confirm="Kanal kaldırılsın mı? Planlanmış gönderiler bu kanala paylaşılmaz.">${f}<button class="danger">Kaldır</button></form></div>` : ''}</section>`).join('')
   || '<section class="card"><p class="muted">Henüz kanal yok. Yukarıdan bir hesap bağlayın ya da marka sayfasından elle paylaşım için hesap ekleyin.</p></section>'}</div>
-<p class="muted">Elle paylaşım için hesap eklemek (X, YouTube, Google İşletme…) <a href="/markalar/${b.id}">marka sayfasında</a>.</p>`, '/kanallar'));
+<div class="row" style="align-items:center"><a class="btn ghost" href="/markalar/${b.id}#hesaplar">+ Elle paylaşım hesabı ekle</a><span class="muted" style="font-size:13px">X, YouTube, Google İşletme ya da henüz bağlanamayan hesaplar için; paylaşım günü hatırlatılır.</span></div>`, '/kanallar'));
   });
 
   // ---------- Bağlantı başlat ----------

@@ -1,6 +1,7 @@
 // Arvela Social — sayfa iskeleti ve stiller (Arvela marka kılavuzu: Night/Paper, şampanya altını, Poppins/Inter).
 import { esc } from './lib.mjs';
 import { LANDING_CSS } from './landing-css.mjs';
+import { GUIDES, FLOW, guideKey, flowNext } from './guide.mjs';
 
 export const badge = (t, tone = '') => `<span class="badge ${tone}">${esc(t)}</span>`;
 export const csrf = (ctx) => `<input type="hidden" name="csrf" value="${esc(ctx.session?.csrf || '')}">`;
@@ -186,6 +187,31 @@ body:has(.app){background:#F7F7F5}
 @media (max-width:900px){.top{padding:8px 16px}.wrap{padding:16px 16px 40px}.side.open{box-shadow:0 0 0 100vmax rgba(20,20,20,.35)}}
 @media (max-width:600px){.hero{border-radius:22px;padding:20px}.app .hero h1{font-size:22px}.goals{grid-template-columns:minmax(0,1fr)}.app .card{padding:16px}.app .card>h2:first-child{margin:-16px -16px 4px;padding:12px 16px}.page-head{padding-bottom:12px}.seg{display:flex;width:100%;overflow-x:auto}.seg a{flex:1 0 auto;text-align:center}}`;
 
+
+// Sayfa rehberi, sıradaki adım çubuğu ve test turunda bulunan görünüm düzeltmeleri (social 0.9)
+const GUIDE_CSS = `.help-btn{display:inline-flex;align-items:center;gap:8px;background:#fff!important;color:#6B4E12!important;border:1px solid #E8DCC2!important;border-radius:999px!important;padding:6px 12px 6px 6px!important;min-height:36px!important;font-weight:600;font-size:13px}
+.help-btn>span:first-child{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#fff;font-weight:700}.help-btn:hover{background:#FBF6EA!important}
+.nextbar{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border-radius:14px;background:linear-gradient(90deg,#FBF4E4,#fff);border:1px solid #EADFC9;box-shadow:0 2px 8px rgba(176,132,51,.08)}
+.nextbar .nb-e{font-size:22px;flex:none}.nextbar .nb-t{flex:1;min-width:0;font-size:14px;line-height:1.4}.nextbar .nb-t b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#7A5A1E}.nextbar .btn{flex:none;white-space:nowrap}
+.nextbar.here{background:#F4F8F2;border-color:#D7E6D1}.nextbar.here .nb-t b{color:#2F6B3A}.nextbar.done{background:#F4F8F2;border-color:#D7E6D1}
+dialog.guide{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;border:0;border-radius:22px;padding:22px 22px 18px;box-shadow:0 30px 80px -20px rgba(11,13,18,.5);color:var(--ink)}
+dialog.guide::backdrop{background:rgba(11,13,18,.45);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.g-x{position:absolute;top:12px;right:14px}.g-x button{font-size:18px;text-decoration:none!important;color:var(--stone)!important}
+.g-h{display:flex;gap:14px;align-items:center;padding-right:24px}.g-e{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:linear-gradient(135deg,#FBF4E4,#F3E6CC)}
+.g-k{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7A5A1E;font-weight:700}.guide h2{font-size:20px;margin:2px 0 0;outline:0}.g-d{margin:12px 0 6px;color:var(--stone);font-size:14.5px;line-height:1.55}
+.g-s{counter-reset:g;list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:8px}.g-s li{counter-increment:g;display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:14px;line-height:1.5}
+.g-s li::before{content:counter(g);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#141A22;color:#fff;font-size:12px;font-weight:700}
+.g-tip{margin:6px 0 0;padding:10px 12px;border-radius:12px;background:#FAFAF8;border:1px solid var(--line);font-size:13.5px}
+.g-flow{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.g-flow summary{cursor:pointer;font-weight:600;font-size:14px}.g-flow ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.g-flow li{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start;font-size:13px}.g-flow li span{font-size:18px}.g-flow small{display:block;color:var(--stone)}.g-flow a{color:var(--ink);text-decoration:none}
+.g-next{margin-top:14px;padding:12px 14px;border-radius:14px;background:linear-gradient(90deg,#FBF4E4,#fff);border:1px solid #EADFC9;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.g-next small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#7A5A1E;font-weight:700}.g-next p{margin:0;font-size:14px}
+.g-f{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.g-f label{font-size:12.5px;color:var(--stone);font-weight:500}
+input[type=color]{height:44px;padding:4px;cursor:pointer;min-width:64px}input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:6px}
+.pipe li{padding-right:22px}.top .add-post{white-space:nowrap}.bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.bulk select{width:auto}
+.card>.badge{align-self:flex-start}.new-brand input{width:240px;max-width:100%}.danger-zone{border-color:#F0C9BD!important}@media (hover:none){.dnd-hint{display:none}}.danger-zone h2{color:var(--bad)}
+@media (max-width:900px){.top .grow{display:none}.top select{min-width:0;flex:1 1 auto}.top form.row{flex:1 1 auto;min-width:0}.help-btn .help-t{display:none}.help-btn{padding:6px!important}}
+@media (max-width:600px){.top{gap:8px}.top .add-post span{display:none}.top .add-post{min-width:40px;padding:8px 12px!important;font-size:18px}.nextbar{flex-wrap:wrap}.nextbar .btn{width:100%}dialog.guide{padding:18px 16px 14px;border-radius:18px}.g-f form,.g-f button{width:100%}}`;
+
 export const CSS = `
 :root{--night:#0B0D12;--ink:#141A22;--graphite:#2A2F38;--gold:#B08433;--champ:#E2BE7A;--champ-l:#F3E6CC;--stone:#6B6558;--paper:#F7F4EE;--line:#DDD7CA;--surf:#fff;--soft:#FBF9F5;--muted-d:#A3ABB8;--ok:#24502B;--ok-bg:#E3EFE4;--warn:#6B4A0F;--warn-bg:#F7E9CF;--bad:#7A2418;--bad-bg:#F6E1DE}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -276,6 +302,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12p
 ${TABLER_CSS}
 ${AGENCY_CSS}
 ${TUREV_CSS}
+${GUIDE_CSS}
 ${LANDING_CSS}`;
 
 export function layout(ctx, title, body, active = '') {
@@ -294,7 +321,30 @@ export function layout(ctx, title, body, active = '') {
 ${nav.map(([href, ic, label]) => href === null ? `<div class="nav-h">${esc(ic)}</div>` : `<a class="nav${active === href ? ' on' : ''}" href="${href}">${icon(ic)}${label}</a>`).join('')}
 <div class="grow"></div><div class="me"><a href="/hesabim" style="color:inherit">${esc(u.name)}</a><br>${esc(ws?.name || '')} · <form method="post" action="/cikis">${csrf(ctx)}<button>Çıkış</button></form></div></nav>
 <div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Menüyü aç">${icon('menu')}</button>${sw}<span class="grow"></span>
-${u.role !== 'approver' ? '<a class="btn gold" href="/gonderi/yeni">+ Gönderi</a>' : ''}</header><main class="wrap">${banner}${body}</main></div></div></body></html>`;
+${guideBtn(ctx)}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Gönderi</span></a>' : ''}</header><main class="wrap">${banner}${nextBar(ctx)}${body}</main></div></div>${guideDialog(ctx)}</body></html>`;
+}
+
+// ---------- Sayfa rehberi (0.9) ----------
+const pathOf = (ctx) => ctx.url?.pathname || '/';
+const guideOf = (ctx) => { const k = guideKey(pathOf(ctx)); const g = k && GUIDES[k]; return g && (!g.agency || ctx.admin) ? { k, g } : null; };
+const guideBtn = (ctx) => guideOf(ctx) ? '<button type="button" class="help-btn" data-guide-open aria-haspopup="dialog" aria-controls="guide" title="Bu sayfa nasıl kullanılır"><span aria-hidden="true">?</span><span class="help-t">Nasıl kullanılır</span></button>' : '';
+const samePage = (ctx, href) => { const [p, qs] = String(href).split('#')[0].split('?'); return p === pathOf(ctx) && (!qs || (ctx.url?.search || '').includes(qs)); };
+// Sürekli yönlendirme: seçili markanın sıradaki işi (marka durumu ctx.flow'da; sunucu GET sayfalarında doldurur)
+function nextBar(ctx) {
+  if (!ctx.flow || ctx.user?.role === 'approver') return '';
+  const n = flowNext(ctx.flow, { admin: ctx.admin }); if (samePage(ctx, n.href) && !n.done) return `<div class="nextbar here"><span class="nb-e" aria-hidden="true">${n.e}</span><span class="nb-t"><b>Şu an buradasınız</b> ${esc(n.text)}</span></div>`;
+  return `<div class="nextbar${n.done ? ' done' : ''}"><span class="nb-e" aria-hidden="true">${n.e}</span><span class="nb-t"><b>Sıradaki adım</b> ${esc(n.text)}</span><a class="btn gold sm" href="${esc(n.href)}">${esc(n.label)} →</a></div>`;
+}
+function guideDialog(ctx) {
+  const x = guideOf(ctx); if (!x) return ''; const { k, g } = x;
+  const n = ctx.flow && ctx.user?.role !== 'approver' ? flowNext(ctx.flow, { admin: ctx.admin }) : null;
+  const nx = n && !n.done && !samePage(ctx, n.href) ? [n.href, n.label, n.text] : g.n && !samePage(ctx, g.n[0]) ? [g.n[0], g.n[1], ''] : null;
+  const flow = g.flow && ctx.admin ? `<details class="g-flow"${k === 'ajans' ? ' open' : ''}><summary>🗺️ Büyük resim: ajans süreci 8 adım</summary><ol>${FLOW.map(([e, t, d, h]) => `<li><span aria-hidden="true">${e}</span><div><a href="${h}"><b>${esc(t)}</b></a><small>${esc(d)}</small></div></li>`).join('')}</ol></details>` : '';
+  return `<dialog class="guide" id="guide" data-guide="${esc(k)}" aria-labelledby="guide-t"><form method="dialog" class="g-x"><button class="linkbtn" aria-label="Kapat">✕</button></form>
+<div class="g-h"><span class="g-e" aria-hidden="true">${g.e}</span><div><p class="g-k">Bu sayfa nasıl kullanılır</p><h2 id="guide-t" tabindex="-1" autofocus>${esc(g.t)}</h2></div></div><p class="g-d">${esc(g.d)}</p>
+<ol class="g-s">${g.s.map(t => `<li>${esc(t)}</li>`).join('')}</ol>${g.tip ? `<p class="g-tip">💡 ${esc(g.tip)}</p>` : ''}${flow}
+${nx ? `<div class="g-next"><small>Sıradaki adım</small>${nx[2] ? `<p>${esc(nx[2])}</p>` : ''}<a class="btn gold" href="${esc(nx[0])}">${esc(nx[1])} →</a></div>` : ''}
+<div class="g-f"><label class="chk"><input type="checkbox" data-guide-off> Yeni sayfalarda rehberi kendiliğinden açma</label><form method="dialog"><button class="ghost">Anladım</button></form></div></dialog>`;
 }
 
 // Oturumsuz geniş sayfa (müşteri onay bağlantısı)
