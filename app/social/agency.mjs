@@ -103,7 +103,7 @@ const docCard = (d, kind) => d ? `<a class="doc-link" href="/belge/${d.id}"><str
 // ---------- DNA görüşmesi (yönetici ve müşteri bağlantısı ortak) ----------
 async function nextQuestion(wsId, brand, answers) {
   if (!agencyReady()) return normalizeQuestion(null, answers);
-  try { const { json } = await callAgent(wsId, 'analist', 'dna_soru', dnaQuestionPrompt(brand, answers), { brandId: brand.id, maxTokens: 900, mockCtx: { n: answers.length } }); return normalizeQuestion(json, answers); }
+  try { const { json } = await callAgent(wsId, 'analist', 'dna_soru', dnaQuestionPrompt(brand, answers), { brandId: brand.id, maxTokens: 1500, mockCtx: { n: answers.length } }); return normalizeQuestion(json, answers); }
   catch (e) { console.error('DNA sorusu', e.message); return normalizeQuestion(null, answers); }
 }
 function answerFrom(body, qn) {

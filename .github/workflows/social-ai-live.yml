@@ -1,0 +1,37 @@
+name: Social AI canlı test
+
+# Arvela Social ajanlarını gerçek modelle uçtan uca dener (DNA sorusu → DNA profili → rapor → strateji → moodboard → plan → metin → istem → içgörü → geliştirme).
+# Yapay zekâ çağrısı ya da istemler değişince ve elle çalışır. Hayalî marka kullanılır; çıktı içeriği loga yazılmaz.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['app/social/llm.mjs', 'app/social/ai-core.mjs', 'app/social/agents-core.mjs', 'tests/live/**', '.github/workflows/social-ai-live.yml']
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Yalnız bu işler (virgülle, boş = hepsi)'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: social-ai-live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Ajanları gerçek modelle dene
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ONLY: ${{ github.event.inputs.only }}
+        run: node tests/live/social_ai_live.mjs
