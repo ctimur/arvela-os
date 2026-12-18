@@ -114,4 +114,9 @@ const sp = summarize([
   { status: 'iptal', platforms: ['x'] }], [{ kind: 'duzeltme', body: 'x' }, { kind: 'musteri', body: 'Düzeltme istedi: y' }, { kind: 'musteri', body: 'Onayladı' }]);
 assert.deepEqual([sp.planned, sp.published, sp.onTime, sp.onTimePct, sp.missed, sp.cancelled, sp.revisions, sp.ai], [3, 2, 1, 50, 1, 1, 2, 1]);
 assert.deepEqual(sp.byPlat, { instagram: 2, tiktok: 1 }); assert.deepEqual(sp.byPillar, { 'Ürün': 2, 'Sütunsuz': 1 });
+// Tabler katmanı: uygulama ekranlarına uygulanır, tanıtım sayfası CSS'inden önce gelir; ana düğme AA metin tonunda
+{ const { CSS } = await import('../app/social/ui.mjs');
+  const i = CSS.indexOf('.app,.pub,.auth .form{--line:#E6E1D6'); assert.ok(i > 0, 'Tabler katmanı var');
+  assert.ok(CSS.includes('.app button.gold,.app .btn.gold,.pub button.gold,.pub .btn.gold{background:var(--tb-acc)') && CSS.includes('--tb-acc:#7A5A1E'));
+  assert.ok(CSS.includes(':where(button:not(.pv-tab):not(.menu-btn),.btn)'), 'sekme ve menü düğmesi etkilenmez'); }
 console.log('social faz 3 testleri tamam');
