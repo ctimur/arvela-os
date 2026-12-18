@@ -17,6 +17,7 @@ export const ROLES = { owner: 'Sahip', editor: 'Editör', approver: 'Onaylayıc�
 export const PLATFORMS = {
   instagram: { name: 'Instagram', max: 2200, tags: 30 }, facebook: { name: 'Facebook', max: 63206, tags: 10 }, tiktok: { name: 'TikTok', max: 2200, tags: 10 },
   linkedin: { name: 'LinkedIn', max: 3000, tags: 5 }, x: { name: 'X', max: 280, tags: 3 }, youtube: { name: 'YouTube', max: 5000, tags: 15 }, gbp: { name: 'Google İşletme', max: 1500, tags: 0 },
+  pinterest: { name: 'Pinterest', max: 800, tags: 20 },
 };
 export const POST_ST = { fikir: 'Fikir', taslak: 'Taslak', onay: 'Onay bekliyor', duzeltme: 'Düzeltme istendi', onaylandi: 'Onaylandı', paylasildi: 'Paylaşıldı', iptal: 'İptal' };
 export const POST_TONE = { fikir: '', taslak: '', onay: 'warn', duzeltme: 'bad', onaylandi: 'ok', paylasildi: 'ok', iptal: '' };

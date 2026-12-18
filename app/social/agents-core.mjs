@@ -8,13 +8,13 @@ import { PLATFORMS } from './plans.mjs';
 
 // ---------- Ajans ekibi ----------
 export const AGENTS = {
-  direktor: { name: 'Ajans Direktörü', role: 'Süreci yönetir, sıradaki işi seçer, ekibin çıktılarını haftalık denetler.', color: '#0B0D12', tasks: ['denetim', 'gelistir'] },
-  analist: { name: 'Marka Analisti', role: 'Marka DNA görüşmesini yürütür, cevaplardan marka kimliğini çıkarır.', color: '#7A5A1E', tasks: ['dna_soru', 'dna_profil'] },
-  stratejist: { name: 'Strateji Direktörü', role: 'Sosyal medya ve dijital pazarlama raporunu, yol haritasını ve stratejileri yazar.', color: '#B08433', tasks: ['rapor', 'strateji'] },
-  sanat: { name: 'Sanat Yönetmeni', role: 'Moodboard, tasarım çizgisi ve temaları kurar; görsel üretim istemlerini yazar.', color: '#8C5A3C', tasks: ['moodboard', 'istem'] },
-  icerik: { name: 'İçerik Stratejisti', role: 'Strateji ve öğrenilenlere göre aylık içerik ve medya planını hazırlar.', color: '#2F6B3A', tasks: ['plan'] },
-  metin: { name: 'Metin Yazarı', role: 'Gönderi metinlerini marka sesiyle yazar ve iyileştirir.', color: '#2A4F7A', tasks: ['metin'] },
-  performans: { name: 'Performans Analisti', role: 'Paylaşımların etkileşimini ölçer, içgörü ve ders çıkarır, stratejiye geri besler.', color: '#5B3F8C', tasks: ['icgoru'] },
+  direktor: { emoji: '🧭', name: 'Ajans Direktörü', role: 'Süreci yönetir, sıradaki işi seçer, ekibin çıktılarını haftalık denetler.', color: '#0B0D12', tasks: ['denetim', 'gelistir'] },
+  analist: { emoji: '🧬', name: 'Marka Analisti', role: 'Marka DNA görüşmesini yürütür, cevaplardan marka kimliğini çıkarır.', color: '#7A5A1E', tasks: ['dna_soru', 'dna_profil'] },
+  stratejist: { emoji: '🎯', name: 'Strateji Direktörü', role: 'Sosyal medya ve dijital pazarlama raporunu, yol haritasını ve stratejileri yazar.', color: '#B08433', tasks: ['rapor', 'strateji'] },
+  sanat: { emoji: '🎨', name: 'Sanat Yönetmeni', role: 'Moodboard, tasarım çizgisi ve temaları kurar; görsel üretim istemlerini yazar.', color: '#8C5A3C', tasks: ['moodboard', 'istem'] },
+  icerik: { emoji: '🗓️', name: 'İçerik Stratejisti', role: 'Strateji ve öğrenilenlere göre aylık içerik ve medya planını hazırlar.', color: '#2F6B3A', tasks: ['plan'] },
+  metin: { emoji: '✍️', name: 'Metin Yazarı', role: 'Gönderi metinlerini marka sesiyle yazar ve iyileştirir.', color: '#2A4F7A', tasks: ['metin'] },
+  performans: { emoji: '📈', name: 'Performans Analisti', role: 'Paylaşımların etkileşimini ölçer, içgörü ve ders çıkarır, stratejiye geri besler.', color: '#5B3F8C', tasks: ['icgoru'] },
 };
 export const TASKS = {
   dna_soru: { name: 'DNA sorusu', agent: 'analist' }, dna_profil: { name: 'Marka DNA profili', agent: 'analist' },
@@ -49,6 +49,10 @@ export const DNA_TOPICS = {
   kisilik: 'Marka kişiliği ve ses tonu', gorsel: 'Görsel dünya', hedef: 'Hedefler ve başarı ölçütü', kanal: 'Kanallar ve mevcut durum', sinir: 'Sınırlar, yasaklar, kaynaklar',
 };
 export const DNA_MIN = 8, DNA_MAX = 18;
+export const DNA_EMOJI = { kimlik: '📖', urun: '🛍️', kitle: '👥', rakip: '⚔️', fark: '💎', kisilik: '🎭', gorsel: '🎨', hedef: '🎯', kanal: '📱', sinir: '🚧' };
+// Marka kişiliği eksenleri (DNA profili görseli): 0 = ilk uç, 100 = ikinci uç
+export const PERSONA_AXES = { samimi_resmi: ['Samimi', 'Resmî'], eglenceli_ciddi: ['Eğlenceli', 'Ciddi'], cesur_temkinli: ['Cesur', 'Temkinli'], modern_geleneksel: ['Modern', 'Geleneksel'], sade_gosterisli: ['Sade', 'Gösterişli'] };
+export const PERSONA_KEYS = Object.keys(PERSONA_AXES);
 // Yapay zekâ yokken ya da hata verdiğinde kullanılan sabit soru bankası (konu sırasıyla)
 export const DNA_BANK = [
   { konu: 'kimlik', soru: 'Markanızı bir cümleyle nasıl anlatırsınız? Nasıl ve neden doğdu?', tur: 'metin' },
@@ -108,11 +112,16 @@ JSON: {"ozet":"3-4 cümle","misyon":"…","vaat":"tek cümle değer önerisi","d
 "ses":{"ton":"…","yap":["…"],"yapma":["…"],"ornek_cumleler":["…"]},
 "personalar":[{"ad":"temsilî ad","profil":"…","ihtiyac":"…","itiraz":"…","kanal":"…"}],
 "farklilastiricilar":["…"],"rakipler":[{"ad":"…","not":"…"}],"icerik_sutunlari":["en çok 6, kısa"],"yasaklar":["…"],
-"gorsel":{"his":"…","renk_ipuclari":["…"],"fotograf":"…"},"hedefler":[{"hedef":"…","olcut":"…"}],"varsayimlar":["…"],${SELF}}`;
+"gorsel":{"his":"…","renk_ipuclari":["…"],"fotograf":"…"},"hedefler":[{"hedef":"…","olcut":"…"}],"varsayimlar":["…"],
+"emoji":"markayı temsil eden tek emoji","kisilik_olcek":{${PERSONA_KEYS.map(k => `"${k}":0-100`).join(',')}},${SELF}}
+kisilik_olcek: her eksende 0 = ilk uç, 100 = ikinci uç (${PERSONA_KEYS.map(k => PERSONA_AXES[k].join(' ↔ ')).join('; ')}).`;
 }
 
 // ---------- Rapor, strateji, moodboard ----------
 const dnaBrief = (dna) => dna?.profile ? `Marka DNA:\n${clip(JSON.stringify({ ...dna.profile, oz_degerlendirme: undefined }), 6000)}` : 'Marka DNA henüz çıkarılmadı; marka kartındaki bilgilerle çalış ve eksikleri belirt.';
+// Rapordaki dijital sağlık puanları (radar grafiği)
+export const REPORT_SCORES = { marka_netligi: 'Marka netliği', icerik_kalitesi: 'İçerik kalitesi', duzen: 'Paylaşım düzeni', etkilesim: 'Etkileşim', dijital_varlik: 'Dijital varlık', donusum: 'Dönüşüm' };
+const scores = (o, keys) => o && typeof o === 'object' ? Object.fromEntries(keys.filter(k => Number.isFinite(Number(o[k]))).map(k => [k, Math.max(0, Math.min(100, Math.round(Number(o[k]))))])) : {};
 export function reportPrompt({ brand, dna, accounts = [], insights = '', note = '' }) {
   return `${brandBrief(brand, accounts)}
 
@@ -120,7 +129,7 @@ ${dnaBrief(dna)}
 ${insights ? `\nSon performans içgörüleri:\n${clip(insights, 3000)}` : ''}${note ? `\nYönetici notu / düzeltme isteği: ${maskPII(note)}` : ''}
 
 Görev: Bu marka için ayrıntılı "Sosyal Medya ve Dijital Pazarlama Raporu" ve 90 günlük yol haritası hazırla.
-JSON: {"baslik":"…","yonetici_ozeti":"5-6 cümle",
+JSON: {"baslik":"…","yonetici_ozeti":"5-6 cümle","puanlar":{${Object.keys(REPORT_SCORES).map(k => `"${k}":0-100`).join(',')}},
 "durum":{"guclu":["…"],"zayif":["…"],"firsat":["…"],"tehdit":["…"]},
 "hedef_kitle":[{"segment":"…","icgoru":"…","mesaj":"…"}],
 "rakip_analizi":[{"rakip":"ad ya da tip","yaklasim":"…","bosluk":"bizim fırsatımız"}],
@@ -224,8 +233,8 @@ export function normalizeSelf(j) {
 const HEXRE = /^#[0-9a-fA-F]{6}$/;
 export function normalizeDoc(kind, j) {
   if (!j || typeof j !== 'object') return null;
-  if (kind === 'dna') { if (!str(j.ozet)) return null; return { ...j, icerik_sutunlari: arr(j.icerik_sutunlari, 6, 60), yasaklar: arr(j.yasaklar, 12, 120), degerler: arr(j.degerler, 8, 80), personalar: arr(j.personalar, 4), farklilastiricilar: arr(j.farklilastiricilar, 8) }; }
-  if (kind === 'rapor') { if (!str(j.yonetici_ozeti)) return null; return { ...j, yol_haritasi: arr(j.yol_haritasi, 6), kanal_stratejisi: arr(j.kanal_stratejisi, 8), icerik_sutunlari: arr(j.icerik_sutunlari, 8), kpi: arr(j.kpi, 10) }; }
+  if (kind === 'dna') { if (!str(j.ozet)) return null; return { ...j, emoji: str(j.emoji, 8) || '', kisilik_olcek: scores(j.kisilik_olcek, PERSONA_KEYS), icerik_sutunlari: arr(j.icerik_sutunlari, 6, 60), yasaklar: arr(j.yasaklar, 12, 120), degerler: arr(j.degerler, 8, 80), personalar: arr(j.personalar, 4), farklilastiricilar: arr(j.farklilastiricilar, 8) }; }
+  if (kind === 'rapor') { if (!str(j.yonetici_ozeti)) return null; return { ...j, puanlar: scores(j.puanlar, Object.keys(REPORT_SCORES)), yol_haritasi: arr(j.yol_haritasi, 6), kanal_stratejisi: arr(j.kanal_stratejisi, 8), icerik_sutunlari: arr(j.icerik_sutunlari, 8), kpi: arr(j.kpi, 10) }; }
   if (kind === 'strateji') { if (!str(j.amac) && !arr(j.taktikler).length) return null; return { ...j, taktikler: arr(j.taktikler, 12), deneyler: arr(j.deneyler, 6), icerik_karisimi: arr(j.icerik_karisimi, 8), yayin_ritmi: arr(j.yayin_ritmi, 8) }; }
   if (kind === 'moodboard') {
     const temalar = arr(j.temalar, 4).filter(t => t && typeof t === 'object').map(t => ({ ...t, ad: str(t.ad, 60) || 'Tema', palet: arr(t.palet, 6).filter(c => c && HEXRE.test(c.hex)).map(c => ({ ad: str(c.ad, 30), hex: c.hex.toUpperCase(), rol: str(c.rol, 20) })), istemler: arr(t.istemler, 6, 800), yap: arr(t.yap, 8), yapma: arr(t.yapma, 8), anahtar_kelimeler: arr(t.anahtar_kelimeler, 10, 40) }))
@@ -360,8 +369,8 @@ export const postIdFromName = (n) => { const m = /^p?(\d{1,9})(?=[-_. ]|$)/i.exe
 export function mockAgent(task, ctx = {}) {
   const self = { oz_degerlendirme: { puan: 7, guclu: 'Markaya özgü öneriler', eksik: 'Rakip verisi doğrulanmalı', ders: 'Rakipleri cevaplardan daha net çıkar' } };
   if (task === 'dna_soru') { const n = ctx.n || 0; if (n >= DNA_MIN) return { bitti: true }; const b = DNA_BANK[n % DNA_BANK.length]; return { ...b, aciklama: 'Deneme sorusu', bitti: false }; }
-  if (task === 'dna_profil') return { ozet: 'Deneme DNA özeti: mahalle sıcaklığında, özenli bir marka.', misyon: 'Günlük ritüelleri güzelleştirmek', vaat: 'Her gün aynı özen', degerler: ['Özen', 'Samimiyet'], arketip: 'Bakıcı', ses: { ton: 'Samimi, sıcak', yap: ['Kısa cümle'], yapma: ['Abartı'], ornek_cumleler: ['Bugün ne içiyoruz?'] }, personalar: [{ ad: 'Elif', profil: '28, ofis çalışanı', ihtiyac: 'Hızlı ve kaliteli', itiraz: 'Fiyat', kanal: 'Instagram' }], farklilastiricilar: ['Taze kavrum'], rakipler: [{ ad: 'Zincir kafeler', not: 'Standart' }], icerik_sutunlari: ['Ürün', 'Ekip', 'İpuçları', 'Topluluk'], yasaklar: ['en ucuz'], gorsel: { his: 'Sıcak ve doğal', renk_ipuclari: ['toprak tonları'], fotograf: 'Gün ışığı' }, hedefler: [{ hedef: 'Bilinirlik', olcut: 'Erişim' }], varsayimlar: ['Bütçe sınırlı'], ...self };
-  if (task === 'rapor') return { baslik: 'Deneme raporu', yonetici_ozeti: 'Deneme yönetici özeti. Marka güçlü bir topluluk potansiyeline sahip.', durum: { guclu: ['Samimi ses'], zayif: ['Düzensiz paylaşım'], firsat: ['Reels'], tehdit: ['Zincirler'] }, hedef_kitle: [{ segment: 'Genç profesyoneller', icgoru: 'Ritüel arıyor', mesaj: 'Günün molası' }], rakip_analizi: [{ rakip: 'Zincir kafe', yaklasim: 'Kampanya', bosluk: 'Kişisel hikâye' }], konumlandirma: 'Mahallenin özenli kahvecisi.', kanal_stratejisi: [{ kanal: 'instagram', rol: 'Ana vitrin', siklik: 'haftada 4', formatlar: ['reels', 'carousel'], kpi: 'Kaydetme' }], icerik_sutunlari: [{ ad: 'Ürün', amac: 'Satış', oran: 40, ornekler: ['Yeni harman'] }, { ad: 'Ekip', amac: 'Güven', oran: 30, ornekler: ['Barista'] }], dijital_pazarlama: [{ alan: 'Reklam', oneri: 'Yakın çevre reklamı', oncelik: 'yuksek' }], kpi: [{ metrik: 'Etkileşim oranı', baslangic: 'ölçülecek', hedef: '%4', sure: '90 gün' }], yol_haritasi: [{ donem: '0-30 gün', odak: 'Temel', isler: ['Profil düzeni'] }, { donem: '31-60 gün', odak: 'Büyüme', isler: ['Reels serisi'] }, { donem: '61-90 gün', odak: 'Dönüşüm', isler: ['Kampanya'] }], riskler: ['Süreklilik'], ...self };
+  if (task === 'dna_profil') return { ozet: 'Deneme DNA özeti: mahalle sıcaklığında, özenli bir marka.', misyon: 'Günlük ritüelleri güzelleştirmek', vaat: 'Her gün aynı özen', degerler: ['Özen', 'Samimiyet'], arketip: 'Bakıcı', ses: { ton: 'Samimi, sıcak', yap: ['Kısa cümle'], yapma: ['Abartı'], ornek_cumleler: ['Bugün ne içiyoruz?'] }, personalar: [{ ad: 'Elif', profil: '28, ofis çalışanı', ihtiyac: 'Hızlı ve kaliteli', itiraz: 'Fiyat', kanal: 'Instagram' }], farklilastiricilar: ['Taze kavrum'], rakipler: [{ ad: 'Zincir kafeler', not: 'Standart' }], icerik_sutunlari: ['Ürün', 'Ekip', 'İpuçları', 'Topluluk'], yasaklar: ['en ucuz'], gorsel: { his: 'Sıcak ve doğal', renk_ipuclari: ['toprak tonları'], fotograf: 'Gün ışığı' }, hedefler: [{ hedef: 'Bilinirlik', olcut: 'Erişim' }], varsayimlar: ['Bütçe sınırlı'], emoji: '☕', kisilik_olcek: { samimi_resmi: 20, eglenceli_ciddi: 40, cesur_temkinli: 55, modern_geleneksel: 45, sade_gosterisli: 25 }, ...self };
+  if (task === 'rapor') return { baslik: 'Deneme raporu', puanlar: { marka_netligi: 72, icerik_kalitesi: 58, duzen: 35, etkilesim: 44, dijital_varlik: 50, donusum: 30 }, yonetici_ozeti: 'Deneme yönetici özeti. Marka güçlü bir topluluk potansiyeline sahip.', durum: { guclu: ['Samimi ses'], zayif: ['Düzensiz paylaşım'], firsat: ['Reels'], tehdit: ['Zincirler'] }, hedef_kitle: [{ segment: 'Genç profesyoneller', icgoru: 'Ritüel arıyor', mesaj: 'Günün molası' }], rakip_analizi: [{ rakip: 'Zincir kafe', yaklasim: 'Kampanya', bosluk: 'Kişisel hikâye' }], konumlandirma: 'Mahallenin özenli kahvecisi.', kanal_stratejisi: [{ kanal: 'instagram', rol: 'Ana vitrin', siklik: 'haftada 4', formatlar: ['reels', 'carousel'], kpi: 'Kaydetme' }], icerik_sutunlari: [{ ad: 'Ürün', amac: 'Satış', oran: 40, ornekler: ['Yeni harman'] }, { ad: 'Ekip', amac: 'Güven', oran: 30, ornekler: ['Barista'] }], dijital_pazarlama: [{ alan: 'Reklam', oneri: 'Yakın çevre reklamı', oncelik: 'yuksek' }], kpi: [{ metrik: 'Etkileşim oranı', baslangic: 'ölçülecek', hedef: '%4', sure: '90 gün' }], yol_haritasi: [{ donem: '0-30 gün', odak: 'Temel', isler: ['Profil düzeni'] }, { donem: '31-60 gün', odak: 'Büyüme', isler: ['Reels serisi'] }, { donem: '61-90 gün', odak: 'Dönüşüm', isler: ['Kampanya'] }], riskler: ['Süreklilik'], ...self };
   if (task === 'strateji') return { ad: 'Deneme stratejisi', donem: 'Ocak-Mart', amac: 'Bilinirlik ve sadakat', hedefler: [{ hedef: 'Etkileşim', metrik: 'oran', deger: '%4' }], taktikler: [{ ad: 'Barista serisi', aciklama: 'Haftalık reels', kanal: 'instagram', siklik: 'haftada 1' }], icerik_karisimi: [{ sutun: 'Ürün', oran: 40, format: 'reels' }, { sutun: 'Ekip', oran: 30, format: 'carousel' }], yayin_ritmi: [{ kanal: 'instagram', haftalik: 4, saatler: ['19:30'] }], deneyler: [{ hipotez: 'Akşam paylaşımı daha çok kaydedilir', test: 'Sabah vs akşam', metrik: 'kaydetme', sure: '2 hafta' }], kampanyalar: [], riskler: [], ...self };
   if (task === 'moodboard') return { temalar: [{ ad: 'Toprak', konsept: 'Sıcak, doğal, el yapımı.', palet: [{ ad: 'Kahve', hex: '#4A2E1F', rol: 'ana' }, { ad: 'Krem', hex: '#F4EBDD', rol: 'zemin' }, { ad: 'Bakır', hex: '#B8693D', rol: 'vurgu' }, { ad: 'Mürekkep', hex: '#1E1A17', rol: 'metin' }, { ad: 'Adaçayı', hex: '#8A9A7B', rol: 'destek' }], tipografi: { baslik: 'Serif, sıcak', metin: 'Sade sans', not: '' }, fotograf: 'Gün ışığı, yakın çekim', kompozisyon: 'Bol boşluk', doku: 'Kâğıt', anahtar_kelimeler: ['sıcak', 'el yapımı'], yap: ['Doğal ışık'], yapma: ['Stok fotoğraf'], istemler: ['Close-up of a ceramic coffee cup on oak table, morning window light, warm tones, no text'] }, { ad: 'Gece', konsept: 'Koyu ve premium.', palet: [{ ad: 'Gece', hex: '#0B0D12', rol: 'ana' }, { ad: 'Şampanya', hex: '#E2BE7A', rol: 'vurgu' }, { ad: 'Kâğıt', hex: '#F7F4EE', rol: 'zemin' }, { ad: 'Mürekkep', hex: '#141A22', rol: 'metin' }], tipografi: { baslik: 'Geometrik', metin: 'Inter' }, fotograf: 'Düşük anahtar', kompozisyon: 'Merkez', doku: 'Mat', anahtar_kelimeler: ['premium'], yap: [], yapma: [], istemler: [] }], ...self };
   if (task === 'istem') return { ogeler: (ctx.posts || []).map(p => ({ post_id: p.id, dosya: `P${p.id}-1.png`, istem: `Deneme istemi P${p.id}`, negatif: 'text, logo', oran: '1:1', not: '' })), ...self };

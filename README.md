@@ -17,21 +17,24 @@ Canlı: https://os.arveladigital.com
 
 Bağımlılık: yalnızca `pg`. Node 22, PostgreSQL 16.
 
-## Arvela Social · Ajans katmanı (social 0.5)
+## Arvela Social · Ajans katmanı (social 0.6)
 
 `app/social/` ayrı servistir (social.arveladigital.com, port 3100, `social` veritabanı). Yöneticiler (`SOCIAL_ADMIN_EMAILS`) için ajans katmanı:
 
 | Ekran | Ne |
 |---|---|
-| `/ajans` | Ajans merkezi: süreç hattı (DNA → rapor → strateji → tema → plan → üretim → yayın → ölçüm), sıradaki adım, ekip, otomatik pilot |
+| `/ajans` | Ajans merkezi: süreç ve ekip sağlığı halkaları, süreç hattı (DNA → rapor → strateji → tema → plan → üretim → yayın → ölçüm), ajan aktivitesi, içerik karışımı, yaklaşan gönderiler, otomatik pilot |
+| `/ajans/kurulum` | Kurulum durumu: hangi yapay zekâ, kanal ve eklenti etkin; eksikler için GitHub sır adları ve dönüş adresleri |
 | `/dna`, `/d/<bağlantı>` | Marka DNA: önceki cevaplara göre soru üreten görüşme; müşteri hesap açmadan bağlantıdan cevaplar |
 | `/strateji`, `/belge/<id>` | Rapor ve 90 günlük yol haritası, dijital strateji, etkileşim içgörüsü; onay / düzeltme (ajan yeni sürüm yazar) |
 | `/moodboard` | 3 tasarım teması (palet, tipografi, fotoğraf stili, istemler); seçilen tema marka renklerine işlenir |
 | `/istem` | Harici motorlar için istem paketi (.txt/.json), dahili görsel üretimi, zip yükleme (`P<id>-1.png` gönderiye eklenir) |
 | `/ajanlar` | Yedi yapay zekâ ajanı: öz değerlendirme, yönetici puanı, dersler, haftalık kendini geliştirme (çalışma notu sürümleri) |
 | `/baglantilar` | Canva (gönderiyi tasarla / geri al) ve Google Drive (klasörden içe al, ayı yedekle) |
+| `/kanallar` | Tam yetkili kanallar: Instagram + Facebook, LinkedIn, TikTok (fotoğraf gönderisi), Pinterest (pano başına pin); süreli anahtarlar otomatik yenilenir |
+| `/analitik` | Etkileşim eğilimi, platform payı, gün × saat ısı haritası, en iyi gönderiler |
 
-Çekirdek mantık `agents-core.mjs`'te (veritabanısız, `tests/social_agency.test.mjs`). Otomatik pilot `SOCIAL_AUTOPILOT_MIN` (varsayılan 30) dakikada bir çalışır, insan onayı gereken yerde durur. Derin işler (rapor, strateji, DNA profili) `SOCIAL_AI_MODEL_DEEP` (varsayılan `claude-opus-5-5`), diğerleri `SOCIAL_AI_MODEL` ile koşar. Canva/Drive için GitHub sırları: `SOCIAL_CANVA_CLIENT_ID/SECRET`, `SOCIAL_GOOGLE_CLIENT_ID/SECRET`; yönlendirme adresleri `https://social.arveladigital.com/baglantilar/canva/donus` ve `/baglantilar/google/donus`.
+Çekirdek mantık `agents-core.mjs`'te (veritabanısız, `tests/social_agency.test.mjs`). Otomatik pilot `SOCIAL_AUTOPILOT_MIN` (varsayılan 30) dakikada bir çalışır, insan onayı gereken yerde durur. Derin işler (rapor, strateji, DNA profili) `SOCIAL_AI_MODEL_DEEP` (varsayılan `claude-opus-5-5`), diğerleri `SOCIAL_AI_MODEL` ile koşar. Canva/Drive için GitHub sırları: `SOCIAL_CANVA_CLIENT_ID/SECRET`, `SOCIAL_GOOGLE_CLIENT_ID/SECRET`; yönlendirme adresleri `https://social.arveladigital.com/baglantilar/canva/donus` ve `/baglantilar/google/donus`. TikTok için `TIKTOK_CLIENT_KEY/SECRET` (Content Posting API, alan adı doğrulaması), Pinterest için `PINTEREST_APP_ID/SECRET`; dönüş adresleri `/kanallar/tiktok/donus` ve `/kanallar/pinterest/donus`. Grafikler `viz.mjs`'te sunucuda SVG olarak çizilir (bağımlılıksız, `tests/social_viz.test.mjs`).
 
 ## Roller
 
