@@ -7,7 +7,8 @@ import { saveImage } from './media.mjs';
 import { PLATFORMS } from './plans.mjs';
 import { AGENTS, TASKS, agentSystem, dnaProfilePrompt, reportPrompt, strategyPrompt, moodboardPrompt, promptPackPrompt, insightPrompt, improvePrompt,
   normalizeDoc, normalizeSelf, analyzeEngagement, autopilotActions, mockAgent, themeColors } from './agents-core.mjs';
-import { dnaOf, approvedBody, latestDoc, lessonsFor, playbookFor, addLesson, brandState } from './agency-data.mjs';
+import { dnaOf, approvedBody, latestDoc, lessonsFor, playbookFor, addLesson, brandState, catalogText, productsByIds } from './agency-data.mjs';
+import { productTags } from './scrape.mjs';
 
 const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
 export const DEEP_MODEL = () => process.env.SOCIAL_AI_MODEL_DEEP || 'claude-opus-5-5';
@@ -62,37 +63,38 @@ export async function runTask(id) {
     };
     switch (run.task) {
       case 'dna_profil': {
-        if (!dna || !(dna.answers || []).length) throw new Error('Önce DNA sorularını cevaplayın.');
-        const { json, tok } = await callAgent(ws, 'analist', 'dna_profil', dnaProfilePrompt(brand, dna.answers), { brandId: brand.id, deep: true, maxTokens: 10000 });
+        if (!dna || (!(dna.answers || []).length && !brand.guide)) throw new Error('Önce DNA sorularını cevaplayın ya da hazır marka kılavuzunu ekleyin.');
+        const { json, tok } = await callAgent(ws, 'analist', 'dna_profil', dnaProfilePrompt(brand, dna.answers || []), { brandId: brand.id, deep: true, maxTokens: 10000 });
         const body = normalizeDoc('dna', json); if (!body) throw new Error('DNA profili çıkarılamadı; tekrar deneyin.');
         const self = normalizeSelf(json);
         await q(`UPDATE brand_dna SET profile=$1, status='tamam', pending=NULL, done_at=now(), updated_at=now() WHERE id=$2`, [JSON.stringify(body), dna.id]);
-        await applyDnaToBrand(brand, body, false);
+        await applyDnaToBrand(brand, body, !!inp.fromGuide);
         if (self.ders) await addLesson(ws, 'analist', self.ders, { brandId: brand.id, runId: id });
         await finish(id, 'bitti', { output: { dna: dna.id }, score: self.puan, self, tok });
         break;
       }
       case 'rapor': {
         const ins = (await latestDoc(brand.id, 'icgoru'))?.body;
-        await docTask('rapor', reportPrompt({ brand, dna, accounts, insights: ins ? JSON.stringify({ ozet: ins.ozet, oneriler: ins.oneriler }) : '', note: inp.note }), { deep: true, maxTokens: 12000, title: (b) => b.baslik || `${brand.name} raporu` });
+        await docTask('rapor', reportPrompt({ brand, dna, accounts, insights: ins ? JSON.stringify({ ozet: ins.ozet, oneriler: ins.oneriler }) : '', note: inp.note, catalog: await catalogText(brand.id, 30) }), { deep: true, maxTokens: 12000, title: (b) => b.baslik || `${brand.name} raporu` });
         break;
       }
       case 'strateji': {
-        const report = await approvedBody(brand.id, 'rapor'); if (!report) throw new Error('Önce raporu onaylayın.');
+        // Kılavuz zincirinde az önce yazılan rapor taslağı kullanılır; normalde onaylı rapor gerekir
+        const report = inp.draft ? (await latestDoc(brand.id, 'rapor'))?.body : await approvedBody(brand.id, 'rapor'); if (!report) throw new Error('Önce raporu onaylayın.');
         const ins = (await latestDoc(brand.id, 'icgoru'))?.body;
-        await docTask('strateji', strategyPrompt({ brand, dna, report, accounts, insights: ins ? JSON.stringify({ ozet: ins.ozet, guncelleme: ins.strateji_guncellemesi, oneriler: ins.oneriler }) : '', note: inp.note }), { deep: true, maxTokens: 9000, title: (b) => b.ad || 'Strateji' });
+        await docTask('strateji', strategyPrompt({ brand, dna, report, accounts, insights: ins ? JSON.stringify({ ozet: ins.ozet, guncelleme: ins.strateji_guncellemesi, oneriler: ins.oneriler }) : '', note: inp.note, catalog: await catalogText(brand.id, 30) }), { deep: true, maxTokens: 9000, title: (b) => b.ad || 'Strateji' });
         break;
       }
       case 'moodboard': {
         const strategy = await approvedBody(brand.id, 'strateji');
-        await docTask('moodboard', moodboardPrompt({ brand, dna, strategy, note: inp.note }), { maxTokens: 8000, title: (b) => `${b.temalar.length} tasarım teması` });
+        await docTask('moodboard', moodboardPrompt({ brand, dna, strategy, note: inp.note, catalog: await catalogText(brand.id, 20) }), { maxTokens: 8000, title: (b) => `${b.temalar.length} tasarım teması` });
         break;
       }
       case 'istem': {
         const ids = (inp.posts || []).map(Number).filter(Number.isInteger).slice(0, 30);
         const posts = await all(`SELECT id, title, caption, visual_brief, format FROM posts WHERE id = ANY($1::int[]) AND brand_id=$2 ORDER BY scheduled_at`, [ids, brand.id]);
         if (!posts.length) throw new Error('İstem için gönderi seçin.');
-        await docTask('istem', promptPackPrompt({ brand, dna, theme: dna?.theme, posts, engine: inp.engine, note: inp.note }), { maxTokens: Math.min(16000, 1500 + posts.length * 600), title: () => `${posts.length} gönderi · ${inp.engine || 'chatgpt'}`, mockCtx: { posts } });
+        await docTask('istem', promptPackPrompt({ brand, dna, theme: dna?.theme, posts, engine: inp.engine, note: inp.note, products: await productsByIds(brand.id, productTags(posts.map(p => `${p.title} ${p.visual_brief}`).join(' ')).slice(0, 40)) }), { maxTokens: Math.min(16000, 1500 + posts.length * 600), title: () => `${posts.length} gönderi · ${inp.engine || 'chatgpt'}`, mockCtx: { posts } });
         break;
       }
       case 'icgoru': {
@@ -136,6 +138,9 @@ export async function runTask(id) {
       }
       default: throw new Error('Bilinmeyen iş.');
     }
+    // Zincir: kılavuzdan DNA → rapor → strateji gibi ardışık işler
+    const chain = (Array.isArray(inp.chain) ? inp.chain : []).filter(t => ['rapor', 'strateji', 'moodboard'].includes(t));
+    if (chain.length && brand) await startRun({ wsId: ws, brandId: brand.id, task: chain[0], input: { chain: chain.slice(1), draft: true, fromGuide: !!inp.fromGuide }, userId: run.created_by, trigger: run.trigger });
   } catch (e) { await finish(id, 'hata', { error: String(e.message || e).slice(0, 300) }); }
 }
 

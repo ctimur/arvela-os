@@ -1,6 +1,7 @@
 // Arvela Social — Ajans katmanı veri yardımcıları: marka durumu, belgeler, dersler, çalışma notları, plan bağlamı.
 import { one, all, q } from './db.mjs';
 import { AGENTS, agencyContextText } from './agents-core.mjs';
+import { catalogBrief } from './scrape.mjs';
 
 export const dnaOf = (brandId) => one('SELECT * FROM brand_dna WHERE brand_id=$1', [brandId]);
 // Bir türün geçerli belgesi: onaylı son sürüm; yoksa arşivlenmemiş son sürüm
@@ -27,8 +28,18 @@ export async function addLesson(wsId, agent, lesson, { brandId = null, source = 
 export async function agencyContext(wsId, brandId) {
   const [dna, strategy, insight, lessons] = await Promise.all([dnaOf(brandId), approvedBody(brandId, 'strateji'), approvedBody(brandId, 'icgoru').then(b => b) , lessonsFor(wsId, 'icerik', brandId, 8)]);
   const lastInsight = insight || (await latestDoc(brandId, 'icgoru'))?.body || null;
-  return agencyContextText({ dna: dna?.status === 'tamam' ? dna : null, strategy, theme: dna?.theme || null, insight: lastInsight, lessons });
+  const cat = await catalogText(brandId);
+  return [agencyContextText({ dna: dna?.status === 'tamam' ? dna : null, strategy, theme: dna?.theme || null, insight: lastInsight, lessons }), cat].filter(Boolean).join('\n\n');
 }
+// Ürün kataloğu özeti (her çağrıda kategorilere dengeli, karışık bir seçki; ajanlar farklı ürünleri görür)
+export async function catalogText(brandId, n = 40) {
+  const rows = await all(`SELECT id, name, category, price FROM products WHERE brand_id=$1 AND active ORDER BY random() LIMIT 600`, [brandId]).catch(() => []);
+  if (!rows.length) return '';
+  const total = (await one('SELECT count(*)::int n FROM products WHERE brand_id=$1 AND active', [brandId])).n;
+  return catalogBrief(rows, n).replace(/\((\d+) ürün,/, `(${total} ürün,`);
+}
+// Gönderilerdeki [U<id>] etiketlerinden ürünler (istemlere gerçek fotoğraf referansı)
+export const productsByIds = (brandId, ids) => ids.length ? all(`SELECT id, name, category, url, images FROM products WHERE brand_id=$1 AND id = ANY($2::int[])`, [brandId, ids]) : Promise.resolve([]);
 
 // Süreç hattı için marka durumu
 export async function brandState(brandId) {

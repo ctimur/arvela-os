@@ -8,6 +8,7 @@ export const opts = (map, sel) => Object.entries(map).map(([k, v]) => `<option v
 
 // İkonlar: Tabler Icons (outline), MIT, Copyright (c) 2020-2026 Paweł Kuna — https://tabler.io/icons
 const ICON = {
+  urun: '<path d="M6.331 8h11.339a2 2 0 0 1 1.977 2.304l-1.255 8.152a3 3 0 0 1 -2.966 2.544h-6.852a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304z"/><path d="M9 11v-5a3 3 0 0 1 6 0v5"/>',
   takvim: '<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/>',
   gonderi: '<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"/>',
   marka: '<path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/>',
@@ -137,7 +138,15 @@ table.rs td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;
 // Türev Performans panel dili (social 0.7): açık yan menü + altın vurgulu etkin öğe, buzlu üst çubuk, yumuşak gölgeli 14px kartlar,
 // koyu gradyan 28px kahraman kartlar, segmentli sekmeler. Renkler Arvela marka kılavuzundan (Gold #B08433, Champagne, Night).
 // Ayrıca yapay zekânın uzun metinleri için taşma/üst üste binme korumaları (kelime kırma, esnek ızgaralar).
-const TUREV_CSS = `.app{--paper:#F7F7F5;--line:#ECEAE4;--soft:#FAFAF8;--stone:#6B6B6B;--ink:#1F1F1F;background:linear-gradient(90deg,#fff 247px,#F0F0ED 247px,#F0F0ED 248px,#F7F7F5 248px)}
+const TUREV_CSS = `.prod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}.prod{border:1px solid #EFEDE8;border-radius:14px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-width:0}
+.prod-img{aspect-ratio:1/1;background:#F7F7F5;display:grid;place-items:center;font-size:34px}.prod-img img{width:100%;height:100%;object-fit:contain}
+.prod-b{padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.prod-b b{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.prod-b small{font-size:11.5px;overflow-wrap:anywhere}
+.prod-act{margin-top:auto;gap:6px;flex-wrap:wrap}.prod-act form{margin:0}.btn.sm,button.sm{min-height:32px;padding:5px 10px;font-size:12px}
+.cat-form{display:grid;grid-template-columns:1fr minmax(160px,260px) auto;gap:8px}.cat-form input,.cat-form select{min-width:0}.cat-chips{margin-top:10px}.cat-chips a.tagp{text-decoration:none}.cat-chips a.tagp.on{background:var(--gold);color:#fff;border-color:var(--gold)}
+.help-card summary{cursor:pointer;list-style:none}.help-card summary::-webkit-details-marker{display:none}.help-steps{margin:12px 0;padding-left:20px;display:grid;gap:8px}.help-steps li{line-height:1.5}.help-card code{overflow-wrap:anywhere}
+.guide-box textarea{min-height:180px;font-size:13px}
+@media (max-width:600px){.cat-form{grid-template-columns:1fr auto}.cat-form input{grid-column:1/-1}.cat-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cat-chips a{flex:none}.prod-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.prod-b{padding:8px}}
+.app{--paper:#F7F7F5;--line:#ECEAE4;--soft:#FAFAF8;--stone:#6B6B6B;--ink:#1F1F1F;background:linear-gradient(90deg,#fff 247px,#F0F0ED 247px,#F0F0ED 248px,#F7F7F5 248px)}
 @media (max-width:900px){.app{background:#F7F7F5}}
 body:has(.app){background:#F7F7F5}
 .side{background:#fff;color:#1F1F1F;border-right:1px solid #F0F0ED;padding:0 12px 12px;gap:2px}
@@ -271,7 +280,7 @@ ${LANDING_CSS}`;
 
 export function layout(ctx, title, body, active = '') {
   const u = ctx.user; const ws = ctx.ws;
-  const agency = ctx.admin && u.role !== 'approver' ? [[null, 'Ajans'], ['/ajans', 'ajans', 'Ajans merkezi'], ['/dna', 'dna', 'Marka DNA'], ['/strateji', 'hedef', 'Rapor ve strateji'], ['/moodboard', 'palet', 'Tasarım temaları'], ['/istem', 'istem', 'İstem stüdyosu'], ['/ajanlar', 'ajan', 'Ajanlar'], [null, 'Yayın']] : [];
+  const agency = ctx.admin && u.role !== 'approver' ? [[null, 'Ajans'], ['/ajans', 'ajans', 'Ajans merkezi'], ['/dna', 'dna', 'Marka DNA'], ['/strateji', 'hedef', 'Rapor ve strateji'], ['/moodboard', 'palet', 'Tasarım temaları'], ['/istem', 'istem', 'İstem stüdyosu'], ['/urunler', 'urun', 'Ürün kataloğu'], ['/ajanlar', 'ajan', 'Ajanlar'], [null, 'Yayın']] : [];
   const nav = [...agency, ['/', 'bugun', 'Bugün'], ['/takvim', 'takvim', 'Takvim'], ['/gonderiler', 'gonderi', 'Gönderiler'], ['/markalar', 'marka', 'Markalar'], ['/kanallar', 'kanal', 'Kanallar'], ['/medya', 'medya', 'Medya'], ['/analitik', 'analitik', 'Analitik'], ['/yapay-zeka', 'yz', 'Yapay zekâ'], ['/rapor', 'rapor', 'Rapor'], ['/entegrasyonlar', 'entegre', 'Entegrasyonlar'],
     ...(u.role === 'owner' ? [['/ekip', 'ekip', 'Ekip'], ['/paket', 'paket', 'Paket']] : []), ...(ctx.admin ? [['/baglantilar', 'bulut', 'Canva ve Drive'], ['/yonetim', 'yonetim', 'Yönetim']] : [])];
   const brands = ctx.brands || [];

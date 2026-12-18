@@ -7,7 +7,7 @@ import { CSS, authPage } from './ui.mjs';
 import { CLIENT_JS } from './client.mjs';
 import { limits } from './plans.mjs';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -86,13 +86,14 @@ export const server = http.createServer(async (req, res) => {
 });
 
 // Rotaları yükle ve başlat
-const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs'];
+const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs'];
 export async function start() {
   await ensureDatabase(); await migrate();
   for (const m of mods) (await import(m)).register();
   if (process.env.SOCIAL_REMINDERS !== '0') (await import('./notify.mjs')).startReminders();
   if (process.env.SOCIAL_PUBLISHER !== '0') (await import('./publisher.mjs')).startPublisher();
   if (process.env.SOCIAL_AUTOPILOT !== '0') (await import('./agency-run.mjs')).startAutopilot();
+  if (process.env.SOCIAL_CATALOG !== '0') (await import('./catalog.mjs')).startCatalog();
   server.listen(PORT, () => console.log(`Arvela Social ${VERSION} :${PORT}`));
 }
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) start().catch(e => { console.error('başlatılamadı', e); process.exit(1); });
