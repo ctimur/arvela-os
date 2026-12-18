@@ -7,7 +7,7 @@ import { CSS, authPage } from './ui.mjs';
 import { CLIENT_JS } from './client.mjs';
 import { limits } from './plans.mjs';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;

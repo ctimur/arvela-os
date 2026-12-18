@@ -226,13 +226,15 @@ export const tiktok = {
     const d = await ttCall('/v2/post/publish/content/init/', token, { media_type: 'PHOTO', post_mode: 'DIRECT_POST',
       post_info: { title: String(post.title || text.split('\n')[0]).slice(0, 90), description: text.slice(0, 4000), privacy_level: opts.includes(want) ? want : opts[0] || 'SELF_ONLY', disable_comment: false, auto_add_music: true },
       source_info: { source: 'PULL_FROM_URL', photo_cover_index: 0, photo_images: imgs.map(m => m.url) } });
-    let id = d.publish_id;
-    for (let i = 0; i < 10; i++) { // yayın durumunu izle; herkese açık gönderi kimliği gelirse onu sakla
+    let id = null;
+    for (let i = 0; i < 20 && !id; i++) { // yayın durumunu izle; herkese açık gönderi kimliği gelirse onu sakla
       await new Promise(r => setTimeout(r, Number(process.env.TIKTOK_POLL_MS || 3000)));
       const s = await ttCall('/v2/post/publish/status/fetch/', token, { publish_id: d.publish_id }).catch(() => ({}));
       if (s.status === 'FAILED') throw new ProviderError('TikTok gönderiyi işleyemedi: ' + (s.fail_reason || 'bilinmeyen neden'), { retry: false });
-      if (s.status === 'PUBLISH_COMPLETE') { id = (s.publicaly_available_post_id || [])[0] || id; break; }
+      if (s.status === 'PUBLISH_COMPLETE') id = (s.publicaly_available_post_id || [])[0] || d.publish_id;
     }
+    // Tamamlandığı görülmeden "paylaşıldı" denmez; yeniden denemek ikinci kopya yükler, bu yüzden kalıcı hata ve bildirim
+    if (!id) throw new ProviderError(`TikTok gönderiyi hâlâ işliyor (iş ${d.publish_id}); TikTok uygulamasından kontrol edin.`, { retry: false });
     return { id: String(id), url: /^\d+$/.test(String(id)) && acc.handle?.startsWith('@') ? `https://www.tiktok.com/${acc.handle}/photo/${id}` : null };
   },
   async postMetrics(acc, tok, extId) {

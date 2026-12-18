@@ -62,6 +62,8 @@ assert.equal(init.post_info.title, 'Kış harmanı'); assert.equal(calls.find(c 
 await assert.rejects(P.tiktok.publish({}, tt.token, { text: 'x' }, [{ mime: 'image/png', url: 'p' }]), (e) => e.retry === false && /JPEG ya da WEBP/.test(e.message));
 reply = (u) => /status\/fetch/.test(u) ? { json: { data: { status: 'FAILED', fail_reason: 'picture_size_check_failed' }, error: { code: 'ok' } } } : /creator_info/.test(u) ? { json: { data: { privacy_level_options: ['SELF_ONLY'] }, error: { code: 'ok' } } } : { json: { data: { publish_id: 'p2' }, error: { code: 'ok' } } };
 await assert.rejects(P.tiktok.publish({}, tt.token, { text: 'x' }, [{ mime: 'image/jpeg', url: 'j' }]), /picture_size_check_failed/);
+reply = (u) => /status\/fetch/.test(u) ? { json: { data: { status: 'PROCESSING_DOWNLOAD' }, error: { code: 'ok' } } } : /creator_info/.test(u) ? { json: { data: { privacy_level_options: ['SELF_ONLY'] }, error: { code: 'ok' } } } : { json: { data: { publish_id: 'p3' }, error: { code: 'ok' } } };
+await assert.rejects(P.tiktok.publish({}, tt.token, { text: 'x' }, [{ mime: 'image/jpeg', url: 'j' }]), (e) => e.retry === false && /hâlâ işliyor \(iş p3\)/.test(e.message), 'tamamlanmadan paylaşıldı sayılmaz');
 reply = () => ({ status: 401, json: { error: { code: 'access_token_invalid', message: 'geçersiz' } } });
 await assert.rejects(P.tiktok.publish({}, tt.token, { text: 'x' }, [{ mime: 'image/jpeg', url: 'j' }]), (e) => e.auth === true);
 assert.equal(await P.tiktok.fresh({}, tt.token), tt.token, 'süresi dolmayan anahtar yenilenmez');
