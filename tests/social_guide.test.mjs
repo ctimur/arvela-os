@@ -28,12 +28,12 @@ assert.equal(A({ rapor: { id: 7, status: 'onay' } }).href, '/belge/7', 'onay bek
 assert.equal(A({ moodboard: { id: 9, status: 'onay' } }).href, '/belge/9');
 assert.equal(A({ monthPosts: 0 }).href, '/ajans#isler');
 assert.equal(A({ needMedia: 3 }).href, '/istem');
-assert.equal(A({ drafts: 4 }).href, '/gonderiler?durum=taslak', 'taslaklar onaya gönderilmeli');
+assert.equal(A({ drafts: 4 }).href, '/gonderiler?durum=hazirlik', 'taslak ve düzeltmeler onaya gönderilmeli');
 assert.equal(A({ approvedWaiting: 2 }).href, '/gonderiler?durum=onay');
 assert.equal(A({ approvedUpcoming: 3, connected: 0, accounts: 0 }).href, '/kanallar');
 assert.ok(A({ approvedUpcoming: 3, connected: 0, accounts: 2 }).done, 'elle paylaşım hesabı varsa döngü biter');
 assert.equal(A({ metricsCount: 5 }).href, '/strateji', 'ölçüm varsa içgörü');
-assert.equal(A({ nextMonthPosts: 0, day: 22 }).href, '/ajans#isler', 'ay sonunda gelecek ay planı');
+assert.equal(A({ nextMonthPosts: 0, day: 22 }).href, '/ajans?ay=gelecek#isler', 'ay sonunda gelecek ay planı');
 assert.ok(A({}).done);
 // Müşteri (yönetici olmayan)
 const C = (o) => flowNext({ ...base, voiceOk: true, posts: 3, consent: true, brandId: 4, ...o });
@@ -41,7 +41,8 @@ assert.equal(C({ voiceOk: false }).href, '/markalar/4');
 assert.equal(C({ accounts: 0 }).href, '/kanallar');
 assert.equal(C({ posts: 0, consent: false }).href, '/yapay-zeka');
 assert.equal(C({ posts: 0 }).href, '/planla');
-assert.equal(C({ needMedia: 2 }).href, '/gonderiler?durum=taslak');
+assert.equal(C({ needMedia: 2 }).href, '/gonderiler?durum=hazirlik');
+assert.match(C({ drafts: 2, approvals: false }).text, /onaylayın/, 'onay akışı olmayan pakette doğrudan onay');
 
 // Ajans merkezi süreç hattı da taslakları gösterir
 const ps = { dna: 'tamam', rapor: { status: 'onaylandi' }, strateji: { status: 'onaylandi' }, moodboard: { status: 'onaylandi' }, monthPosts: 5, needMedia: 0, approvedWaiting: 0, published30: 0, metricsCount: 0, insightAgeDays: null };

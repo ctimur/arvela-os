@@ -64,5 +64,5 @@ export async function flowFor(ctx) {
   const b = ctx.brand; if (!b) return null;
   const [s, x] = await Promise.all([brandState(b.id), one(`SELECT (SELECT count(*) FROM accounts WHERE brand_id=$1)::int accounts, (SELECT count(*) FROM accounts WHERE brand_id=$1 AND kind IS NOT NULL AND status='bagli')::int connected,
     (SELECT count(*) FROM posts WHERE brand_id=$1 AND status<>'iptal')::int posts, (SELECT (offer IS NOT NULL AND audience IS NOT NULL) FROM brands WHERE id=$1) voice`, [b.id])]);
-  return { ...s, accounts: x.accounts, connected: x.connected, posts: x.posts, voiceOk: !!x.voice, consent: !!ctx.ws?.ai_consent_at, brandId: b.id, day: new Date(Date.now() + 3 * 3600e3).getUTCDate() };
+  return { ...s, accounts: x.accounts, connected: x.connected, posts: x.posts, voiceOk: !!x.voice, consent: !!ctx.ws?.ai_consent_at, approvals: !!ctx.lim?.approvals, brandId: b.id, day: new Date(Date.now() + 3 * 3600e3).getUTCDate() };
 }
