@@ -100,23 +100,27 @@ export async function scanSite(origin, http, { log = () => {}, limits = LIMITS }
 
   const robots = parseRobots((await get(`${origin}/robots.txt`)).body); const ok = (u) => allowed(u, robots.disallow);
   if (!reached) { await get(origin + '/'); if (!reached) throw new Error(`Siteye ulaşılamadı (${lastErr || 'bağlantı hatası'}). Adresi kontrol edip tekrar deneyin.`); }
+  let complete = true; // tüm sayfalar okundu mu (eksiksiz değilse eski ürünler pasife alınmaz)
   // 1) WooCommerce
   for (const base of ['/wp-json/wc/store/v1/products', '/wp-json/wc/store/products']) {
+    if (!ok(`${origin}${base}`)) { notes.push('robots.txt mağaza API\'sine izin vermiyor.'); break; }
     const first = await json(`${origin}${base}?per_page=100&page=1`); if (!Array.isArray(first.j)) continue;
-    const pages = Math.min(Number(first.r.headers?.['x-wp-totalpages']) || 50, Math.ceil(limits.products / 100));
+    const totalPages = Number(first.r.headers?.['x-wp-totalpages']) || 50; const pages = Math.min(totalPages, Math.ceil(limits.products / 100)); if (pages < totalPages) complete = false;
     first.j.forEach(p => add(fromWoo(p))); log(`WooCommerce: sayfa 1/${pages}`);
-    for (let n = 2; n <= pages && products.size < limits.products; n++) { const { j } = await json(`${origin}${base}?per_page=100&page=${n}`); if (!Array.isArray(j) || !j.length) break; j.forEach(p => add(fromWoo(p))); log(`WooCommerce: sayfa ${n}/${pages}`); }
+    for (let n = 2; n <= pages; n++) { if (products.size >= limits.products) { complete = false; break; }
+      const { j } = await json(`${origin}${base}?per_page=100&page=${n}`); if (!Array.isArray(j)) { complete = false; notes.push(`Sayfa ${n} okunamadı; eksik tarama.`); break; } if (!j.length) break; j.forEach(p => add(fromWoo(p))); log(`WooCommerce: sayfa ${n}/${pages}`); }
     const cats = await json(`${origin}${base}/categories?per_page=100`);
     const tree = Array.isArray(cats.j) ? cats.j.map(c => ({ id: c.id, name: decode(c.name), parent: c.parent, count: c.count, url: c.permalink || c.link || null, image: c.image?.src || null })) : [];
     notes.push(`WooCommerce mağaza verisi okundu (${products.size} ürün).`);
-    return { source: 'woocommerce', products: [...products.values()], categories: tree.length ? tree : [...categories].map(([name, count]) => ({ name, count })), notes, requests };
+    return { source: 'woocommerce', complete, products: [...products.values()], categories: tree.length ? tree : [...categories].map(([name, count]) => ({ name, count })), notes, requests };
   }
   // 2) Shopify
-  { const { j } = await json(`${origin}/products.json?limit=250&page=1`);
+  if (ok(`${origin}/products.json`)) { const { j } = await json(`${origin}/products.json?limit=250&page=1`);
     if (Array.isArray(j?.products)) { j.products.forEach(p => add(fromShopify(p, origin)));
-      for (let n = 2; n <= 8 && products.size < limits.products; n++) { const { j: k } = await json(`${origin}/products.json?limit=250&page=${n}`); if (!k?.products?.length) break; k.products.forEach(p => add(fromShopify(p, origin))); }
+      for (let n = 2; ; n++) { if (n > 8 || products.size >= limits.products) { complete = false; break; }
+        const { j: k } = await json(`${origin}/products.json?limit=250&page=${n}`); if (!Array.isArray(k?.products)) { complete = false; break; } if (!k.products.length) break; k.products.forEach(p => add(fromShopify(p, origin))); }
       notes.push(`Shopify ürün verisi okundu (${products.size} ürün).`);
-      return { source: 'shopify', products: [...products.values()], categories: [...categories].map(([name, count]) => ({ name, count })), notes, requests }; } }
+      return { source: 'shopify', complete, products: [...products.values()], categories: [...categories].map(([name, count]) => ({ name, count })), notes, requests }; } }
   // 3) Site haritası + sayfa verisi
   const queue = uniq([...robots.sitemaps, `${origin}/sitemap.xml`, `${origin}/sitemap_index.xml`, `${origin}/wp-sitemap.xml`, `${origin}/product-sitemap.xml`]).filter(u => sameSite(u, origin));
   const seen = new Set(); const pagesToRead = []; let maps = 0;
@@ -131,7 +135,7 @@ export async function scanSite(origin, http, { log = () => {}, limits = LIMITS }
     batch.flat().forEach(add); if (i % 40 === 0) log(`Sayfalar: ${Math.min(i + 4, prio.length)}/${prio.length} · ${products.size} ürün`);
   }
   notes.push(products.size ? `Site haritası ve sayfa verisinden ${products.size} ürün çıkarıldı.` : 'Sitede okunabilir ürün verisi bulunamadı; ürün fotoğraflarını Medya sayfasından yükleyin ya da zip ile ekleyin.');
-  return { source: products.size ? 'sayfa' : 'yok', products: [...products.values()], categories: [...categories].map(([name, count]) => ({ name, count })), notes, requests };
+  return { source: products.size ? 'sayfa' : 'yok', complete: false, products: [...products.values()], categories: [...categories].map(([name, count]) => ({ name, count })), notes, requests };
 }
 
 // Plan ve istemler için katalog özeti: kategorilere dengeli dağıtılmış en çok n ürün

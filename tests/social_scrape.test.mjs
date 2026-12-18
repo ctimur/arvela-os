@@ -38,6 +38,13 @@ const O = 'https://site.com', API = '/wp-json/wc/store/v1/products';
 const scan = await scanSite(O, fake({ [`${O}/robots.txt`]: 'User-agent: *\nDisallow: /sepet', [`${O}${API}?per_page=100&page=1`]: { body: [woo(1, 'Promosyon'), woo(2, 'Matbaa')], headers: { 'x-wp-totalpages': '2' } },
   [`${O}${API}?per_page=100&page=2`]: [woo(3, 'Promosyon')], [`${O}${API}/categories?per_page=100`]: [{ id: 5, name: 'Promosyon', parent: 0, count: 2 }, { id: 6, name: 'Matbaa', parent: 0, count: 1 }] }));
 assert.equal(scan.source, 'woocommerce'); assert.equal(scan.products.length, 3); assert.equal(scan.categories.length, 2); assert.equal(scan.requests, 4);
+assert.equal(scan.complete, true);
+// Yarım kalan sayfa: eksik tarama işaretlenir (eski ürünler pasife alınmaz)
+const half = await scanSite(O, fake({ [`${O}${API}?per_page=100&page=1`]: { body: [woo(1, 'Promosyon')], headers: { 'x-wp-totalpages': '3' } } }));
+assert.equal(half.complete, false); assert.equal(half.products.length, 1);
+// robots.txt her şeyi yasaklıyorsa mağaza API'si de çağrılmaz
+calls.length = 0; const blocked = await scanSite(O, fake({ [`${O}/robots.txt`]: 'User-agent: *\nDisallow: /', [`${O}${API}?per_page=100&page=1`]: [woo(1, 'X')] }));
+assert.equal(blocked.products.length, 0); assert.ok(!calls.some(u => u.includes('/wp-json/') || u.includes('products.json')), 'yasaklı API çağrılmadı');
 
 // Mağaza verisi yoksa: site haritası → ürün sayfaları (robots yasağı uygulanır)
 const sm = await scanSite(O, fake({ [`${O}/robots.txt`]: 'User-agent: *\nDisallow: /urun/gizli\nSitemap: https://site.com/s.xml',

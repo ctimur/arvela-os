@@ -128,5 +128,6 @@ export async function migrate() {
     site TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'calisiyor' CHECK (status IN ('calisiyor','bitti','hata')), source TEXT, found INT, added INT, images INT, categories JSONB, notes JSONB, progress TEXT, error TEXT,
     trigger TEXT NOT NULL DEFAULT 'elle', created_by INT REFERENCES users(id) ON DELETE SET NULL, started_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ)`);
   await q(`CREATE INDEX IF NOT EXISTS product_scans_brand ON product_scans(brand_id, id)`);
+  await q(`UPDATE product_scans SET status='hata', error='Sunucu yeniden başladı; tarama yeniden denenecek.', done_at=now() WHERE status='calisiyor'`);
   await q(`DELETE FROM sessions WHERE expires_at < now()`);
 }

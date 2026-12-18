@@ -62,8 +62,8 @@ async function runScan(id, brand, origin) {
           JSON.stringify((p.images || []).filter(web).slice(0, 8)), p.source]);
       if (r.fresh) added++;
     }
-    // Bu taramada görülmeyen ürünler pasife (silinmez; siteden kalkmış olabilir)
-    if (res.products.length) await q(`UPDATE products SET active=false WHERE brand_id=$1 AND seen_at < now() - interval '1 hour'`, [brand.id]);
+    // Bu taramada görülmeyen ürünler pasife (silinmez). Yalnız eksiksiz mağaza taramasında: yarım kalan sayfa ya da site haritası seçkisi eski ürünleri gizlemez
+    if (res.products.length && res.complete) await q(`UPDATE products SET active=false WHERE brand_id=$1 AND seen_at < now() - interval '1 hour'`, [brand.id]);
     // Küçük görseller: önce mağazanın hazır küçük boyutu, yoksa ilk ürün fotoğrafı
     const need = await all(`SELECT id, images FROM products WHERE brand_id=$1 AND active AND thumb IS NULL ORDER BY id LIMIT 2000`, [brand.id]);
     const thumbOf = new Map(res.products.map(p => [p.images?.[0], web(p.thumb)]));
@@ -85,7 +85,7 @@ async function runScan(id, brand, origin) {
 export async function catalogTick() {
   // yalnız ajansın yönettiği markalar (DNA'sı ya da hazır kılavuzu olan)
   const due = await all(`SELECT b.* FROM brands b WHERE b.website IS NOT NULL AND b.website <> '' AND (b.guide IS NOT NULL OR EXISTS (SELECT 1 FROM brand_dna d WHERE d.brand_id=b.id))
-    AND NOT EXISTS (SELECT 1 FROM product_scans s WHERE s.brand_id=b.id AND (s.status='calisiyor' OR s.started_at > now() - interval '7 days')) ORDER BY b.id LIMIT 3`);
+    AND NOT EXISTS (SELECT 1 FROM product_scans s WHERE s.brand_id=b.id AND (s.status='calisiyor' OR s.status='bitti' AND s.started_at > now() - interval '7 days' OR s.status='hata' AND s.started_at > now() - interval '12 hours')) ORDER BY b.id LIMIT 3`);
   for (const b of due) if (siteOrigin(b.website)) await startScan({ brand: b, trigger: 'otomatik' }).catch(e => console.error('katalog', b.id, e.message));
 }
 export function startCatalog() {
