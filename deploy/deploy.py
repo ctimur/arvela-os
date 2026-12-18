@@ -107,7 +107,7 @@ def main():
     env += 'SOCIAL_TOKEN_KEY=' + hmac.new(os.environ['SETUP_TOKEN'].encode(), b'arvela-social-tokens', hashlib.sha256).hexdigest() + '\n'
     # arveladigital.com (0.34): sitenin Arvela OS randevu köprüsü anahtarı (ext-booking.js webKey ile aynı)
     env += 'WEB_BRIDGE_KEY=' + hmac.new(os.environ['SETUP_TOKEN'].encode(), b'arvela-web-bridge', hashlib.sha256).hexdigest() + '\n'
-    for k in ('BACKUP_PASSPHRASE', 'BACKUP_GITHUB_TOKEN', 'BACKUP_REPO', 'SOCIAL_ADMIN_EMAILS', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'META_APP_ID', 'META_APP_SECRET', 'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_ORG'):
+    for k in ('BACKUP_PASSPHRASE', 'BACKUP_GITHUB_TOKEN', 'BACKUP_REPO', 'SOCIAL_ADMIN_EMAILS', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'META_APP_ID', 'META_APP_SECRET', 'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_ORG', 'SOCIAL_CANVA_CLIENT_ID', 'SOCIAL_CANVA_CLIENT_SECRET', 'SOCIAL_GOOGLE_CLIENT_ID', 'SOCIAL_GOOGLE_CLIENT_SECRET'):
         v = os.environ.get(k, '').strip()
         if '\n' in v: raise SystemExit(f'{k} tek satır olmalı')
         env += f"{k}={v}\n"

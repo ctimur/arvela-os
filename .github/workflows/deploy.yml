@@ -53,4 +53,8 @@ jobs:
           LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
           LINKEDIN_CLIENT_SECRET: ${{ secrets.LINKEDIN_CLIENT_SECRET }}
           LINKEDIN_ORG: ${{ vars.LINKEDIN_ORG }}
+          SOCIAL_CANVA_CLIENT_ID: ${{ secrets.SOCIAL_CANVA_CLIENT_ID }}
+          SOCIAL_CANVA_CLIENT_SECRET: ${{ secrets.SOCIAL_CANVA_CLIENT_SECRET }}
+          SOCIAL_GOOGLE_CLIENT_ID: ${{ secrets.SOCIAL_GOOGLE_CLIENT_ID }}
+          SOCIAL_GOOGLE_CLIENT_SECRET: ${{ secrets.SOCIAL_GOOGLE_CLIENT_SECRET }}
         run: python3 -u deploy/deploy.py

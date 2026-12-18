@@ -8,6 +8,7 @@ export { transition };
 import { TEMPLATES, renderSvg } from './templates.mjs';
 import { saveImage, mediaDataUri } from './media.mjs';
 import { aiPanel, aiReady } from './ai.mjs';
+import { canvaPanel } from './connect.mjs';
 import { avatar, KIND_NAME } from './channels.mjs';
 import { REPEATS, createNextRepeat } from './publisher.mjs';
 import { onStatus } from './notify.mjs';
@@ -142,7 +143,7 @@ ${unscheduled.length ? `<section class="card"><h2>Tarihsiz gönderiler ve fikirl
       .filter(([a]) => !transition(a, p, ctx.user.role, ctx.lim).error);
     const canRevise = !transition('duzeltme', p, ctx.user.role, ctx.lim).error;
     const lastRev = p.status === 'duzeltme' ? await one(`SELECT author, body, created_at FROM post_notes WHERE post_id=$1 AND kind IN ('duzeltme','musteri') ORDER BY id DESC LIMIT 1`, [p.id]) : null;
-    const panel = await aiPanel(ctx, p, ctx.url.searchParams.get('yz'));
+    const panel = await aiPanel(ctx, p, ctx.url.searchParams.get('yz')) + await canvaPanel(ctx, p);
     const accs = await all('SELECT * FROM accounts WHERE brand_id=$1 ORDER BY (kind IS NULL), platform, id', [p.brand_id]);
     const sigs = await all('SELECT id, name, body, is_default FROM signatures WHERE brand_id=$1 ORDER BY is_default DESC, name', [p.brand_id]);
     const wsTags = await all('SELECT name, color FROM tags WHERE workspace_id=$1 ORDER BY name', [ctx.ws.id]);

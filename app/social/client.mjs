@@ -10,6 +10,10 @@ document.addEventListener('click',function(e){
     (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){var o=c.textContent;c.textContent='Kopyalandı';setTimeout(function(){c.textContent=o},1500)},function(){if(t&&t.select){t.select();document.execCommand('copy')}});e.preventDefault()}
 });
 document.addEventListener('submit',function(e){var f=e.target;var q=f.getAttribute('data-confirm')||(e.submitter&&e.submitter.getAttribute('data-confirm'));if(q&&!confirm(q))e.preventDefault()});
+// uzun süren işlemler: gönderim sırasında düğmeyi kilitle ve durum yaz (data-busy); çalışan işlerde sayfayı yenile (data-reload="sn")
+document.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f.hasAttribute('data-busy'))return;var b=e.submitter||f.querySelector('button');if(!b)return;if(f.__busy){e.preventDefault();return}f.__busy=1;
+  if(b.name){var h=document.createElement('input');h.type='hidden';h.name=b.name;h.value=b.value;f.appendChild(h)}b.setAttribute('aria-busy','true');b.textContent=f.getAttribute('data-busy');setTimeout(function(){b.disabled=true},0)});
+$$('[data-reload]').forEach(function(el){setTimeout(function(){location.reload()},(+el.getAttribute('data-reload')||5)*1000)});
 $$('[data-autosubmit]').forEach(function(s){s.addEventListener('change',function(){s.form.submit()})});
 // karakter sayacı: data-count="#hedef" data-max="2200"
 $$('[data-count]').forEach(function(el){var out=$(el.getAttribute('data-count'));var max=+el.getAttribute('data-max')||0;

@@ -6,6 +6,7 @@ import { layout, csrf, badge } from './ui.mjs';
 import { esc, nn, int, clip, HttpError, fmtDateTime, fromLocalInput } from './lib.mjs';
 import { PLATFORMS, FORMATS, POST_ST } from './plans.mjs';
 import { saveImage } from './media.mjs';
+import { agencyContext } from './agency-data.mjs';
 
 export const MODEL = () => process.env.SOCIAL_AI_MODEL || 'claude-sonnet-5-5';
 const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
@@ -72,7 +73,8 @@ export async function runPlan(jobId) {
   const job = await one('SELECT * FROM ai_jobs WHERE id=$1', [jobId]); const inp = job.input;
   try {
     const brand = await one('SELECT * FROM brands WHERE id=$1', [job.brand_id]); const accounts = await all('SELECT id, platform, best_times, kind, status FROM accounts WHERE brand_id=$1', [job.brand_id]);
-    const pr = planPrompt({ brand, accounts, month: inp.month, count: inp.count, platforms: inp.platforms, focus: inp.focus, today: inp.today });
+    const context = await agencyContext(job.workspace_id, job.brand_id).catch(() => ''); // Ajans katmanı: DNA, strateji, tema, içgörü ve dersler plana girer
+    const pr = planPrompt({ brand, accounts, month: inp.month, count: inp.count, platforms: inp.platforms, focus: inp.focus, today: inp.today, context });
     const r = await claude({ ...pr, maxTokens: Math.min(16000, 1200 + inp.count * 700) });
     const j = extractJson(r.text); if (!j) throw new Error('Yapay zekâ beklenen biçimde yanıt vermedi; tekrar deneyin.');
     const best = accounts.map(a => /(\d{2}:\d{2})/.exec(a.best_times || '')?.[1]).find(Boolean) || '19:00';

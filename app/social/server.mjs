@@ -7,7 +7,7 @@ import { CSS, authPage } from './ui.mjs';
 import { CLIENT_JS } from './client.mjs';
 import { limits } from './plans.mjs';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -43,6 +43,9 @@ async function loadSession(req, ctx) {
   ctx.session = s; ctx.user = await one('SELECT id, workspace_id, email, name, role FROM users WHERE id=$1', [s.uid]);
   ctx.ws = await one('SELECT * FROM workspaces WHERE id=$1', [ctx.user.workspace_id]);
   ctx.lim = limits(ctx.ws); ctx.admin = ADMINS.includes(ctx.user.email.toLowerCase());
+  // Ajans (0.5): Arvela yöneticileri müşteri markalarını kendi çalışma alanında yönetir; paket sınırları uygulanmaz
+  if (ctx.admin) ctx.lim = { ...ctx.lim, brands: Math.max(ctx.lim.brands, 200), users: Math.max(ctx.lim.users, 50), accounts: Math.max(ctx.lim.accounts, 500), postsPerMonth: Math.max(ctx.lim.postsPerMonth, 3000),
+    aiPerMonth: Math.max(ctx.lim.aiPerMonth, 5000), aiImages: true, aiImagesPerMonth: Math.max(ctx.lim.aiImagesPerMonth, 600), approvals: true, clientLinks: true, automation: true, usable: true };
   ctx.brands = await all('SELECT id, name, colors, font, logo_id FROM brands WHERE workspace_id=$1 ORDER BY id', [ctx.ws.id]);
   const pick = Number(parseCookies(req).sb);
   ctx.brand = ctx.brands.find(b => b.id === pick) || ctx.brands[0] || null;
@@ -62,7 +65,7 @@ export const server = http.createServer(async (req, res) => {
     if (url.pathname === '/favicon.svg') return send(res, 200, FAVICON, 'image/svg+xml', { 'Cache-Control': 'public, max-age=86400' });
     await loadSession(req, ctx);
     if (req.method === 'POST') {
-      ctx.body = await readBody(req); ctx.files = ctx.body.__files || []; delete ctx.body.__files;
+      ctx.body = await readBody(req, url.pathname === '/istem/zip' ? 42 * 1024 * 1024 : undefined); ctx.files = ctx.body.__files || []; delete ctx.body.__files;
       const r = routes.find(x => x.method === 'POST' && x.re.test(url.pathname));
       if (r?.open) { const o = req.headers.origin; const host = req.headers['x-forwarded-host'] || req.headers.host; if (o && host && new URL(o).host !== host) throw new HttpError(403, 'Geçersiz istek kaynağı.'); }
       else if (!ctx.session || !safeEqual(ctx.body.csrf || req.headers['x-csrf'] || '', ctx.session.csrf)) throw new HttpError(403, 'Oturum doğrulanamadı. Sayfayı yenileyip tekrar deneyin.');
@@ -83,12 +86,13 @@ export const server = http.createServer(async (req, res) => {
 });
 
 // Rotaları yükle ve başlat
-const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs'];
+const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs'];
 export async function start() {
   await ensureDatabase(); await migrate();
   for (const m of mods) (await import(m)).register();
   if (process.env.SOCIAL_REMINDERS !== '0') (await import('./notify.mjs')).startReminders();
   if (process.env.SOCIAL_PUBLISHER !== '0') (await import('./publisher.mjs')).startPublisher();
+  if (process.env.SOCIAL_AUTOPILOT !== '0') (await import('./agency-run.mjs')).startAutopilot();
   server.listen(PORT, () => console.log(`Arvela Social ${VERSION} :${PORT}`));
 }
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) start().catch(e => { console.error('başlatılamadı', e); process.exit(1); });

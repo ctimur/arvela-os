@@ -17,6 +17,22 @@ Canlı: https://os.arveladigital.com
 
 Bağımlılık: yalnızca `pg`. Node 22, PostgreSQL 16.
 
+## Arvela Social · Ajans katmanı (social 0.5)
+
+`app/social/` ayrı servistir (social.arveladigital.com, port 3100, `social` veritabanı). Yöneticiler (`SOCIAL_ADMIN_EMAILS`) için ajans katmanı:
+
+| Ekran | Ne |
+|---|---|
+| `/ajans` | Ajans merkezi: süreç hattı (DNA → rapor → strateji → tema → plan → üretim → yayın → ölçüm), sıradaki adım, ekip, otomatik pilot |
+| `/dna`, `/d/<bağlantı>` | Marka DNA: önceki cevaplara göre soru üreten görüşme; müşteri hesap açmadan bağlantıdan cevaplar |
+| `/strateji`, `/belge/<id>` | Rapor ve 90 günlük yol haritası, dijital strateji, etkileşim içgörüsü; onay / düzeltme (ajan yeni sürüm yazar) |
+| `/moodboard` | 3 tasarım teması (palet, tipografi, fotoğraf stili, istemler); seçilen tema marka renklerine işlenir |
+| `/istem` | Harici motorlar için istem paketi (.txt/.json), dahili görsel üretimi, zip yükleme (`P<id>-1.png` gönderiye eklenir) |
+| `/ajanlar` | Yedi yapay zekâ ajanı: öz değerlendirme, yönetici puanı, dersler, haftalık kendini geliştirme (çalışma notu sürümleri) |
+| `/baglantilar` | Canva (gönderiyi tasarla / geri al) ve Google Drive (klasörden içe al, ayı yedekle) |
+
+Çekirdek mantık `agents-core.mjs`'te (veritabanısız, `tests/social_agency.test.mjs`). Otomatik pilot `SOCIAL_AUTOPILOT_MIN` (varsayılan 30) dakikada bir çalışır, insan onayı gereken yerde durur. Derin işler (rapor, strateji, DNA profili) `SOCIAL_AI_MODEL_DEEP` (varsayılan `claude-opus-5-5`), diğerleri `SOCIAL_AI_MODEL` ile koşar. Canva/Drive için GitHub sırları: `SOCIAL_CANVA_CLIENT_ID/SECRET`, `SOCIAL_GOOGLE_CLIENT_ID/SECRET`; yönlendirme adresleri `https://social.arveladigital.com/baglantilar/canva/donus` ve `/baglantilar/google/donus`.
+
 ## Roller
 
 - **Yönetici:** her şey; fiyatlar, ekip, işlem kayıtları.
