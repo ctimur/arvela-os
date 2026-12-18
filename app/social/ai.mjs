@@ -7,7 +7,7 @@ import { esc, nn, int, clip, HttpError, fmtDateTime, fromLocalInput } from './li
 import { PLATFORMS, FORMATS, POST_ST } from './plans.mjs';
 import { saveImage } from './media.mjs';
 import { agencyContext } from './agency-data.mjs';
-import { claudeCall, claudeJson } from './llm.mjs';
+import { claudeCall, claudeJson, imageCall, IMAGE_MODEL } from './llm.mjs';
 
 export const MODEL = () => process.env.SOCIAL_AI_MODEL || 'claude-sonnet-5-5';
 const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
@@ -40,11 +40,7 @@ const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8+P9
 export async function openaiImage(prompt, size) {
   if (MOCK()) return Buffer.from(PNG_1PX, 'base64');
   const key = process.env.OPENAI_API_KEY; if (!key) throw new HttpError(503, 'Görsel üretimi henüz etkin değil.');
-  const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', signal: AbortSignal.timeout(240_000),
-    headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ model: process.env.SOCIAL_IMAGE_MODEL || 'gpt-image-1', prompt, size, n: 1, quality: process.env.SOCIAL_IMAGE_QUALITY || 'medium' }) }); // orta kalite: maliyet denetimi
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.data?.[0]?.b64_json) { console.error('görsel hatası', r.status, j?.error?.code); throw new Error(j?.error?.code === 'moderation_blocked' ? 'Bu istem görsel kurallarına takıldı; farklı anlatın.' : 'Görsel üretilemedi.'); }
-  return Buffer.from(j.data[0].b64_json, 'base64');
+  return (await imageCall({ prompt, size, key })).buf;
 }
 
 // ---------- Kota ve rıza ----------
@@ -100,7 +96,7 @@ export async function runImage(jobId) {
     const ctx = { ws: { id: job.workspace_id }, user: { id: job.created_by } };
     const m = await saveImage(ctx, buf, `yz-${job.post_id || 'gorsel'}.png`, 'ai', job.brand_id);
     if (job.post_id) await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, job.post_id]);
-    await finish(jobId, 'bitti', { media: m.id }, null, { model: process.env.SOCIAL_IMAGE_MODEL || 'gpt-image-1' });
+    await finish(jobId, 'bitti', { media: m.id }, null, { model: IMAGE_MODEL() });
   } catch (e) { await finish(jobId, 'hata', null, String(e.message || e).slice(0, 300)); }
 }
 
@@ -224,7 +220,7 @@ ${posts.length ? `<section class="card"><h2>${posts.length} gönderi hazır</h2>
     const prompt = clip(nn(ctx.body.prompt), 600); if (!prompt) throw new HttpError(400, 'Görseli anlatın.');
     if (await one(`SELECT 1 FROM ai_jobs WHERE workspace_id=$1 AND kind='gorsel' AND status='calisiyor'`, [ctx.ws.id])) throw new HttpError(409, 'Zaten üretilen bir görsel var; birkaç saniye bekleyin.');
     const job = await one(`INSERT INTO ai_jobs (workspace_id, brand_id, post_id, kind, input, model, created_by) VALUES ($1,$2,$3,'gorsel',$4,$5,$6) RETURNING id`,
-      [ctx.ws.id, p.brand_id, p.id, JSON.stringify({ prompt, format: FORMATS[p.format] ? p.format : 'kare' }), process.env.SOCIAL_IMAGE_MODEL || 'gpt-image-1', ctx.user.id]);
+      [ctx.ws.id, p.brand_id, p.id, JSON.stringify({ prompt, format: FORMATS[p.format] ? p.format : 'kare' }), IMAGE_MODEL(), ctx.user.id]);
     await audit(ctx, 'ai.image', { post: p.id, job: job.id }); runImage(job.id); redirect(res, `/yz-is/${job.id}`);
   });
 }

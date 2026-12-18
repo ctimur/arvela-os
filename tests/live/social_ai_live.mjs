@@ -89,6 +89,13 @@ await step('gelistir', async () => {
   need(String(json.calisma_notu || '').trim(), 'Çalışma notu yok.'); return tokInfo(tok);
 });
 
+// Görsel üretimi (OpenAI): anahtar varsa tek kare, üretimdeki ayarlarla tek kare
+if (process.env.OPENAI_API_KEY) await step('gorsel', async () => {
+  const { imageCall } = await import('../../app/social/llm.mjs');
+  const t = Date.now(); const r = await imageCall({ prompt: 'Minimal flat lay of a blank notebook and a pencil on a white desk, soft daylight. No text, no logo.', size: '1024x1024', key: process.env.OPENAI_API_KEY });
+  need(r.buf.length > 1000, 'Görsel boş geldi.'); return `${r.model} · ${(r.buf.length / 1024).toFixed(0)} KB · ${((Date.now() - t) / 1000).toFixed(1)} sn`;
+});
+
 const bad = results.filter(r => !r.ok);
 console.log(`\n${results.length - bad.length}/${results.length} iş geçti.`);
 process.exit(bad.length ? 1 : 0);

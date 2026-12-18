@@ -70,3 +70,25 @@ export async function claudeJson(call, opts) {
   }
   return { json, tok: r };
 }
+
+// ---------- Görsel üretimi (OpenAI Images) ----------
+// gpt-image-1 23.10.2026'da kapatıldı; varsayılan güncel model, biri reddederse sıradaki denenir.
+export const IMAGE_MODELS = (env = process.env) => [...new Set([env.SOCIAL_IMAGE_MODEL, 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst'].filter(Boolean))];
+export const IMAGE_MODEL = (env = process.env) => IMAGE_MODELS(env)[0];
+const MODEL_REJECTED = (status, err) => status === 404 || (status === 400 && (['model_not_found', 'invalid_value', 'unsupported_value'].includes(err?.code) || err?.param === 'model' || err?.param === 'quality'));
+export async function imageCall({ prompt, size, key, fetchImpl = fetch, env = process.env, timeoutMs = 240_000 }) {
+  let last = null;
+  for (const model of IMAGE_MODELS(env)) {
+    const r = await fetchImpl('https://api.openai.com/v1/images/generations', { method: 'POST', signal: AbortSignal.timeout(timeoutMs),
+      headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ model, prompt, size, n: 1, quality: env.SOCIAL_IMAGE_QUALITY || 'medium' }) }); // orta kalite: maliyet denetimi
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.data?.[0]?.b64_json) return { buf: Buffer.from(j.data[0].b64_json, 'base64'), model };
+    const err = j?.error || {}; last = { status: r.status, err };
+    console.error('görsel hatası', r.status, err.code || '-', err.param || '-', model); // istem ve kişisel veri loglanmaz
+    if (err.code === 'moderation_blocked') throw new Error('Bu istem görsel kurallarına takıldı; istemi farklı anlatıp tekrar deneyin.');
+    if (!MODEL_REJECTED(r.status, err)) break;
+  }
+  if (last?.status === 401) throw new Error('Görsel servisi anahtarı geçersiz; yöneticiye bildirin (OPENAI_API_KEY).');
+  if (last?.status === 429) throw new Error('Görsel servisi şu an yoğun ya da kota doldu; birkaç dakika sonra tekrar deneyin.');
+  throw new Error(`Görsel üretilemedi (servis yanıtı ${last?.status || '-'}${last?.err?.code ? ' · ' + last.err.code : ''}). Birkaç dakika sonra tekrar deneyin.`);
+}

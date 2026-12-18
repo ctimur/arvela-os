@@ -54,3 +54,18 @@ seen = []; await assert.rejects(L.claudeJson(call([sse('', 'refusal')], seen), {
 await assert.rejects(L.claudeCall({ model: 'm', prompt: 'p', key: 'k', fetchImpl: fakeFetch([{ ok: true, status: 200, body: (async function* () { yield new TextEncoder().encode('event: error\ndata: {"type":"error","error":{"type":"api_error"}}\n\n'); })() }]) }), /yanıt veremedi/);
 
 console.log('social_llm: tamam');
+
+// Görsel üretimi: kapatılmış/ reddedilen model sıradakine geçer; moderasyon ve diğer hatalar anlaşılır
+{
+  const { imageCall, IMAGE_MODELS } = await import('../app/social/llm.mjs');
+  assert.deepEqual(IMAGE_MODELS({}), ['gpt-image-2.6-flare', 'gpt-image-2.5-sunburst']);
+  assert.equal(IMAGE_MODELS({ SOCIAL_IMAGE_MODEL: 'gpt-image-1' })[0], 'gpt-image-1');
+  const res = (status, body) => ({ ok: status === 200, status, json: async () => body });
+  const seen = []; const ok = { data: [{ b64_json: Buffer.from('png').toString('base64') }] };
+  const f1 = async (url, o) => { const m = JSON.parse(o.body).model; seen.push(m); return m === 'gpt-image-1' ? res(400, { error: { code: 'invalid_value', param: 'model' } }) : res(200, ok); };
+  const r1 = await imageCall({ prompt: 'p', size: '1024x1024', key: 'k', fetchImpl: f1, env: { SOCIAL_IMAGE_MODEL: 'gpt-image-1' } });
+  assert.equal(r1.model, 'gpt-image-2.6-flare'); assert.equal(r1.buf.toString(), 'png'); assert.deepEqual(seen, ['gpt-image-1', 'gpt-image-2.6-flare']);
+  await assert.rejects(imageCall({ prompt: 'p', size: '1024x1024', key: 'k', env: {}, fetchImpl: async () => res(400, { error: { code: 'moderation_blocked' } }) }), /kurallarına takıldı/);
+  let n = 0; await assert.rejects(imageCall({ prompt: 'p', size: '1024x1024', key: 'k', env: {}, fetchImpl: async () => { n++; return res(500, {}); } }), /servis yanıtı 500/); assert.equal(n, 1, '500 hatasında model değiştirilmez');
+  await assert.rejects(imageCall({ prompt: 'p', size: '1024x1024', key: 'k', env: {}, fetchImpl: async () => res(401, { error: { code: 'invalid_api_key' } }) }), /anahtarı geçersiz/);
+}
