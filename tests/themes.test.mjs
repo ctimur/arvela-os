@@ -13,17 +13,25 @@ assert.deepEqual(r.opts, { kenar: 'acik', zemin: 'beyaz', vurgu: 'lacivert', kos
 const css = themeCss('defter', r.opts);
 assert.ok(css.includes('#2F4A6B') && css.includes('padding:8px 12px') && !css.includes('<'), 'ayarlar CSS\'e yansır');
 assert.ok(!themeCss('defter', { kenar: 'koyu' }).includes('.side{background'), 'koyu kenar çubuğunda kenar rengi değişmez');
-// Tabler: marka renkleriyle Tabler panel dili; açık/koyu mod, açık menü, nötr zemin, sıkı yoğunluk
-{ assert.ok(THEMES.tabler && THEMES.tabler.dark, 'Tabler kayıtlı, koyu mod destekli');
-  const t = themeCss('tabler', {}); const t2 = themeCss('tabler', { menu: 'acik', zemin: 'notr', yogunluk: 'sik', vurgu: 'lacivert' });
-  assert.ok(t.includes('--paper:#F7F4EE') && t2.includes('--paper:#F5F6F8'), 'zemin ayarı');
-  assert.ok(t.includes('--btn:#7A5A1E;--btn-t:#fff') && t2.includes('--btn:#2F4A6B'), 'ana düğme vurgu metin tonunda (AA)');
-  assert.ok(t.includes('html[data-mode=koyu]:root{--paper:#0B0D12;--surf:#141A22') && t.includes('html[data-mode=sistem]:root'), 'koyu modda Night zemin, Ink kart');
-  assert.ok(/html\[data-mode=acik\] \.side\{background:#FFFFFF/.test(t2) && !t.includes('.side{background:#FFFFFF'), 'açık menü yalnız ayarla ve yalnız açık modda');
-  assert.ok(t.includes('.side{background:#141A22}') && !t.includes('.side{background:var(--ink)}'), 'koyu menü sabit Ink (koyu modda --ink açık renktir)');
-  assert.ok(t2.includes('.card{padding:14px 16px') && !t.includes('.card{padding:14px 16px'), 'yoğunluk');
+// Tabler: 7 kategoride ayarlar; renkler yalnız Tasarım Kitabı'ndan
+{ const T = THEMES.tabler; assert.ok(T && T.dark, 'Tabler kayıtlı, koyu mod destekli');
+  const G = T.groups.map(g => g[0]); assert.deepEqual(G, ['renk', 'yerlesim', 'arayuz', 'formlar', 'ekstra', 'eklentiler', 'ikonlar']);
+  for (const [k, d] of Object.entries(T.options)) { assert.ok(G.includes(d.group), 'ayarın kategorisi var: ' + k); assert.ok(Object.hasOwn(d.values, d.default), 'varsayılan geçerli: ' + k); }
+  for (const g of G) assert.ok(Object.values(T.options).some(d => d.group === g), 'kategoride ayar var: ' + g);
+  const BRAND = ['#B08433', '#E2BE7A', '#141A22', '#0B0D12', '#F7F4EE'];
+  for (const d of Object.values(T.options)) if (d.type === 'color') for (const c of Object.values(d.colors)) assert.ok(BRAND.includes(c), 'yalnız marka rengi: ' + c);
+  const t = themeCss('tabler', {});
+  assert.ok(t.includes('--paper:#F7F4EE') && t.includes('--btn:#7A5A1E;--btn-t:#fff'), 'Paper zemin, ana düğme koyu altın + beyaz (AA)');
+  assert.ok(t.includes('html[data-mode=koyu]:root{--paper:#0B0D12;--surf:#141A22') && t.includes('--tb-acc:#E2BE7A') && t.includes('html[data-mode=sistem]:root'), 'koyu mod Night/Ink, Champagne vurgu');
+  assert.ok(themeCss('tabler', { koyuVurgu: 'altin' }).includes('--tb-acc:#B08433;--tb-acc-t:#0B0D12'), 'koyu modda Gold vurgu');
+  assert.ok(themeCss('tabler', { vurgu: 'murekkep' }).includes('--btn:#141A22'), 'Ink vurgu');
+  const t2 = themeCss('tabler', { menu: 'acik', yogunluk: 'sik', kart: 'golge', tablo: 'cerceve', sekme: 'alticizgi', alanStil: 'alticizgi', odak: 'cizgi', onbaslik: 'gizle', komut: 'ust', bildirim: 'serit', ilerleme: 'kalin', ikonKalinlik: 'ince', ikonBoyut: 'buyuk', menuIkon: 'gizle', genislik: 'kutulu', kose: 'keskin' });
+  assert.ok(/html\[data-mode=acik\] \.side\{background:#FFFFFF/.test(t2) && !t.includes('.side{background:#FFFFFF'), 'açık menü yalnız açık modda');
+  for (const x of ['.card{padding:14px 16px', 'th,td{border:1px solid var(--line)}', 'box-shadow:inset 0 -2px 0 var(--tb-acc)', 'border-width:0 0 1.5px', '.page-head .eyebrow{display:none}', '.cmdk{margin-top:10vh}', 'border-left:3px solid var(--tb-acc)', '.prog{height:8px', 'svg{stroke-width:1.5}', 'a svg{width:22px;height:22px}', '.side .side-nav a svg{display:none}', 'max-width:1180px', '--r-card:2px']) assert.ok(t2.includes(x) && !t.includes(x), 'ayar etkisi: ' + x);
+  assert.ok(t.includes('svg{stroke-width:2}') && t.includes(':focus-visible{outline:2px solid var(--tb-acc)') && t2.includes(':focus-visible{outline:2px solid var(--tb-acc)'), 'odak her ayarda görünür');
+  assert.ok(t.includes('.side{background:#141A22}') && !t.includes('.side{background:var(--ink)}'), 'koyu menü sabit Ink');
   for (const c of [t, t2]) assert.equal((c.match(/\{/g) || []).length, (c.match(/\}/g) || []).length, 'parantez dengesi');
-  assert.ok(!themeCss('tabler', { menu: '<x>' }).includes('<'), 'geçersiz ayar varsayılana döner'); }
+  assert.ok(!themeCss('tabler', { menu: '<x>', vurgu: 'lacivert' }).includes('<') && themeCss('tabler', { vurgu: 'lacivert' }).includes('--btn:#7A5A1E'), 'geçersiz ya da marka dışı ayar varsayılana döner'); }
 // Künye: editoryal tema; açık/koyu mod, numaralı menü, çizgi kalınlığı
 { assert.ok(THEMES.kunye && THEMES.kunye.dark, 'Künye kayıtlı, koyu mod destekli');
   const k = themeCss('kunye', {}); const kin = themeCss('kunye', { cizgi: 'ince', numara: 'gizle', vurgu: 'lacivert' });

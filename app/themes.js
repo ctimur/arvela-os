@@ -16,6 +16,14 @@ const lightOnly = (css) => { const rules = css.trim().split('}').filter(r => r.i
   const w = (pre) => rules.map(([sels, body]) => sels.map(x => `${pre} ${x}`).join(',') + '{' + body + '}').join('');
   return w('html[data-mode=acik]') + `@media (prefers-color-scheme:light){${w('html[data-mode=sistem]')}}`; };
 const sel = (label, values, def) => ({ label, type: 'select', values, default: def });
+// Atlas ve Tabler'ın ortak yerleşim kuralları
+const SERIT_CSS = `@media (min-width:901px){.side{width:76px;padding:16px 10px}.shell{margin-left:76px}.side .brand{font-size:0;padding:0;display:grid;place-items:center;height:40px}
+.side .brand::before{content:"A";font:600 18px Poppins,sans-serif;width:40px;height:40px;border-radius:10px;background:var(--champ);color:#0B0D12;display:grid;place-items:center}.side .brand span{display:none}
+.ng-h{display:none}.side .side-nav{margin-right:0;padding-right:0;gap:6px}.ng{border-top:1px solid #1F242C;padding-top:6px}.ng:first-child{border-top:0;padding-top:0}.ng.shut .ng-b{grid-template-rows:1fr;opacity:1}.ng.shut .ng-i a{visibility:visible}
+.side .side-nav a{justify-content:center;padding:0;min-height:44px}.side .side-nav a span{display:none}.side .side-nav a svg{width:20px;height:20px}.side .who{flex-direction:column;align-items:center;padding:10px 0 0}.side .who>span,.side .who .lang{display:none}.side .btn-out{font-size:11px;padding:6px 8px}}`;
+const PANEL_ALT_CSS = `main.has-insp{display:block}.insp{position:static;max-height:none;min-height:0;border-left:0;border-top:1px solid var(--line);margin:0 auto;max-width:1240px;padding:24px 40px 56px;background:transparent}.has-insp .page-main{margin:0 auto}`;
+const KAYAN_CSS = `.topbar{position:static}.insp{top:0}`;
+const AZALT_CSS = `*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}`;
 
 export const THEMES = {
   atlas: {
@@ -60,18 +68,15 @@ th{text-transform:none;letter-spacing:0;font-size:12.5px}.badge{text-transform:n
       if (o.baslik === 'inter') css += `h1,h2,h3,.kpi b,.stat{font-family:Inter,sans-serif;font-weight:600;letter-spacing:-.3px}`;
       if (o.baslik === 'serif') css += `h1,h2,h3,.kpi b,.stat{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:0}`;
       if (o.tablo === 'zebra') css += `tr:nth-child(even) td{background:var(--soft)}`;
-      if (o.panel === 'alt') css += `main.has-insp{display:block}.insp{position:static;max-height:none;min-height:0;border-left:0;border-top:1px solid var(--line);margin:0 auto;max-width:1240px;padding:24px 40px 56px;background:transparent}.has-insp .page-main{margin:0 auto}`;
-      if (o.ustcubuk === 'kayan') css += `.topbar{position:static}.insp{top:0}`;
-      if (o.hareket === 'azalt') css += `*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}`;
+      if (o.panel === 'alt') css += PANEL_ALT_CSS;
+      if (o.ustcubuk === 'kayan') css += KAYAN_CSS;
+      if (o.hareket === 'azalt') css += AZALT_CSS;
       if (o.menuGrup === 'acik') css += `.ng-h{pointer-events:none}.ng-h svg{display:none}.ng.shut .ng-b{grid-template-rows:1fr;opacity:1}.ng.shut .ng-i a{visibility:visible}`;
       if (o.menu === 'acik') css += lightOnly(`.side{background:#FBFAF7;color:var(--ink);border-right:1px solid var(--line)}.side .brand{color:var(--ink)}.side .brand span{color:${a.text}}
 .side .side-nav a{color:#3C3A33}.side .side-nav a:hover{background:#F1EEE7;color:var(--ink)}.side .side-nav a.on{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line),inset 3px 0 0 ${a.fill}}.side .side-nav a.on svg{color:${a.fill}}
 .ng-h{color:#5E5849}.ng-h:hover{background:#F1EEE7;color:var(--ink)}.side .who{border-top-color:var(--line);color:var(--stone)}.side .who strong{color:var(--ink)}
 .side .btn-out{color:var(--ink);border-color:var(--line)}.side .lang.dark{border-color:var(--line)}.side .lang.dark button{color:#5E5849}.side .lang.dark button.on{color:#0B0D12}.side .side-x{border-color:var(--line);color:var(--ink)}.side .side-nav{scrollbar-color:#D8D1C3 transparent}`);
-      if (o.menu === 'serit') css += `@media (min-width:901px){.side{width:76px;padding:16px 10px}.shell{margin-left:76px}.side .brand{font-size:0;padding:0;display:grid;place-items:center;height:40px}
-.side .brand::before{content:"A";font:600 18px Poppins,sans-serif;width:40px;height:40px;border-radius:10px;background:var(--champ);color:#0B0D12;display:grid;place-items:center}.side .brand span{display:none}
-.ng-h{display:none}.side .side-nav{margin-right:0;padding-right:0;gap:6px}.ng{border-top:1px solid #1F242C;padding-top:6px}.ng:first-child{border-top:0;padding-top:0}.ng.shut .ng-b{grid-template-rows:1fr;opacity:1}.ng.shut .ng-i a{visibility:visible}
-.side .side-nav a{justify-content:center;padding:0;min-height:44px}.side .side-nav a span{display:none}.side .side-nav a svg{width:20px;height:20px}.side .who{flex-direction:column;align-items:center;padding:10px 0 0}.side .who>span,.side .who .lang{display:none}.side .btn-out{font-size:11px;padding:6px 8px}}`;
+      if (o.menu === 'serit') css += SERIT_CSS;
       return css;
     },
   },
@@ -173,29 +178,71 @@ button.gold,.btn.gold{background:var(--ink);color:#E2BE7A;border-color:var(--ink
   },
   tabler: {
     name: 'Tabler',
-    desc: 'Tabler panel dilinde (MIT, tabler.io): beyaz kartlar, ince çizgiler, küçük köşeler, sıkı ve düzenli tablolar, koyu dikey menü. Açık ve koyu mod; mobilde soldan açılan menü.',
+    desc: 'Tabler panel dilinde (MIT, tabler.io): beyaz kartlar, ince çizgiler, küçük köşeler, sıkı ve düzenli tablolar, koyu dikey menü. Renkler yalnız Arvela Tasarım Kitabı\'ndan. Açık ve koyu mod; mobilde soldan açılan menü.',
     swatch: ['#F7F4EE', '#FFFFFF', '#141A22', '#B08433'], dark: true,
+    groups: [
+      ['renk', 'Renk', 'Yalnız Arvela Tasarım Kitabı renkleri: Gold, Champagne, Ink, Night, Paper. Küçük yazıda altın, okunurluk için koyu altın tonuyla (#7A5A1E) kullanılır.'],
+      ['yerlesim', 'Yerleşim (Layout)', 'Menü, içerik genişliği, üst çubuk, sağ panel, kayıt sayfaları, zemin ve yoğunluk.'],
+      ['arayuz', 'Arayüz (Interface)', 'Kartlar, köşeler, rozetler, tablolar, sekmeler ve başlık yazısı.'],
+      ['formlar', 'Formlar (Forms)', 'Alan boyutu ve stili, odak göstergesi, etiketler.'],
+      ['ekstra', 'Ekstra (Extra)', 'Bugün sayfası, proje görünümü, sayfa başlıkları ve animasyonlar.'],
+      ['eklentiler', 'Eklentiler (Plugins)', 'Pano (kanban), komut paleti, bildirimler ve ilerleme çubukları.'],
+      ['ikonlar', 'İkonlar (Icons)', 'Tabler Icons çizgi dili: kalınlık, boyut, menü ikonları ve renkleri.'],
+    ],
     options: {
-      vurgu: { label: 'Vurgu rengi (ana düğme, etkin öğe)', type: 'color', values: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.label])), colors: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.fill])), default: 'altin' },
-      menu: sel('Menü', { koyu: 'Koyu (Tabler dikey)', acik: 'Açık (beyaz, çizgili)' }, 'koyu'),
-      zemin: sel('Zemin', { kagit: 'Kâğıt (marka)', notr: 'Nötr gri (Tabler)' }, 'kagit'),
-      yogunluk: sel('Yoğunluk', { normal: 'Normal', sik: 'Sıkı' }, 'normal'),
+      vurgu: { group: 'renk', label: 'Açık modda vurgu (ana düğme, etkin öğe, bağlantı)', type: 'color', values: { altin: 'Gold', murekkep: 'Ink' }, colors: { altin: '#B08433', murekkep: '#141A22' }, default: 'altin' },
+      koyuVurgu: { group: 'renk', label: 'Koyu modda vurgu', type: 'color', values: { sampanya: 'Champagne', altin: 'Gold' }, colors: { sampanya: '#E2BE7A', altin: '#B08433' }, default: 'sampanya' },
+      zemin: { group: 'renk', ...sel('Sağ bilgi paneli zemini', { kagit: 'Beyaz', beyaz: 'Açık Paper tonu' }, 'kagit') },
+      menu: { group: 'yerlesim', ...sel('Menü', { koyu: 'Koyu dikey (Ink)', acik: 'Açık dikey (beyaz)', serit: 'İnce ikon şeridi' }, 'koyu') },
+      genislik: { group: 'yerlesim', ...sel('İçerik genişliği', { akiskan: 'Akışkan (tam genişlik)', kutulu: 'Kutulu (ortalanmış)' }, 'akiskan') },
+      ustcubuk: { group: 'yerlesim', ...sel('Üst çubuk', { sabit: 'Kaydırırken sabit', kayan: 'Sayfayla kayar' }, 'sabit') },
+      panel: { group: 'yerlesim', ...sel('Sağ bilgi paneli', { sag: 'Sağda sabit', alt: 'İçeriğin altında' }, 'sag') },
+      kayit: { group: 'yerlesim', ...sel('Müşteri ve aday sayfaları', { yan: 'Bilgiler sağ panelde', tek: 'Tek sütun' }, 'yan') },
+      yogunluk: { group: 'yerlesim', ...sel('Yoğunluk', { normal: 'Normal', sik: 'Sıkı' }, 'normal') },
+      kart: { group: 'arayuz', ...sel('Kart stili', { cizgi: 'İnce çizgili (Tabler)', golge: 'Gölgeli', duz: 'Düz (çizgisiz)' }, 'cizgi') },
+      kose: { group: 'arayuz', ...sel('Köşeler', { keskin: 'Keskin (2 px)', tabler: 'Tabler (6/4 px)', yumusak: 'Yumuşak (10/8 px)' }, 'tabler') },
+      rozet: { group: 'arayuz', ...sel('Rozetler', { yumusak: 'Yumuşak zemin', cerceve: 'Çerçeveli', dolu: 'Dolu' }, 'yumusak') },
+      tablo: { group: 'arayuz', ...sel('Tablolar', { cizgi: 'Satır çizgili', zebra: 'Zebra', cerceve: 'Hücre çerçeveli' }, 'cizgi') },
+      sekme: { group: 'arayuz', ...sel('Sekmeler ve görünüm seçici', { kutu: 'Kutu (segment)', alticizgi: 'Alt çizgi' }, 'kutu') },
+      baslik: { group: 'arayuz', ...sel('Başlık yazı tipi', { poppins: 'Poppins', inter: 'Inter' }, 'poppins') },
+      alanBoyut: { group: 'formlar', ...sel('Alan yüksekliği', { kucuk: 'Küçük (32 px; mobilde 44)', normal: 'Normal (38 px; mobilde 44)', buyuk: 'Büyük (44 px)' }, 'normal') },
+      alanStil: { group: 'formlar', ...sel('Alan stili', { cerceve: 'Çerçeveli', dolgu: 'Dolgulu', alticizgi: 'Alt çizgili' }, 'cerceve') },
+      odak: { group: 'formlar', ...sel('Odak göstergesi', { halka: 'Halka (Tabler)', cizgi: 'Kalın kenar' }, 'halka') },
+      etiket: { group: 'formlar', ...sel('Alan etiketleri', { normal: 'Normal', buyukharf: 'Küçük büyük harf' }, 'normal') },
+      bugun: { group: 'ekstra', ...sel('Bugün sayfası', { liste: 'Tek liste', kartlar: 'Öne çıkan kartlar' }, 'liste') },
+      kpi: { group: 'ekstra', ...sel('Bugün: rakam şeridi', { goster: 'Göster', gizle: 'Gizle' }, 'goster') },
+      ozet: { group: 'ekstra', ...sel('Bugün: günün özeti satırı', { goster: 'Göster', gizle: 'Gizle' }, 'goster') },
+      proje: { group: 'ekstra', ...sel('Proje sayfası varsayılan görünüm', { liste: 'Liste', pano: 'Pano', tablo: 'Tablo' }, 'liste') },
+      onbaslik: { group: 'ekstra', ...sel('Sayfa ön başlıkları (küçük üst satır)', { goster: 'Göster', gizle: 'Gizle' }, 'goster') },
+      hareket: { group: 'ekstra', ...sel('Animasyonlar', { normal: 'Normal', azalt: 'Azaltılmış' }, 'normal') },
+      pano: { group: 'eklentiler', ...sel('Pano (kanban) kartları', { cizgi: 'Çizgili', golge: 'Gölgeli' }, 'cizgi') },
+      komut: { group: 'eklentiler', ...sel('Komut paleti (Ctrl/⌘ K)', { orta: 'Ortada', ust: 'Üstte' }, 'orta') },
+      bildirim: { group: 'eklentiler', ...sel('Bildirim kutuları', { dolgu: 'Dolgulu', serit: 'Sol şeritli' }, 'dolgu') },
+      ilerleme: { group: 'eklentiler', ...sel('İlerleme çubukları', { ince: 'İnce (4 px)', kalin: 'Kalın (8 px)' }, 'ince') },
+      ikonKalinlik: { group: 'ikonlar', ...sel('Çizgi kalınlığı', { ince: 'İnce (1.5)', normal: 'Normal (1.75)', kalin: 'Tabler (2)' }, 'kalin') },
+      ikonBoyut: { group: 'ikonlar', ...sel('Menü ikon boyutu', { kucuk: '18 px', normal: '20 px', buyuk: '22 px' }, 'normal') },
+      menuIkon: { group: 'ikonlar', ...sel('Menüde ikonlar', { goster: 'Göster', gizle: 'Gizle (yalnız yazı)' }, 'goster') },
+      ikonRenk: { group: 'ikonlar', ...sel('Menü ikon rengi', { notr: 'Nötr', vurgu: 'Etkin öğede vurgu' }, 'vurgu') },
     },
     css: (o) => {
-      const a = ACCENTS[o.vurgu] || ACCENTS.altin;
-      const Z = o.zemin === 'notr' ? ['#F5F6F8', '#EDEFF2', '#E3E6EB', '#EAECF0', '#F9FAFB'] : ['#F7F4EE', '#F0ECE3', '#E6E1D6', '#ECE7DD', '#FBF9F5'];
+      const a = o.vurgu === 'murekkep' ? ACCENTS.murekkep : ACCENTS.altin;
+      const dk = o.koyuVurgu === 'altin' ? '#B08433' : '#E2BE7A';
+      const Z = ['#F7F4EE', '#F0ECE3', '#E6E1D6', '#ECE7DD', '#FBF9F5'];
+      const R = { keskin: [2, 2], tabler: [6, 4], yumusak: [10, 8] }[o.kose] || [6, 4];
+      const H = { kucuk: 32, normal: 38, buyuk: 44 }[o.alanBoyut] || 38;
+      const SW = { ince: 1.5, normal: 1.75, kalin: 2 }[o.ikonKalinlik] || 2; const IS = { kucuk: 18, normal: 20, buyuk: 22 }[o.ikonBoyut] || 20;
       // Koyu mod: Night zemin, Ink kart; DARK_CSS'ten sonra da geçerli kalsın diye :root ile güçlendirilir.
-      const darkVars = `--paper:#0B0D12;--surf:#141A22;--soft:#181F28;--sand:#161C24;--line:#242B35;--line2:#1E252E;--line3:#323A46;--tb-acc:#E2BE7A;--tb-acc-t:#0B0D12;--tb-ring:rgba(226,190,122,.28)`;
-      let css = `:root{--paper:${Z[0]};--sand:${Z[1]};--line:${Z[2]};--line2:${Z[3]};--soft:${Z[4]};--acc-t:${a.text};--r-card:6px;--tb-acc:${a.text};--tb-acc-t:#fff;--tb-ring:${a.line};--btn:${a.text};--btn-t:#fff;--btn-h:color-mix(in srgb,${a.text} 82%,#000)}
+      const darkVars = `--paper:#0B0D12;--surf:#141A22;--soft:#181F28;--sand:#161C24;--line:#242B35;--line2:#1E252E;--line3:#323A46;--tb-acc:${dk};--tb-acc-t:#0B0D12;--tb-ring:rgba(226,190,122,.28);--acc-t:${dk};--btn:${dk};--btn-t:#0B0D12;--btn-h:${dk}`;
+      let css = `:root{--paper:${Z[0]};--sand:${Z[1]};--line:${Z[2]};--line2:${Z[3]};--soft:${Z[4]};--acc-t:${a.text};--r-card:${R[0]}px;--tb-acc:${a.text};--tb-acc-t:#fff;--tb-ring:${a.line};--btn:${a.text};--btn-t:#fff;--btn-h:color-mix(in srgb,${a.text} 82%,#000)}
 html[data-mode=koyu]:root{${darkVars}}@media (prefers-color-scheme:dark){html[data-mode=sistem]:root{${darkVars}}}
 body{font-size:14px}h1,.page-head h1{font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.2px}h2{font-size:16px;font-weight:600;letter-spacing:0}
 .eyebrow{font-size:11px;letter-spacing:.06em;color:var(--stone2);font-weight:600}.page-head{gap:8px 16px;padding-bottom:4px}
-.card,.rows,.kpi,.stepper,table,.tbl,.kcol,.flowbar,.brief,.summary,.callout,.act,.later-row,.pulse,.kcard,table.rs tr,.guide,.guide.in-insp>div{border-radius:6px}
+.card,.rows,.kpi,.stepper,table,.tbl,.kcol,.flowbar,.brief,.summary,.callout,.act,.later-row,.pulse,.kcard,table.rs tr,.guide,.guide.in-insp>div,.cmdk,.flash{border-radius:${R[0]}px}
 .card,.rows,.kpi,.stepper,.tbl table,.act,.kcard,.later-row{background:var(--surf);border:1px solid var(--line);box-shadow:0 1px 2px rgba(20,26,34,.04)}
 .card{padding:20px;gap:12px}.card>h2:first-child{margin:-20px -20px 4px;padding:14px 20px;border-bottom:1px solid var(--line);font-size:15px}
 .act.hero{background:var(--surf);border-color:var(--line)}
-button,.btn,input,select,textarea,.tb-search,.info-btn,.seg,.viewseg,.fseg,.badge,.tb-menu,.cmdk,.flash,.err{border-radius:4px}
-input,select,textarea{border-color:var(--line3)}input:focus,select:focus,textarea:focus{border-color:var(--tb-acc);box-shadow:0 0 0 3px var(--tb-ring);outline:0}
+button,.btn,input,select,textarea,.tb-search,.info-btn,.seg,.viewseg,.fseg,.badge,.tb-menu,.err,.chip{border-radius:${R[1]}px}
+input:not([type=checkbox]):not([type=radio]),select{min-height:${H}px}input,select,textarea{border-color:var(--line3);font-size:14px}
 button.gold,.btn.gold{background:var(--tb-acc);color:var(--tb-acc-t);border-color:var(--tb-acc);font-weight:500}button.gold:hover,.btn.gold:hover{filter:brightness(1.08)}
 .btn,button{font-weight:500}
 th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;color:var(--stone2);background:var(--soft);border-bottom:1px solid var(--line)}td{font-size:14px}
@@ -203,19 +250,56 @@ th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;
 .kpi{overflow:hidden}.kpi>div{padding:16px 20px}.kpi span,.kpi small{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;color:var(--stone2)}
 .kpi b,.stat{font:600 26px/1.2 Poppins,sans-serif;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
 .r{background:transparent}.r:hover,.r.nt:hover{background:var(--soft)}
-.seg,.viewseg,.fseg{background:var(--surf);border:1px solid var(--line3);padding:2px;gap:2px}.seg button.on,.viewseg a.on,.fseg button[aria-pressed=true]{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line3)}
 .topbar{background:var(--surf);border-bottom:1px solid var(--line)}.tb-search{background:var(--paper)}
 .insp{background:var(--surf);border-left:1px solid var(--line)}
-a{color:var(--acc-t)}:focus-visible{outline:2px solid var(--tb-acc);outline-offset:2px}input[type=radio],input[type=checkbox]{accent-color:${a.fill}}
+a{color:var(--acc-t)}input[type=radio],input[type=checkbox]{accent-color:${a.fill}}
+.theme-opts fieldset,.theme-grp,.theme-grp-nav .chip{border-radius:${R[0]}px}.cmdk{box-shadow:0 16px 48px rgba(11,13,18,.28);border:1px solid var(--line)}.prog span{background:var(--tb-acc)}
 .side{background:#141A22}html[data-mode=koyu] .side{background:#10151C;border-right:1px solid #1E252E}@media (prefers-color-scheme:dark){html[data-mode=sistem] .side{background:#10151C;border-right:1px solid #1E252E}}
-.side .side-nav a{border-radius:4px;font-size:14px}.side .side-nav a.on{background:rgba(255,255,255,.08);color:#fff;box-shadow:inset 2px 0 0 ${a.fill}}
+.side .side-nav a{border-radius:${R[1]}px;font-size:14px}.side .side-nav a.on{background:rgba(255,255,255,.08);color:#fff;box-shadow:inset 2px 0 0 ${o.vurgu === 'murekkep' ? '#E2BE7A' : a.fill}}
 .ng-h{font-size:11px;letter-spacing:.06em}
+svg{stroke-width:${SW}}.side .side-nav a svg{width:${IS}px;height:${IS}px}
+@media (max-width:900px){input:not([type=checkbox]):not([type=radio]),select{min-height:44px}}
 @media (max-width:520px){.kpi b,.stat{font-size:22px}h1,.page-head h1{font-size:22px}}`;
+      // Yerleşim
+      if (o.zemin === 'beyaz') css += `.insp{background:var(--soft)}`;
       if (o.menu === 'acik') css += lightOnly(`.side{background:#FFFFFF;color:var(--ink);border-right:1px solid var(--line)}.side .brand{color:var(--ink)}.side .brand span{color:${a.text}}
 .side .side-nav a{color:#3C3A33}.side .side-nav a:hover{background:var(--soft);color:var(--ink)}.side .side-nav a.on{background:var(--soft);color:var(--ink);font-weight:600;box-shadow:inset 2px 0 0 ${a.fill}}.side .side-nav a.on svg{color:${a.text}}
 .ng-h{color:#5E5849}.ng-h:hover{background:var(--soft);color:var(--ink)}.side .who{border-top-color:var(--line);color:var(--stone)}.side .who strong{color:var(--ink)}
 .side .btn-out{color:var(--ink);border-color:var(--line)}.side .lang.dark{border-color:var(--line)}.side .lang.dark button{color:#5E5849}.side .lang.dark button.on{color:#0B0D12}.side .side-x{border-color:var(--line);color:var(--ink)}.side .side-nav{scrollbar-color:#D8D1C3 transparent}`);
+      if (o.menu === 'serit') css += SERIT_CSS;
+      if (o.genislik === 'kutulu') css += `@media (min-width:1200px){.page-main{max-width:1180px;margin-left:auto;margin-right:auto;width:100%}}`;
+      if (o.ustcubuk === 'kayan') css += KAYAN_CSS;
+      if (o.panel === 'alt') css += PANEL_ALT_CSS;
       if (o.yogunluk === 'sik') css += `.page-main{gap:14px}.card{padding:14px 16px;gap:8px}.card>h2:first-child{margin:-14px -16px 2px;padding:10px 16px}th,td{padding:7px 12px}.r{padding-top:8px;padding-bottom:8px;min-height:48px}.kpi>div{padding:12px 16px}.insp{gap:14px;padding:18px}`;
+      // Arayüz
+      if (o.kart === 'golge') css += `.card,.rows,.kpi,.stepper,.tbl table,.act,.kcard,.later-row{border-color:transparent;box-shadow:0 1px 2px rgba(20,26,34,.06),0 8px 24px rgba(20,26,34,.07)}`;
+      if (o.kart === 'duz') css += `.card,.rows,.kpi,.stepper,.tbl table,.act,.kcard,.later-row{border-color:transparent;box-shadow:none}`;
+      if (o.rozet === 'cerceve') css += `.badge{background:transparent;box-shadow:inset 0 0 0 1px currentColor}`;
+      if (o.rozet === 'dolu') css += `.badge{background:var(--ink2);color:var(--surf)}.badge.ok{background:var(--ok-t);color:var(--surf)}.badge.bad{background:var(--bad-t);color:var(--surf)}.badge.warn{background:var(--warn-t);color:var(--surf)}`;
+      if (o.tablo === 'zebra') css += `tr:nth-child(even) td{background:var(--soft)}`;
+      if (o.tablo === 'cerceve') css += `th,td{border:1px solid var(--line)}`;
+      if (o.sekme === 'alticizgi') css += `.seg,.viewseg,.fseg{background:transparent;border:0;border-bottom:1px solid var(--line3);border-radius:0;padding:0;gap:0}.seg button,.viewseg a,.fseg button{border-radius:0}.seg button.on,.viewseg a.on,.fseg button[aria-pressed=true]{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--tb-acc)}`;
+      else css += `.seg,.viewseg,.fseg{background:var(--surf);border:1px solid var(--line3);padding:2px;gap:2px}.seg button.on,.viewseg a.on,.fseg button[aria-pressed=true]{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line3)}`;
+      if (o.baslik === 'inter') css += `h1,h2,h3,.kpi b,.stat{font-family:Inter,sans-serif;letter-spacing:-.3px}`;
+      // Formlar
+      if (o.alanStil === 'dolgu') css += `input:not([type=checkbox]):not([type=radio]):not([type=search]),select,textarea{background:var(--soft);border-color:transparent}`;
+      if (o.alanStil === 'alticizgi') css += `input:not([type=checkbox]):not([type=radio]):not([type=search]),select,textarea{background:transparent;border-width:0 0 1.5px;border-color:var(--line3);border-radius:0;padding-left:2px}`;
+      css += o.odak === 'cizgi' ? `input:focus,select:focus,textarea:focus{border-color:var(--tb-acc);border-width:2px;outline:0}:focus-visible{outline:2px solid var(--tb-acc);outline-offset:2px}`
+        : `input:focus,select:focus,textarea:focus{border-color:var(--tb-acc);box-shadow:0 0 0 3px var(--tb-ring);outline:0}:focus-visible{outline:2px solid var(--tb-acc);outline-offset:2px}`;
+      if (o.etiket === 'buyukharf') css += `form label,fieldset legend,.lbl{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;color:var(--stone2)}`;
+      // Ekstra
+      if (o.onbaslik === 'gizle') css += `.page-head .eyebrow{display:none}`;
+      if (o.hareket === 'azalt') css += AZALT_CSS;
+      // Eklentiler
+      if (o.pano === 'golge') css += `.kcol{background:transparent}.kcard{border-color:transparent;box-shadow:0 1px 2px rgba(20,26,34,.06),0 6px 16px rgba(20,26,34,.08)}`;
+      else css += `.kcol{background:var(--soft);border:1px solid var(--line)}.kcard{border:1px solid var(--line)}`;
+      if (o.komut === 'ust') css += `.cmdk{margin-top:10vh}`;
+      css += o.bildirim === 'serit' ? `.flash{background:var(--surf);border:1px solid var(--line);border-left:3px solid var(--tb-acc)}.err{border-left:3px solid var(--bad)}` : `.flash{border-color:var(--gold-line)}`;
+      css += `.prog{height:${o.ilerleme === 'kalin' ? 8 : 4}px;border-radius:${R[1]}px}.prog span{border-radius:${R[1]}px}`;
+      // İkonlar
+      if (o.menuIkon === 'gizle') css += `@media (min-width:901px){.side .side-nav a svg{display:none}}`;
+      if (o.ikonRenk === 'notr') css += `.side .side-nav a.on svg{color:inherit}`;
+      else css += `.side .side-nav a.on svg{color:${o.vurgu === 'murekkep' ? '#E2BE7A' : a.fill}}`;
       return css;
     },
   },
