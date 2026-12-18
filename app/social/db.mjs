@@ -92,5 +92,30 @@ export async function migrate() {
     created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_used_at TIMESTAMPTZ, revoked_at TIMESTAMPTZ)`);
   await q(`CREATE TABLE IF NOT EXISTS feeds (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
     url TEXT NOT NULL, seen TEXT[] NOT NULL DEFAULT '{}', last_checked TIMESTAMPTZ, error TEXT, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  // Ajans katmanı (0.5): Marka DNA, ajans belgeleri (rapor, strateji, moodboard, istem paketi, içgörü), yapay zekâ ajanları, dersler, otomatik pilot, Canva/Drive
+  await q(`CREATE TABLE IF NOT EXISTS brand_dna (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL UNIQUE REFERENCES brands(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'devam' CHECK (status IN ('devam','tamam')), answers JSONB NOT NULL DEFAULT '[]', pending JSONB, profile JSONB, link_hash TEXT, link_label TEXT, link_used_at TIMESTAMPTZ,
+    theme JSONB, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ)`);
+  await q(`CREATE INDEX IF NOT EXISTS brand_dna_link ON brand_dna(link_hash) WHERE link_hash IS NOT NULL`);
+  await q(`CREATE TABLE IF NOT EXISTS agent_runs (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT REFERENCES brands(id) ON DELETE CASCADE,
+    agent TEXT NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'calisiyor' CHECK (status IN ('calisiyor','bitti','hata')), trigger TEXT NOT NULL DEFAULT 'elle',
+    input JSONB NOT NULL DEFAULT '{}', output JSONB, score INT, self_review JSONB, human_score INT, feedback TEXT, outcome TEXT, doc_id INT, error TEXT, model TEXT, in_tokens INT, out_tokens INT,
+    created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ)`);
+  await q(`CREATE INDEX IF NOT EXISTS agent_runs_agent ON agent_runs(workspace_id, agent, created_at)`);
+  await q(`CREATE INDEX IF NOT EXISTS agent_runs_brand ON agent_runs(brand_id, created_at)`);
+  await q(`UPDATE agent_runs SET status='hata', error='Sunucu yeniden başladı; lütfen tekrar deneyin.', done_at=now() WHERE status='calisiyor'`);
+  await q(`CREATE TABLE IF NOT EXISTS agency_docs (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, version INT NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'onay' CHECK (status IN ('taslak','onay','onaylandi','duzeltme','arsiv')), title TEXT, body JSONB NOT NULL DEFAULT '{}',
+    agent TEXT, run_id INT, note TEXT, decided_by INT REFERENCES users(id) ON DELETE SET NULL, decided_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await q(`CREATE INDEX IF NOT EXISTS agency_docs_brand ON agency_docs(brand_id, kind, id)`);
+  await q(`CREATE TABLE IF NOT EXISTS agent_lessons (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, agent TEXT NOT NULL, brand_id INT REFERENCES brands(id) ON DELETE CASCADE,
+    lesson TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'oz', run_id INT, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await q(`CREATE TABLE IF NOT EXISTS agent_playbooks (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, agent TEXT NOT NULL, version INT NOT NULL, notes TEXT NOT NULL,
+    assessment TEXT, score INT, run_id INT, active BOOLEAN NOT NULL DEFAULT true, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await q(`CREATE TABLE IF NOT EXISTS autopilot (brand_id INT PRIMARY KEY REFERENCES brands(id) ON DELETE CASCADE, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    active BOOLEAN NOT NULL DEFAULT false, settings JSONB NOT NULL DEFAULT '{}', last_tick TIMESTAMPTZ, last_note TEXT)`);
+  await q(`CREATE TABLE IF NOT EXISTS integrations (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, provider TEXT NOT NULL, account TEXT, token_enc TEXT NOT NULL,
+    expires_at TIMESTAMPTZ, settings JSONB NOT NULL DEFAULT '{}', connected_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (workspace_id, provider))`);
+  await q(`ALTER TABLE posts ADD COLUMN IF NOT EXISTS canva_design TEXT`);
   await q(`DELETE FROM sessions WHERE expires_at < now()`);
 }

@@ -1,0 +1,48 @@
+// Arvela Social — Ajans katmanı veri yardımcıları: marka durumu, belgeler, dersler, çalışma notları, plan bağlamı.
+import { one, all, q } from './db.mjs';
+import { AGENTS, agencyContextText } from './agents-core.mjs';
+
+export const dnaOf = (brandId) => one('SELECT * FROM brand_dna WHERE brand_id=$1', [brandId]);
+// Bir türün geçerli belgesi: onaylı son sürüm; yoksa arşivlenmemiş son sürüm
+export async function currentDoc(brandId, kind) {
+  return (await one(`SELECT * FROM agency_docs WHERE brand_id=$1 AND kind=$2 AND status='onaylandi' ORDER BY id DESC LIMIT 1`, [brandId, kind]))
+    || one(`SELECT * FROM agency_docs WHERE brand_id=$1 AND kind=$2 AND status<>'arsiv' ORDER BY id DESC LIMIT 1`, [brandId, kind]);
+}
+export const latestDoc = (brandId, kind) => one(`SELECT * FROM agency_docs WHERE brand_id=$1 AND kind=$2 AND status<>'arsiv' ORDER BY id DESC LIMIT 1`, [brandId, kind]);
+export const approvedBody = async (brandId, kind) => (await one(`SELECT body FROM agency_docs WHERE brand_id=$1 AND kind=$2 AND status='onaylandi' ORDER BY id DESC LIMIT 1`, [brandId, kind]))?.body || null;
+
+export async function lessonsFor(wsId, agent, brandId = null, n = 12) {
+  return (await all(`SELECT lesson FROM agent_lessons WHERE workspace_id=$1 AND agent=$2 AND active AND (brand_id IS NULL OR brand_id=$3) ORDER BY (source='insan') DESC, id DESC LIMIT $4`, [wsId, agent, brandId, n])).map(r => r.lesson);
+}
+export const playbookFor = async (wsId, agent) => (await one(`SELECT * FROM agent_playbooks WHERE workspace_id=$1 AND agent=$2 AND active ORDER BY version DESC LIMIT 1`, [wsId, agent])) || null;
+export async function addLesson(wsId, agent, lesson, { brandId = null, source = 'oz', runId = null } = {}) {
+  const t = String(lesson || '').trim().slice(0, 300); if (!t || !AGENTS[agent]) return;
+  if (await one('SELECT 1 FROM agent_lessons WHERE workspace_id=$1 AND agent=$2 AND active AND lower(lesson)=lower($3)', [wsId, agent, t])) return;
+  await q('INSERT INTO agent_lessons (workspace_id, agent, brand_id, lesson, source, run_id) VALUES ($1,$2,$3,$4,$5,$6)', [wsId, agent, brandId, t, source, runId]);
+  // Öz dersler birikmesin: ajan başına en yeni 20 öz ders etkin kalır (yönetici ve performans dersleri korunur)
+  await q(`UPDATE agent_lessons SET active=false WHERE workspace_id=$1 AND agent=$2 AND source='oz' AND active AND id NOT IN (SELECT id FROM agent_lessons WHERE workspace_id=$1 AND agent=$2 AND source='oz' AND active ORDER BY id DESC LIMIT 20)`, [wsId, agent]);
+}
+
+// İçerik planına giden bağlam (ai.mjs runPlan kullanır)
+export async function agencyContext(wsId, brandId) {
+  const [dna, strategy, insight, lessons] = await Promise.all([dnaOf(brandId), approvedBody(brandId, 'strateji'), approvedBody(brandId, 'icgoru').then(b => b) , lessonsFor(wsId, 'icerik', brandId, 8)]);
+  const lastInsight = insight || (await latestDoc(brandId, 'icgoru'))?.body || null;
+  return agencyContextText({ dna: dna?.status === 'tamam' ? dna : null, strategy, theme: dna?.theme || null, insight: lastInsight, lessons });
+}
+
+// Süreç hattı için marka durumu
+export async function brandState(brandId) {
+  const [dna, rapor, strateji, moodboard, icgoru] = await Promise.all([dnaOf(brandId), currentDoc(brandId, 'rapor'), currentDoc(brandId, 'strateji'), currentDoc(brandId, 'moodboard'), latestDoc(brandId, 'icgoru')]);
+  const c = await one(`SELECT
+      count(*) FILTER (WHERE status<>'iptal' AND date_trunc('month', scheduled_at) = date_trunc('month', now()))::int month_posts,
+      count(*) FILTER (WHERE status<>'iptal' AND date_trunc('month', scheduled_at) = date_trunc('month', now() + interval '1 month'))::int next_posts,
+      count(*) FILTER (WHERE status IN ('fikir','taslak','onay','duzeltme','onaylandi') AND scheduled_at >= now() - interval '1 day' AND cardinality(media_ids)=0)::int need_media,
+      count(*) FILTER (WHERE status='onay')::int waiting,
+      count(*) FILTER (WHERE status='onaylandi' AND scheduled_at >= now())::int approved_upcoming,
+      count(*) FILTER (WHERE status='paylasildi' AND published_at > now() - interval '30 days')::int published30
+    FROM posts WHERE brand_id=$1`, [brandId]);
+  const m = await one(`SELECT count(*)::int n FROM post_targets t JOIN posts p ON p.id=t.post_id WHERE p.brand_id=$1 AND t.metrics IS NOT NULL AND t.published_at > now() - interval '60 days'`, [brandId]);
+  return { dna: dna ? dna.status : 'yok', dnaRow: dna, rapor, strateji, moodboard, icgoru, monthPosts: c.month_posts, nextMonthPosts: c.next_posts, needMedia: c.need_media,
+    approvedWaiting: c.waiting, approvedUpcoming: c.approved_upcoming, published30: c.published30, metricsCount: m.n,
+    insightAgeDays: icgoru ? Math.floor((Date.now() - new Date(icgoru.created_at)) / 864e5) : null };
+}

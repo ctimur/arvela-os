@@ -41,13 +41,13 @@ const RULES = `Kurallar:
 - Platformların karakter ve etiket sınırlarına uy.
 - Yalnız istenen JSON'u döndür; açıklama ekleme.`;
 
-export function planPrompt({ brand, accounts, month, count, platforms, focus, today }) {
+export function planPrompt({ brand, accounts, month, count, platforms, focus, today, context = '' }) {
   const [y, m] = month.split('-').map(Number);
   const lims = platforms.map(k => `${PLATFORMS[k].name}: en çok ${PLATFORMS[k].max} karakter, ${PLATFORMS[k].tags} etiket`).join('; ');
   const tpl = Object.entries(TEMPLATES).map(([k, v]) => `${k} (${v.name})`).join(', ');
   return { system: `Sen Arvela Social'ın içerik stratejisti ve metin yazarısın. Türkiye'deki markalar için sosyal medya planı hazırlarsın. ${RULES}`,
     prompt: `${brandBrief(brand, accounts)}
-
+${context ? `\n${context}\n` : ''}
 Görev: ${MONTHS[m - 1]} ${y} için ${count} gönderilik içerik planı hazırla.
 - Platformlar: ${platforms.map(k => PLATFORMS[k].name).join(', ')} (${lims}). Her gönderiye bu listeden bir ya da birkaç platform ver (anahtarlar: ${platforms.join(', ')}).
 - Tarihler ${month} ayında, ${today} tarihinden sonra olsun; haftaya dengeli yay; aynı güne iki gönderi koyma.
