@@ -87,8 +87,8 @@ export const GUIDES = {
   paket: { e: '💳', t: 'Paket', d: 'Abonelik paketi, eklentiler ve fatura bilgileri.', s: ['Paketleri karşılaştırın.', 'Fatura bilgilerinizi girin.', 'Paket seçince ödeme bilgisi e-postayla gelir.'], n: ['/', 'Bugün'] },
   baglantilar: { e: '☁️', t: 'Canva ve Google Drive', d: 'Gönderileri Canva’da düzenlemek ve Drive’dan görsel almak ya da Drive’a aylık içerik göndermek için bağlantılar.', agency: true,
     s: ['"Bağla" ile hesabınıza izin verin.', 'Gönderi sayfasında "Canva’da aç" ile tasarımı düzenleyip görseli geri alın.', 'Drive’dan bir klasör seçip görselleri medya kütüphanesine alın.'], n: ['/istem', 'İstem stüdyosu'] },
-  yonetim: { e: '🛡️', t: 'Yönetim', d: 'Tüm çalışma alanları, paketler, fiyatlar ve editör kuyruğu (yalnız Arvela yöneticileri).', agency: true,
-    s: ['Çalışma alanına tıklayıp paketini ve durumunu değiştirin.', 'Paket sayfasında görünen fiyatları güncelleyin.', 'Editör kuyruğundaki gönderileri kontrol edin.'], n: ['/ajans', 'Ajans merkezi'] },
+  yonetim: { e: '🛡️', t: 'Yönetim', d: 'Tüm çalışma alanları ve markalar, paketler, fiyatlar ve editör kuyruğu (yalnız platform yöneticileri).', agency: true,
+    s: ['"Tüm markalar" listesinde bir markanın yanındaki Yönet ile o müşterinin alanına geçin; her şeyi hesap sahibi gibi düzenlersiniz.', 'Üstteki altın şeritteki "Kendi alanıma dön" ile ajans alanınıza dönün.', 'Paket düğmesiyle çalışma alanının paketini ve durumunu değiştirin; kullanıcılardan birini platform yöneticisi yapabilirsiniz.', 'Paket sayfasında görünen fiyatları güncelleyin.', 'Editör kuyruğundaki gönderileri kontrol edin.'], n: ['/ajans', 'Ajans merkezi'] },
   hesabim: { e: '🙋', t: 'Hesabım', d: 'Ad, bildirim tercihleri ve şifre.', s: ['Bildirim e-postalarını açıp kapatın.', 'Şifrenizi değiştirin.'], n: ['/', 'Bugün'] },
 };
 

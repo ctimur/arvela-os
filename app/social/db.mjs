@@ -61,6 +61,7 @@ export async function migrate() {
   await q(`ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS ai_consent_at TIMESTAMPTZ`);
   await q(`ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS ai_consent_by INT`);
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS mail_off BOOLEAN NOT NULL DEFAULT false`);
+  await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS platform_admin BOOLEAN NOT NULL DEFAULT false`); // 0.10: veritabanındaki platform yöneticisi
   await q(`CREATE TABLE IF NOT EXISTS approval_links (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
     token_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL, email TEXT, created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), revoked_at TIMESTAMPTZ, last_used_at TIMESTAMPTZ)`);
   await q(`UPDATE ai_jobs SET status='hata', error='Sunucu yeniden başladı; lütfen tekrar deneyin.', done_at=now() WHERE status='calisiyor'`); // işler süreç içinde koşar; yeniden başlamada yarım kalanlar kapanır

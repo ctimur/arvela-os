@@ -189,7 +189,8 @@ body:has(.app){background:#F7F7F5}
 
 
 // Sayfa rehberi, sıradaki adım çubuğu ve test turunda bulunan görünüm düzeltmeleri (social 0.9)
-const GUIDE_CSS = `.help-btn{display:inline-flex;align-items:center;gap:8px;background:#fff!important;color:#6B4E12!important;border:1px solid #E8DCC2!important;border-radius:999px!important;padding:6px 12px 6px 6px!important;min-height:36px!important;font-weight:600;font-size:13px}
+const GUIDE_CSS = `.as-admin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border-color:#B08433!important}.as-admin span{flex:1 1 260px}.as-admin form{margin-left:auto}
+.help-btn{display:inline-flex;align-items:center;gap:8px;background:#fff!important;color:#6B4E12!important;border:1px solid #E8DCC2!important;border-radius:999px!important;padding:6px 12px 6px 6px!important;min-height:36px!important;font-weight:600;font-size:13px}
 .help-btn>span:first-child{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#fff;font-weight:700}.help-btn:hover{background:#FBF6EA!important}
 .nextbar{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border-radius:14px;background:linear-gradient(90deg,#FBF4E4,#fff);border:1px solid #EADFC9;box-shadow:0 2px 8px rgba(176,132,51,.08)}
 .nextbar .nb-e{font-size:22px;flex:none}.nextbar .nb-t{flex:1;min-width:0;font-size:14px;line-height:1.4}.nextbar .nb-t b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#7A5A1E}.nextbar .btn{flex:none;white-space:nowrap}
@@ -313,7 +314,8 @@ export function layout(ctx, title, body, active = '') {
   const brands = ctx.brands || [];
   const sw = brands.length > 1 ? `<form method="post" action="/marka-sec" class="row" style="align-items:center">${csrf(ctx)}<select name="brand_id" aria-label="Marka" data-autosubmit>${brands.map(b => `<option value="${b.id}"${b.id === ctx.brand?.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select><noscript><button class="ghost">Seç</button></noscript></form>`
     : ctx.brand ? `<strong>${esc(ctx.brand.name)}</strong>` : '';
-  const banner = ctx.admin ? '' : ws && !ctx.lim?.usable ? `<div class="err">Hesabınız salt okunur durumda (${ws.status === 'askida' ? 'askıya alındı' : 'deneme süresi bitti'}). Devam etmek için <a href="/paket">paketinizi seçin</a>.</div>`
+  const banner = ctx.home ? `<div class="note as-admin"><span>🔁 <strong>${esc(ws.name)}</strong> çalışma alanını yönetici olarak yönetiyorsunuz. Yaptığınız her değişiklik bu müşterinin hesabına işlenir.</span><form method="post" action="/yonetim/don">${csrf(ctx)}<button class="ghost">Kendi alanıma dön</button></form></div>`
+    : ctx.admin ? '' : ws && !ctx.lim?.usable ? `<div class="err">Hesabınız salt okunur durumda (${ws.status === 'askida' ? 'askıya alındı' : 'deneme süresi bitti'}). Devam etmek için <a href="/paket">paketinizi seçin</a>.</div>`
     : ws?.status === 'deneme' ? `<div class="note">Deneme sürümü: ${esc(String(Math.max(0, Math.ceil((new Date(ws.trial_ends) - new Date()) / 864e5) + 1)))} gün kaldı. <a href="/paket">Paket seç</a></div>` : '';
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Arvela Social</title>
 <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script></head><body>
