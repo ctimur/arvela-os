@@ -33,9 +33,14 @@ async function mediaFor(p) {
 
 // Süreli anahtarı (TikTok, Pinterest) gerekirse yeniler; aynı anahtarı paylaşan hesapları (Pinterest panoları) birlikte günceller
 export async function liveToken(acc, prov) {
-  const tok = unseal(acc.token_enc); if (!tok || !prov?.fresh) return tok;
+  if (!prov?.fresh) return unseal(acc.token_enc);
+  // Bellekteki satır eskimiş olabilir (aynı turda kardeş pano yeniledi): önce güncel anahtarı oku
+  const id = acc.account_id || acc.id; const cur = (await one('SELECT token_enc FROM accounts WHERE id=$1', [id]))?.token_enc || acc.token_enc; acc.token_enc = cur;
+  const tok = unseal(cur); if (!tok) return tok;
   const nt = await prov.fresh(acc, tok); if (nt === tok) return tok;
-  const enc = seal(nt); await q('UPDATE accounts SET token_enc=$1, token_expires=NULL WHERE kind=$2 AND token_enc=$3', [enc, acc.kind, acc.token_enc]); acc.token_enc = enc; return nt;
+  const enc = seal(nt); const r = await q('UPDATE accounts SET token_enc=$1, token_expires=NULL WHERE kind=$2 AND token_enc=$3', [enc, acc.kind, cur]);
+  if (!r.rowCount) { const now = (await one('SELECT token_enc FROM accounts WHERE id=$1', [id]))?.token_enc; acc.token_enc = now; return unseal(now); } // başka işlem önce yeniledi
+  acc.token_enc = enc; return nt;
 }
 
 async function publishTarget(p, t, acc, media) {
