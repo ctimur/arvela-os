@@ -14,6 +14,7 @@ const d = V.donut([{ label: 'A<b>', value: 3 }, { label: 'B', value: 1 }, { labe
 assert.ok(d.includes('A&lt;b&gt;') && d.includes('75%') && d.includes('25%') && !d.includes('Sıfır'), 'yüzde ve sıfır dilim');
 assert.ok(V.donut([]).includes('Veri yok'), 'boş pasta');
 const b = V.bars([{ label: 'Pzt', value: 4 }, { label: 'Sal', value: 0 }]); assert.equal((b.match(/<rect/g) || []).length, 2); assert.ok(b.includes('Pzt 4'));
+const bl = V.bars([{ label: 'instagram (akış/Reels)', value: 3 }, { label: 'b', value: 1 }, { label: 'c', value: 1 }, { label: 'd', value: 1 }]); assert.ok(bl.includes('>instagram…<'), 'uzun çubuk etiketi kısaltılır'); assert.ok(bl.includes('instagram (akış/Reels): 3'), 'tam etiket ipucunda kalır');
 assert.equal(V.spark([1]), '', 'tek noktadan eğri çizilmez'); assert.ok(V.spark([1, 3, 2]).includes('<polyline'));
 assert.equal(V.radar([{ label: 'a', value: 1 }, { label: 'b', value: 2 }]), '', 'en az 3 eksen');
 assert.equal((V.radar([1, 2, 3, 4, 5].map(i => ({ label: 'e' + i, value: i * 20 }))).match(/<circle/g) || []).length, 5);

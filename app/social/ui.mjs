@@ -134,6 +134,49 @@ table.rs tr:first-child{display:none}table.rs,table.rs tbody,table.rs tr,table.r
 table.rs td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--stone)}.page-head h1{font-size:22px}.next{padding:12px}.next form,.next .btn{width:100%}.next button{width:100%}
 .kv{grid-template-columns:repeat(3,1fr)}.board-pal{height:96px}.hero-top form,.hero-top form button{width:100%}}`;
 
+// Türev Performans panel dili (social 0.7): açık yan menü + altın vurgulu etkin öğe, buzlu üst çubuk, yumuşak gölgeli 14px kartlar,
+// koyu gradyan 28px kahraman kartlar, segmentli sekmeler. Renkler Arvela marka kılavuzundan (Gold #B08433, Champagne, Night).
+// Ayrıca yapay zekânın uzun metinleri için taşma/üst üste binme korumaları (kelime kırma, esnek ızgaralar).
+const TUREV_CSS = `.app{--paper:#F7F7F5;--line:#ECEAE4;--soft:#FAFAF8;--stone:#6B6B6B;--ink:#1F1F1F;background:linear-gradient(90deg,#fff 247px,#F0F0ED 247px,#F0F0ED 248px,#F7F7F5 248px)}
+@media (max-width:900px){.app{background:#F7F7F5}}
+body:has(.app){background:#F7F7F5}
+.side{background:#fff;color:#1F1F1F;border-right:1px solid #F0F0ED;padding:0 12px 12px;gap:2px}
+.side .logo{color:#1F1F1F;margin:0 -12px 8px;padding:18px 22px 16px;border-bottom:1px solid #F0F0ED;font-size:19px}.side .logo span{color:var(--gold);font-weight:600}
+.side .nav-h{color:#A3A39E;font-size:10px;letter-spacing:.1em;padding:14px 12px 4px;font-weight:600}
+.side a.nav{color:#6B6B6B;border-radius:8px;padding:9px 12px;font-size:14px;font-weight:500;gap:12px;box-shadow:none}
+.side a.nav .ic{width:18px;height:18px;color:#8F8F8A}.side a.nav:hover{background:#F7F7F5;color:#1F1F1F}
+.side a.nav.on{background:rgba(176,132,51,.1);color:#6B4E12;box-shadow:none}.side a.nav.on .ic{color:var(--gold)}
+.side .me{border-top:1px solid #F0F0ED;color:#6B6B6B;margin:6px -12px -12px;padding:12px 22px}.side .me a{font-weight:600;color:#1F1F1F!important}.side .me button{color:var(--gold)}
+.top{background:rgba(255,255,255,.85);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid #F0F0ED;min-height:56px;padding:8px 32px}
+.wrap{padding:24px 32px 56px;gap:20px;margin:0 auto}
+.app h1{font-size:24px;font-weight:600;letter-spacing:-.4px;line-height:1.25}.app h2{font-size:16px;font-weight:600}
+.page-head{align-items:flex-start;padding-bottom:16px;border-bottom:1px solid var(--line)}.page-head>div:first-child{min-width:0;flex:1 1 320px}.page-head p{font-size:14px}
+.app .card,.app .tbl,.app .kpi>div,.app .cal,.app .media-grid figure{border:1px solid #EFEDE8;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.app .card{padding:20px}.app .card>h2:first-child,.app .card>h3:first-child{margin:-20px -20px 4px;padding:14px 20px;border-bottom:1px solid #F0F0ED;font-size:15px}
+.app :where(button:not(.pv-tab):not(.menu-btn):not(.linkbtn),.btn){border-radius:10px;font-weight:600;padding:9px 16px;min-height:40px}
+.app button.gold,.app .btn.gold,.pub button.gold,.pub .btn.gold{background:var(--gold);border-color:var(--gold);color:#fff}
+.app button.ghost,.app .btn.ghost{background:#fff;border-color:#E5E5E2;color:#1F1F1F}.app button.ghost:hover,.app .btn.ghost:hover{background:#F7F7F5}
+.app input,.app select,.app textarea{border-radius:10px;border-color:#E5E5E2}
+.badge{border-radius:999px}.app .kpi>div{padding:18px 20px}.kpi b{font-size:26px;font-weight:700;color:#1F1F1F}
+.hero{border-radius:28px;padding:28px;background:radial-gradient(120% 140% at 100% 0%,#4A3812 0%,#141A22 55%,#0B0D12 100%);box-shadow:0 12px 32px -14px rgba(11,13,18,.55)}
+.hero .eyebrow{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;background:rgba(255,255,255,.1);border-radius:999px;padding:4px 10px;font-weight:700;letter-spacing:.14em}
+.app .hero h1{font-size:28px;font-weight:800;letter-spacing:-.5px}.hero-kpi>div{border-radius:14px}
+.seg{display:inline-flex;gap:4px;padding:4px;background:#fff;border:1px solid #E8E6E0;border-radius:16px}.seg a{border-radius:12px;padding:7px 14px;text-decoration:none;color:#6B6B6B;font-weight:600;font-size:13px}.seg a.on{background:var(--gold);color:#fff}
+.app .note,.app .err,.app .flash{border-radius:12px}
+/* uzun yapay zekâ metinleri: hiçbir kutu taşmasın ya da üst üste binmesin */
+.app :where(.card,.mini,.goal,.pillar,.kpi-c,.swot>div,.timeline li,.doc-sec,.board-b,.setup,.feed-i,.pick-i,.agent){overflow-wrap:anywhere;min-width:0}
+.app :where(h1,h2,h3,b,strong,p,li,small,span){overflow-wrap:anywhere}
+.tagp{white-space:normal;line-height:1.35;text-align:left}
+.goals{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.goal{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:start;gap:4px 12px;padding:14px;border-radius:14px;border-color:#EFEDE8}
+.goal>span{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:rgba(176,132,51,.1);font-size:18px;grid-row:span 2}
+.goal div b{display:block;font-size:14px;line-height:1.4;font-weight:600}.goal small{display:block;margin-top:4px;font-size:12.5px;line-height:1.45}
+.goal-v{grid-column:2;display:block;font-size:13.5px!important;line-height:1.45;font-weight:600;color:#6B4E12;background:#FBF6EA;border-radius:8px;padding:6px 8px;margin-top:6px}
+.pillar b,.kpi-c b,.pc-b strong{line-height:1.35}.kpi-ft b{font-size:18px}
+.swot ul,.doc ul{padding-left:18px}.timeline li>div{flex:1}
+@media (max-width:900px){.top{padding:8px 16px}.wrap{padding:16px 16px 40px}.side.open{box-shadow:0 0 0 100vmax rgba(20,20,20,.35)}}
+@media (max-width:600px){.hero{border-radius:22px;padding:20px}.app .hero h1{font-size:22px}.goals{grid-template-columns:minmax(0,1fr)}.app .card{padding:16px}.app .card>h2:first-child{margin:-16px -16px 4px;padding:12px 16px}.page-head{padding-bottom:12px}.seg{display:flex;width:100%;overflow-x:auto}.seg a{flex:1 0 auto;text-align:center}}`;
+
 export const CSS = `
 :root{--night:#0B0D12;--ink:#141A22;--graphite:#2A2F38;--gold:#B08433;--champ:#E2BE7A;--champ-l:#F3E6CC;--stone:#6B6558;--paper:#F7F4EE;--line:#DDD7CA;--surf:#fff;--soft:#FBF9F5;--muted-d:#A3ABB8;--ok:#24502B;--ok-bg:#E3EFE4;--warn:#6B4A0F;--warn-bg:#F7E9CF;--bad:#7A2418;--bad-bg:#F6E1DE}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -223,6 +266,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12p
 .cal{display:flex;flex-direction:column}.cal .dow{display:none}.cal .day{min-height:0;border-right:0}.cal .day.out{display:none}.cal .day:not(:has(.chipp)) .add{display:none}.cal .day:not(:has(.chipp)):not(.today){display:none}}
 ${TABLER_CSS}
 ${AGENCY_CSS}
+${TUREV_CSS}
 ${LANDING_CSS}`;
 
 export function layout(ctx, title, body, active = '') {
