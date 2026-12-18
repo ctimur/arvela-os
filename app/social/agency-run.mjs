@@ -2,9 +2,9 @@
 // dersler, kendini geliştirme ve otomatik pilot. İşler süreç içinde arka planda koşar (ai_jobs ile aynı model).
 import { one, all, q, pool } from './db.mjs';
 import { claude, MODEL, runPlan, openaiImage, imageReady, aiReady } from './ai.mjs';
+import { claudeJson } from './llm.mjs';
 import { saveImage } from './media.mjs';
 import { PLATFORMS } from './plans.mjs';
-import { extractJson } from './ai-core.mjs';
 import { AGENTS, TASKS, agentSystem, dnaProfilePrompt, reportPrompt, strategyPrompt, moodboardPrompt, promptPackPrompt, insightPrompt, improvePrompt,
   normalizeDoc, normalizeSelf, analyzeEngagement, autopilotActions, mockAgent, themeColors } from './agents-core.mjs';
 import { dnaOf, approvedBody, latestDoc, lessonsFor, playbookFor, addLesson, brandState } from './agency-data.mjs';
@@ -17,9 +17,9 @@ export const agencyReady = () => MOCK() || aiReady();
 export async function callAgent(wsId, agent, task, prompt, { brandId = null, deep = false, maxTokens = 6000, mockCtx = {} } = {}) {
   if (MOCK()) return { json: mockAgent(task, mockCtx), tok: { model: 'mock' } };
   const [pb, lessons] = await Promise.all([playbookFor(wsId, agent), lessonsFor(wsId, agent, brandId)]);
-  const r = await claude({ system: agentSystem(agent, { playbook: pb?.notes, lessons }), prompt, maxTokens, model: deep ? DEEP_MODEL() : MODEL() });
-  const json = extractJson(r.text); if (!json) throw new Error('Ajan beklenen biçimde yanıt vermedi; tekrar deneyin.');
-  return { json, tok: r };
+  // Derin işler (DNA profili, rapor, strateji) Opus'ta düşünerek; diğerleri Sonnet'te düşünmeden ve hızlı
+  return claudeJson(claude, { system: agentSystem(agent, { playbook: pb?.notes, lessons }), prompt, maxTokens, model: deep ? DEEP_MODEL() : MODEL(),
+    effort: task === 'dna_soru' ? 'low' : 'medium', think: deep });
 }
 
 const finish = (id, status, patch = {}) => q(`UPDATE agent_runs SET status=$1, output=$2, score=$3, self_review=$4, doc_id=$5, error=$6, model=COALESCE($7, model), in_tokens=$8, out_tokens=$9, done_at=now() WHERE id=$10`,
@@ -63,7 +63,7 @@ export async function runTask(id) {
     switch (run.task) {
       case 'dna_profil': {
         if (!dna || !(dna.answers || []).length) throw new Error('Önce DNA sorularını cevaplayın.');
-        const { json, tok } = await callAgent(ws, 'analist', 'dna_profil', dnaProfilePrompt(brand, dna.answers), { brandId: brand.id, deep: true, maxTokens: 6000 });
+        const { json, tok } = await callAgent(ws, 'analist', 'dna_profil', dnaProfilePrompt(brand, dna.answers), { brandId: brand.id, deep: true, maxTokens: 10000 });
         const body = normalizeDoc('dna', json); if (!body) throw new Error('DNA profili çıkarılamadı; tekrar deneyin.');
         const self = normalizeSelf(json);
         await q(`UPDATE brand_dna SET profile=$1, status='tamam', pending=NULL, done_at=now(), updated_at=now() WHERE id=$2`, [JSON.stringify(body), dna.id]);

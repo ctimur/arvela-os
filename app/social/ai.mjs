@@ -7,12 +7,13 @@ import { esc, nn, int, clip, HttpError, fmtDateTime, fromLocalInput } from './li
 import { PLATFORMS, FORMATS, POST_ST } from './plans.mjs';
 import { saveImage } from './media.mjs';
 import { agencyContext } from './agency-data.mjs';
+import { claudeCall, claudeJson } from './llm.mjs';
 
 export const MODEL = () => process.env.SOCIAL_AI_MODEL || 'claude-sonnet-5-5';
 const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
 export const aiReady = () => MOCK() || !!process.env.ANTHROPIC_API_KEY;
 export const imageReady = () => MOCK() || !!process.env.OPENAI_API_KEY;
-import { MONTHS, OPS, maskPII, extractJson, planPrompt, textPrompt, normalizePlan, normalizeOptions } from './ai-core.mjs';
+import { MONTHS, OPS, maskPII, planPrompt, textPrompt, normalizePlan, normalizeOptions } from './ai-core.mjs';
 export { OPS, maskPII, extractJson, brandBrief, planPrompt, textPrompt, normalizePlan, normalizeOptions } from './ai-core.mjs';
 
 // ---------- Sağlayıcılar ----------
@@ -26,16 +27,14 @@ function mockClaude(prompt) {
   return JSON.stringify({ secenekler: [1, 2, 3].map(i => ({ metin: `Seçenek ${i}: kısa, akıcı ve marka sesine uygun metin.`, etiketler: `#secenek${i} #arvela` })) });
 }
 
-export async function claude({ system, prompt, maxTokens = 4000, model = MODEL() }) {
-  if (MOCK()) return { text: mockClaude(prompt), in: 0, out: 0, model: 'mock' };
+// effort: low|medium|high; think=false → Sonnet 5.5'te düşünme kapalı (kısa, biçimli işler için)
+export async function claude({ system, prompt, maxTokens = 4000, model = MODEL(), effort = 'medium', think = false }) {
+  if (MOCK()) return { text: mockClaude(prompt), stop: 'end_turn', in: 0, out: 0, model: 'mock' };
   const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new HttpError(503, 'Yapay zekâ henüz etkin değil.');
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(600_000),
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }] }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) { console.error('Claude hatası', r.status, j?.error?.type); throw new Error(r.status === 429 || r.status === 529 ? 'Yapay zekâ şu an yoğun; birkaç dakika sonra tekrar deneyin.' : 'Yapay zekâ yanıt veremedi.'); }
-  return { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), in: j.usage?.input_tokens || 0, out: j.usage?.output_tokens || 0, model };
+  return claudeCall({ system, prompt, maxTokens, model, effort, think, key });
 }
+// JSON bekleyen çağrı: yarım/bozuk yanıtta bir kez daha dener, anlaşılır hata verir
+export const claudeJsonAsk = (opts) => claudeJson(claude, opts);
 
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8+P9/PQAJYwPXNyBStAAAAABJRU5ErkJggg==';
 export async function openaiImage(prompt, size) {
@@ -75,8 +74,7 @@ export async function runPlan(jobId) {
     const brand = await one('SELECT * FROM brands WHERE id=$1', [job.brand_id]); const accounts = await all('SELECT id, platform, best_times, kind, status FROM accounts WHERE brand_id=$1', [job.brand_id]);
     const context = await agencyContext(job.workspace_id, job.brand_id).catch(() => ''); // Ajans katmanı: DNA, strateji, tema, içgörü ve dersler plana girer
     const pr = planPrompt({ brand, accounts, month: inp.month, count: inp.count, platforms: inp.platforms, focus: inp.focus, today: inp.today, context });
-    const r = await claude({ ...pr, maxTokens: Math.min(16000, 1200 + inp.count * 700) });
-    const j = extractJson(r.text); if (!j) throw new Error('Yapay zekâ beklenen biçimde yanıt vermedi; tekrar deneyin.');
+    const { json: j, tok: r } = await claudeJsonAsk({ ...pr, maxTokens: Math.min(24000, 1500 + inp.count * 800) });
     const best = accounts.map(a => /(\d{2}:\d{2})/.exec(a.best_times || '')?.[1]).find(Boolean) || '19:00';
     const items = normalizePlan(j.gonderiler, { month: inp.month, platforms: inp.platforms, pillars: brand.pillars || [], defaultTime: best });
     if (!items.length) throw new Error('Plan oluşturulamadı; tekrar deneyin.');
@@ -202,8 +200,8 @@ ${posts.length ? `<section class="card"><h2>${posts.length} gönderi hazır</h2>
     const note = clip(nn(ctx.body.not), 300);
     const job = await one(`INSERT INTO ai_jobs (workspace_id, brand_id, post_id, kind, input, model, created_by) VALUES ($1,$2,$3,'metin',$4,$5,$6) RETURNING id`, [ctx.ws.id, p.brand_id, p.id, JSON.stringify({ op, note }), MODEL(), ctx.user.id]);
     try {
-      const r = await claude({ ...textPrompt({ brand, accounts, post: p, op, note, max }), maxTokens: 3000 });
-      const o = normalizeOptions(extractJson(r.text), max); if (!o.length) throw new Error('Yapay zekâ beklenen biçimde yanıt vermedi; tekrar deneyin.');
+      const { json, tok: r } = await claudeJsonAsk({ ...textPrompt({ brand, accounts, post: p, op, note, max }), maxTokens: 4000, effort: 'low' });
+      const o = normalizeOptions(json, max); if (!o.length) throw new Error('Yapay zekâ beklenen biçimde yanıt vermedi; tekrar deneyin.');
       await finish(job.id, 'bitti', { secenekler: o }, null, r);
     } catch (e) { await finish(job.id, 'hata', null, String(e.message || e).slice(0, 300)); }
     redirect(res, `/gonderi/${p.id}?yz=${job.id}#yz`);
