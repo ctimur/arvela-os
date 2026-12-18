@@ -34,13 +34,4 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ONLY: ${{ github.event.inputs.only }}
-          OUT: social-ai-ornek.json
         run: node tests/live/social_ai_live.mjs
-      - name: Örnek çıktıları sakla (hayalî marka; ekran testleri için)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: social-ai-ornek
-          path: social-ai-ornek.json
-          if-no-files-found: ignore
-          retention-days: 7

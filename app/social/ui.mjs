@@ -137,7 +137,8 @@ table.rs td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;
 // Türev Performans panel dili (social 0.7): açık yan menü + altın vurgulu etkin öğe, buzlu üst çubuk, yumuşak gölgeli 14px kartlar,
 // koyu gradyan 28px kahraman kartlar, segmentli sekmeler. Renkler Arvela marka kılavuzundan (Gold #B08433, Champagne, Night).
 // Ayrıca yapay zekânın uzun metinleri için taşma/üst üste binme korumaları (kelime kırma, esnek ızgaralar).
-const TUREV_CSS = `.app{--paper:#F7F7F5;--line:#ECEAE4;--soft:#FAFAF8;--stone:#6B6B6B;--ink:#1F1F1F;background:#F7F7F5}
+const TUREV_CSS = `.app{--paper:#F7F7F5;--line:#ECEAE4;--soft:#FAFAF8;--stone:#6B6B6B;--ink:#1F1F1F;background:linear-gradient(90deg,#fff 247px,#F0F0ED 247px,#F0F0ED 248px,#F7F7F5 248px)}
+@media (max-width:900px){.app{background:#F7F7F5}}
 body:has(.app){background:#F7F7F5}
 .side{background:#fff;color:#1F1F1F;border-right:1px solid #F0F0ED;padding:0 12px 12px;gap:2px}
 .side .logo{color:#1F1F1F;margin:0 -12px 8px;padding:18px 22px 16px;border-bottom:1px solid #F0F0ED;font-size:19px}.side .logo span{color:var(--gold);font-weight:600}

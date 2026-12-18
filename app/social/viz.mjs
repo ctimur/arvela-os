@@ -32,9 +32,10 @@ ${center !== '' ? `<text x="50%" y="${sub ? '46%' : '50%'}" dy=".35em" text-anch
 export function bars(items, { h = 140, color = '#B08433', hi = -1, unit = '' } = {}) {
   const xs = (items || []).map(x => ({ label: String(x.label ?? ''), value: Math.max(0, num(x.value)) })); const n = xs.length || 1;
   const max = Math.max(1, ...xs.map(x => x.value)); const W = 100 / n; const top = 16, base = h - 22;
+  const lim = n <= 3 ? 16 : n <= 5 ? 11 : 7; const short = (l) => l.length > lim ? l.slice(0, lim - 1).trimEnd() + '…' : l;
   const g = xs.map((x, i) => { const bh = (base - top) * x.value / max; const w = r1(Math.min(W * .64, 16)); const xx = r1(i * W + (W - w) / 2);
     return `<g><rect x="${xx}%" y="${r1(base - bh)}" width="${w}%" height="${r1(Math.max(bh, x.value ? 2 : 0))}" rx="3" fill="${i === hi ? '#141A22' : esc(color)}" opacity="${i === hi || hi < 0 ? 1 : .75}"><title>${esc(x.label)}: ${fmt(x.value)}${esc(unit)}</title></rect>
-${x.value ? `<text x="${r1(i * W + W / 2)}%" y="${r1(base - bh - 4)}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".75">${fmt(x.value)}</text>` : ''}<text x="${r1(i * W + W / 2)}%" y="${h - 6}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".6">${esc(x.label)}</text></g>`; }).join('');
+${x.value ? `<text x="${r1(i * W + W / 2)}%" y="${r1(base - bh - 4)}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".75">${fmt(x.value)}</text>` : ''}<text x="${r1(i * W + W / 2)}%" y="${h - 6}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".6">${esc(short(x.label))}</text></g>`; }).join('');
   return `<svg class="viz-bars" width="100%" height="${h}" role="img" aria-label="${esc(xs.map(x => `${x.label} ${fmt(x.value)}`).join(', '))}"><line x1="0" x2="100%" y1="${base}" y2="${base}" stroke="currentColor" opacity=".12"/>${g}</svg>`;
 }
 
