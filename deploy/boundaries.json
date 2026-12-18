@@ -108,7 +108,8 @@
  ],
  "themes.js": [
   "      if (o.hareket === 'azalt') css += `*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}`;",
-  "      vurgu: { label: 'Vurgu rengi (etkin öğe, alt çizgiler)', type: 'color', values: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.label])), colors: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.fill])), default: 'altin' },"
+  "      vurgu: { label: 'Vurgu rengi (etkin öğe, alt çizgiler)', type: 'color', values: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.label])), colors: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.fill])), default: 'altin' },",
+  "      const Z = o.zemin === 'notr' ? ['#F5F6F8', '#EDEFF2', '#E3E6EB', '#EAECF0', '#F9FAFB'] : ['#F7F4EE', '#F0ECE3', '#E6E1D6', '#ECE7DD', '#FBF9F5'];"
  ],
  "ext-settings.js": [],
  "ext-playbooks.js": [

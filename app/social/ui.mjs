@@ -24,6 +24,25 @@ const ICON = {
 };
 export const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ''}</svg>`;
 
+// Tabler katmanı (Arvela OS "Tabler" temasıyla aynı dil; tabler.io, MIT). Yalnız uygulama, onay ve giriş ekranlarını etkiler; tanıtım sayfası (LANDING_CSS) ayrı.
+const TABLER_CSS = `.app,.pub,.auth .form{--line:#E6E1D6;--soft:#FBF9F5;--tb-acc:#7A5A1E;--tb-ring:#E9D9B4;font-size:14px}
+.app h1,.pub h1{font-size:24px;line-height:1.25;font-weight:600}.app h2,.pub h2{font-size:16px;font-weight:600}.app h3{font-size:15px;font-weight:600}
+.side{background:#141A22;padding:16px 12px}.side a.nav{border-radius:4px;padding:9px 12px;font-size:14px}.side a.nav.on{background:rgba(255,255,255,.08);box-shadow:inset 2px 0 0 var(--gold)}.side a.nav:hover{background:rgba(255,255,255,.05)}
+.top{background:#fff;padding:10px 28px;min-height:56px}
+.app .card,.pub .card,.tbl,.kpi>div,.cal,.wk,.media-grid figure,.pv,.chan-pick,.tpl-grid label{border-radius:6px;border-color:var(--line);box-shadow:0 1px 2px rgba(20,26,34,.04)}
+.app .card>h2:first-child,.app .card>h3:first-child{margin:-20px -20px 4px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.app input,.app select,.app textarea,.pub input,.pub select,.pub textarea,.auth .form input,.auth .form select{font-size:14px;border-radius:4px;border-color:#DAD4C8;padding:8px 12px}
+.app input:focus,.app select:focus,.app textarea:focus,.pub input:focus,.pub textarea:focus,.auth .form input:focus{outline:0;border-color:var(--tb-acc);box-shadow:0 0 0 3px var(--tb-ring)}
+.app :where(button:not(.pv-tab):not(.menu-btn),.btn),.pub :where(button:not(.pv-tab),.btn),.auth .form :where(button){border-radius:4px;font-weight:500;padding:8px 14px}
+.app button.gold,.app .btn.gold,.pub button.gold,.pub .btn.gold{background:var(--tb-acc);border-color:var(--tb-acc);color:#fff}.app .btn.gold:hover,.app button.gold:hover{filter:brightness(1.1)}
+.app button.ghost,.app .btn.ghost,.pub button.ghost,.pub .btn.ghost{background:#fff;border-color:#DAD4C8}
+.badge{border-radius:4px;font-weight:500;padding:2px 8px}.plat{border-radius:4px}
+.app th,.pub th{font-size:11px;letter-spacing:.05em;color:var(--stone);background:var(--soft)}.app td,.pub td{font-size:14px}
+.kpi>div{padding:16px 20px}.kpi span{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600}.kpi b{font-weight:600;font-variant-numeric:tabular-nums}
+.cal .day.today .n{background:var(--tb-acc);border-radius:4px}.chipp,.thumbs img,.preview,.note,.err,.flash,.swatch{border-radius:4px}
+.seg{border-radius:4px}.seg a.on{background:#141A22}.pv-tab,.tagp,.chan-chip{border-radius:4px}
+@media (max-width:900px){.top{padding:10px 16px}.app h1{font-size:22px}}`;
+
 export const CSS = `
 :root{--night:#0B0D12;--ink:#141A22;--graphite:#2A2F38;--gold:#B08433;--champ:#E2BE7A;--champ-l:#F3E6CC;--stone:#6B6558;--paper:#F7F4EE;--line:#DDD7CA;--surf:#fff;--soft:#FBF9F5;--muted-d:#A3ABB8;--ok:#24502B;--ok-bg:#E3EFE4;--warn:#6B4A0F;--warn-bg:#F7E9CF;--bad:#7A2418;--bad-bg:#F6E1DE}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -111,6 +130,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12p
 @media (max-width:900px){.app{grid-template-columns:1fr}.side{position:fixed;inset:0 auto 0 0;width:270px;transform:translateX(-100%);transition:transform .2s;z-index:30}
 .side.open{transform:none}.menu-btn{display:inline-flex}.wrap{padding:18px}.top{padding:12px 16px}.auth{grid-template-columns:1fr}.auth .art{padding:32px}.auth .art h1{font-size:32px}
 .cal{display:flex;flex-direction:column}.cal .dow{display:none}.cal .day{min-height:0;border-right:0}.cal .day.out{display:none}.cal .day:not(:has(.chipp)) .add{display:none}.cal .day:not(:has(.chipp)):not(.today){display:none}}
+${TABLER_CSS}
 ${LANDING_CSS}`;
 
 export function layout(ctx, title, body, active = '') {

@@ -13,6 +13,17 @@ assert.deepEqual(r.opts, { kenar: 'acik', zemin: 'beyaz', vurgu: 'lacivert', kos
 const css = themeCss('defter', r.opts);
 assert.ok(css.includes('#2F4A6B') && css.includes('padding:8px 12px') && !css.includes('<'), 'ayarlar CSS\'e yansır');
 assert.ok(!themeCss('defter', { kenar: 'koyu' }).includes('.side{background'), 'koyu kenar çubuğunda kenar rengi değişmez');
+// Tabler: marka renkleriyle Tabler panel dili; açık/koyu mod, açık menü, nötr zemin, sıkı yoğunluk
+{ assert.ok(THEMES.tabler && THEMES.tabler.dark, 'Tabler kayıtlı, koyu mod destekli');
+  const t = themeCss('tabler', {}); const t2 = themeCss('tabler', { menu: 'acik', zemin: 'notr', yogunluk: 'sik', vurgu: 'lacivert' });
+  assert.ok(t.includes('--paper:#F7F4EE') && t2.includes('--paper:#F5F6F8'), 'zemin ayarı');
+  assert.ok(t.includes('--btn:#7A5A1E;--btn-t:#fff') && t2.includes('--btn:#2F4A6B'), 'ana düğme vurgu metin tonunda (AA)');
+  assert.ok(t.includes('html[data-mode=koyu]:root{--paper:#0B0D12;--surf:#141A22') && t.includes('html[data-mode=sistem]:root'), 'koyu modda Night zemin, Ink kart');
+  assert.ok(/html\[data-mode=acik\] \.side\{background:#FFFFFF/.test(t2) && !t.includes('.side{background:#FFFFFF'), 'açık menü yalnız ayarla ve yalnız açık modda');
+  assert.ok(t.includes('.side{background:#141A22}') && !t.includes('.side{background:var(--ink)}'), 'koyu menü sabit Ink (koyu modda --ink açık renktir)');
+  assert.ok(t2.includes('.card{padding:14px 16px') && !t.includes('.card{padding:14px 16px'), 'yoğunluk');
+  for (const c of [t, t2]) assert.equal((c.match(/\{/g) || []).length, (c.match(/\}/g) || []).length, 'parantez dengesi');
+  assert.ok(!themeCss('tabler', { menu: '<x>' }).includes('<'), 'geçersiz ayar varsayılana döner'); }
 // Künye: editoryal tema; açık/koyu mod, numaralı menü, çizgi kalınlığı
 { assert.ok(THEMES.kunye && THEMES.kunye.dark, 'Künye kayıtlı, koyu mod destekli');
   const k = themeCss('kunye', {}); const kin = themeCss('kunye', { cizgi: 'ince', numara: 'gizle', vurgu: 'lacivert' });
