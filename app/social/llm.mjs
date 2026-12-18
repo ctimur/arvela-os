@@ -9,7 +9,7 @@ const API = 'https://api.anthropic.com/v1/messages';
 export const THINK_HEADROOM = 16000; // düşünmeye bırakılan pay (Opus'ta düşünme kapatılamaz)
 
 // İstek gövdesi: model ailesine göre düşünme/çaba ayarı
-export function buildBody({ model, system, prompt, maxTokens = 4000, effort = 'medium', think = true }) {
+export function buildBody({ model, system, prompt, maxTokens = 4000, effort = 'medium', think = false }) {
   const sonnet55 = /sonnet-5-5/.test(model);
   const body = { model, system, messages: [{ role: 'user', content: prompt }], stream: true, output_config: { effort } };
   if (sonnet55 && !think && effort !== 'xhigh' && effort !== 'max') { body.thinking = { type: 'between_tools' }; body.max_tokens = Math.min(64000, Math.round(maxTokens * 1.25)); }
