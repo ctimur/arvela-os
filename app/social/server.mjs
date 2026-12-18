@@ -45,13 +45,16 @@ async function loadSession(req, ctx) {
   ctx.session = s; ctx.user = await one('SELECT id, workspace_id, email, name, role, platform_admin FROM users WHERE id=$1', [s.uid]);
   ctx.ws = await one('SELECT * FROM workspaces WHERE id=$1', [ctx.user.workspace_id]);
   // Platform yöneticisi: ortamdaki SOCIAL_ADMIN_EMAILS ya da veritabanında platform_admin (Yönetim ekranından / Arvela OS köprüsünden verilir)
-  ctx.admin = ADMINS.includes(ctx.user.email.toLowerCase()) || ctx.user.platform_admin === true;
+  const envAdmin = ADMINS.includes(ctx.user.email.toLowerCase());
+  ctx.admin = envAdmin || ctx.user.platform_admin === true;
+  if (ctx.admin) ctx.user = { ...ctx.user, role: 'owner' }; // yönetici her alanda (kendi alanı dahil) hesap sahibi yetkisiyle çalışır
   // Arvela yöneticisinin çalışma alanı ajans hesabıdır: deneme süresi dolunca müşteri onay/DNA bağlantıları, otomatik paylaşım ve pilot durmasın
   // Yapay zekâ veri işleme onayını yönetici kendi ajans hesabı adına verir (ajans katmanı zaten Anthropic'e gönderiyor; gönderi düzeyi araçlar da açılsın)
-  if (ctx.admin && (ctx.ws.plan !== 'agency' || ctx.ws.status !== 'aktif' || ctx.ws.paid_until || !ctx.ws.ai_consent_at)) ctx.ws = await one(`UPDATE workspaces SET plan='agency', status='aktif', paid_until=NULL, ai_consent_at=COALESCE(ai_consent_at, now()), ai_consent_by=COALESCE(ai_consent_by, $2) WHERE id=$1 RETURNING *`, [ctx.ws.id, ctx.user.id]);
+  // Yalnız ortamdaki yöneticinin alanı kalıcı yükseltilir; veritabanında yönetici yapılan müşterinin alanı ve paketi değişmez
+  if (envAdmin && (ctx.ws.plan !== 'agency' || ctx.ws.status !== 'aktif' || ctx.ws.paid_until || !ctx.ws.ai_consent_at)) ctx.ws = await one(`UPDATE workspaces SET plan='agency', status='aktif', paid_until=NULL, ai_consent_at=COALESCE(ai_consent_at, now()), ai_consent_by=COALESCE(ai_consent_by, $2) WHERE id=$1 RETURNING *`, [ctx.ws.id, ctx.user.id]);
   // Yönetici başka bir çalışma alanına geçtiyse (Yönetim → "Bu alana geç") o alanı hesap sahibi yetkisiyle yönetir
   const sw = ctx.admin ? Number(parseCookies(req).sw) : 0;
-  if (sw && sw !== ctx.ws.id) { const o = await one('SELECT * FROM workspaces WHERE id=$1', [sw]); if (o) { ctx.home = ctx.ws; ctx.ws = o; ctx.user = { ...ctx.user, role: 'owner' }; } }
+  if (sw && sw !== ctx.ws.id) { const o = await one('SELECT * FROM workspaces WHERE id=$1', [sw]); if (o) { ctx.home = ctx.ws; ctx.ws = o; } }
   ctx.lim = limits(ctx.ws);
   // Ajans (0.5): Arvela yöneticileri müşteri markalarını kendi çalışma alanında yönetir; paket sınırları uygulanmaz
   if (ctx.admin) ctx.lim = { ...ctx.lim, brands: Math.max(ctx.lim.brands, 200), users: Math.max(ctx.lim.users, 50), accounts: Math.max(ctx.lim.accounts, 500), postsPerMonth: Math.max(ctx.lim.postsPerMonth, 3000),
