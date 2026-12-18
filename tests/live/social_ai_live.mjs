@@ -41,6 +41,13 @@ await step('dna_profil', async () => {
   dna = normalizeDoc('dna', json); need(dna, 'DNA profili eksik.'); need(Object.keys(dna.kisilik_olcek).length === 5, 'Kişilik ölçeği eksik.');
   need(normalizeSelf(json).puan, 'Öz değerlendirme yok.'); return `${dna.icerik_sutunlari.length} sütun · ${tokInfo(tok)}`;
 });
+// Hazır marka kılavuzundan (görüşmesiz) DNA: kılavuzdaki renk kodu DNA'ya taşınmalı (kurgusal kılavuz)
+await step('dna_kilavuz', async () => {
+  const guide = 'DENEME KIRTASİYE MARKA KILAVUZU\n1. DNA: Okul ve ofis için güvenilir, sade, yardımsever kırtasiye markası.\n2. Renkler: Ana lacivert #1B2A6B, vurgu turuncu #F28C28, zemin beyaz #FFFFFF.\n3. Logo: Logo yeniden çizilmez, yapay zekâ ile üretilmez; yalnız orijinal dosya kullanılır.\n4. Tasarım çizgisi: Düz zemin, tek ürün kahraman, bol boşluk.\n5. İçerik karışımı: %40 ürün, %30 ipucu, %20 kampanya, %10 marka hikâyesi.\n6. Yasaklar: Rakip adı, fiyat karşılaştırması, abartılı vaat.';
+  const { json, tok } = await agent('analist', 'dna_profil', dnaProfilePrompt({ ...brand, guide }, []), { deep: true, maxTokens: 10000 });
+  const d = normalizeDoc('dna', json); need(d, 'Kılavuzdan DNA eksik.');
+  need(JSON.stringify(d).toUpperCase().includes('#1B2A6B'), 'Kılavuzdaki renk kodu DNA\'ya taşınmadı.'); return `${d.icerik_sutunlari.length} sütun · ${tokInfo(tok)}`;
+});
 const dnaRow = () => ({ profile: dna || {}, answers });
 await step('rapor', async () => {
   const { json, tok } = await agent('stratejist', 'rapor', reportPrompt({ brand, dna: dnaRow(), accounts: [{ platform: 'instagram' }] }), { deep: true, maxTokens: 12000 });

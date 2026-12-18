@@ -104,10 +104,9 @@ export function normalizeQuestion(j, answers = []) {
 export function dnaProfilePrompt(brand, answers) {
   return `${brandBrief(brand)}
 
-Marka DNA görüşmesinin cevapları:
-${dnaTranscript(answers)}
+${(answers || []).length ? `Marka DNA görüşmesinin cevapları:\n${dnaTranscript(answers)}` : 'Görüşme yapılmadı; DNA\'yı yukarıdaki hazır marka kılavuzundan çıkar.'}
 
-Görev: Cevaplardan markanın DNA'sını çıkar. Cevaplarda olmayanı uydurma; çıkarım yaptığın yeri "varsayım" diye belirt.
+Görev: ${brand.guide ? 'Marka kılavuzunu ve varsa cevapları birlikte kullanarak' : 'Cevaplardan'} markanın DNA'sını çıkar. Kaynaklarda olmayanı uydurma; çıkarım yaptığın yeri "varsayım" diye belirt.${brand.guide ? ' Kılavuzdaki renk, tipografi, logo kuralları, tasarım çizgileri, içerik karışımı ve yasakları DNA\'ya eksiksiz taşı (gorsel.renk_ipuclari içinde hex kodlarıyla).' : ''}
 JSON: {"ozet":"3-4 cümle","misyon":"…","vaat":"tek cümle değer önerisi","degerler":["…"],"arketip":"marka arketipi ve kısa gerekçe",
 "ses":{"ton":"…","yap":["…"],"yapma":["…"],"ornek_cumleler":["…"]},
 "personalar":[{"ad":"temsilî ad","profil":"…","ihtiyac":"…","itiraz":"…","kanal":"…"}],
@@ -122,10 +121,10 @@ const dnaBrief = (dna) => dna?.profile ? `Marka DNA:\n${clip(JSON.stringify({ ..
 // Rapordaki dijital sağlık puanları (radar grafiği)
 export const REPORT_SCORES = { marka_netligi: 'Marka netliği', icerik_kalitesi: 'İçerik kalitesi', duzen: 'Paylaşım düzeni', etkilesim: 'Etkileşim', dijital_varlik: 'Dijital varlık', donusum: 'Dönüşüm' };
 const scores = (o, keys) => o && typeof o === 'object' ? Object.fromEntries(keys.filter(k => Number.isFinite(Number(o[k]))).map(k => [k, Math.max(0, Math.min(100, Math.round(Number(o[k]))))])) : {};
-export function reportPrompt({ brand, dna, accounts = [], insights = '', note = '' }) {
+export function reportPrompt({ brand, dna, accounts = [], insights = '', note = '', catalog = '' }) {
   return `${brandBrief(brand, accounts)}
 
-${dnaBrief(dna)}
+${dnaBrief(dna)}${catalog ? `\n\n${catalog}` : ''}
 ${insights ? `\nSon performans içgörüleri:\n${clip(insights, 3000)}` : ''}${note ? `\nYönetici notu / düzeltme isteği: ${maskPII(note)}` : ''}
 
 Görev: Bu marka için ayrıntılı "Sosyal Medya ve Dijital Pazarlama Raporu" ve 90 günlük yol haritası hazırla.
@@ -141,10 +140,10 @@ JSON: {"baslik":"…","yonetici_ozeti":"5-6 cümle","puanlar":{${Object.keys(REP
 "yol_haritasi":[{"donem":"0-30 gün","odak":"…","isler":["…"]},{"donem":"31-60 gün","odak":"…","isler":["…"]},{"donem":"61-90 gün","odak":"…","isler":["…"]}],
 "riskler":["…"],${SELF}}`;
 }
-export function strategyPrompt({ brand, dna, report, insights = '', note = '', accounts = [] }) {
+export function strategyPrompt({ brand, dna, report, insights = '', note = '', accounts = [], catalog = '' }) {
   return `${brandBrief(brand, accounts)}
 
-${dnaBrief(dna)}
+${dnaBrief(dna)}${catalog ? `\n\n${catalog}` : ''}
 
 Onaylı rapor özeti:
 ${clip(JSON.stringify({ ozet: report?.yonetici_ozeti, konum: report?.konumlandirma, kanallar: report?.kanal_stratejisi, sutunlar: report?.icerik_sutunlari, kpi: report?.kpi, yol: report?.yol_haritasi }), 6000)}
@@ -158,10 +157,10 @@ JSON: {"ad":"…","donem":"örn. Ocak-Mart 2027","amac":"…","hedefler":[{"hede
 "deneyler":[{"hipotez":"…","test":"…","metrik":"…","sure":"2 hafta"}],
 "kampanyalar":[{"ad":"…","zaman":"…","fikir":"…"}],"riskler":["…"],${SELF}}`;
 }
-export function moodboardPrompt({ brand, dna, strategy, note = '' }) {
+export function moodboardPrompt({ brand, dna, strategy, note = '', catalog = '' }) {
   return `${brandBrief(brand)}
 
-${dnaBrief(dna)}
+${dnaBrief(dna)}${catalog ? `\n\n${catalog}` : ''}
 ${strategy ? `\nAktif strateji: ${clip(JSON.stringify({ amac: strategy.amac, karisim: strategy.icerik_karisimi }), 1500)}` : ''}${note ? `\nYönetici notu / düzeltme isteği: ${maskPII(note)}` : ''}
 
 Görev: Sanat yönetmeni olarak markaya 3 farklı tasarım teması (tasarım çizgisi) öner. Her tema bir moodboard'dur: palet, tipografi, fotoğraf stili, kompozisyon, doku, yap/yapma ve görsel üretim istemleri.
@@ -178,7 +177,7 @@ export const ENGINES = {
   runway: { name: 'Runway / Sora / Kling (video)', hint: '5-10 saniyelik dikey video; kamera hareketi, sahne akışı, süre.' },
   canva: { name: 'Canva Magic', hint: 'Kısa Türkçe tasarım tarifi; marka renkleri ve yazı stili belirtilir.' },
 };
-export function promptPackPrompt({ brand, dna, theme, posts, engine, note = '' }) {
+export function promptPackPrompt({ brand, dna, theme, posts, engine, note = '', products = [] }) {
   const E = ENGINES[engine] || ENGINES.chatgpt;
   return `${brandBrief(brand)}
 
@@ -188,10 +187,11 @@ ${theme ? `\nAktif tasarım teması: ${clip(JSON.stringify(theme), 2500)}` : ''}
 Gönderiler:
 ${posts.map(p => `- P${p.id} | ${p.format || 'kare'} | ${maskPII(p.title || '')} | görsel fikri: ${maskPII(p.visual_brief || '-')} | metin: ${maskPII(String(p.caption || '').slice(0, 300))}`).join('\n')}
 
+${products.length ? `\nGönderilerde [U<id>] ile anılan GERÇEK ürünler ve orijinal fotoğrafları (istemde bu fotoğrafın referans görsel olarak yükleneceğini belirt; ürünün biçimini, rengini, baskısını ve etiketini DEĞİŞTİRME, ürünü yeniden çizme, yalnız sahne/arka plan/ışık kur):\n${products.map(p => `- [U${p.id}] ${maskPII(p.name)} · ${p.category || 'Diğer'} · fotoğraf: ${(p.images || []).slice(0, 2).join(' , ') || '-'}${p.url ? ` · sayfa: ${p.url}` : ''}`).join('\n')}\n` : ''}
 Görev: Her gönderi için "${E.name}" motoruna verilecek ayrıntılı istem yaz. ${E.hint}
 Tema paletine, fotoğraf stiline ve yap/yapma listesine uy. Logo, marka adı, gerçek kişi ve filigran isteme.
 Dosya adı tam olarak "P<id>-1.png" (video için .mp4) olsun; kullanıcı üretilen dosyaları bu adlarla zip'leyip geri yükleyecek.
-JSON: {"ogeler":[{"post_id":123,"dosya":"P123-1.png","istem":"…","negatif":"…","oran":"1:1|4:5|9:16","not":"çekim/kurgu notu"}],${SELF}}`;
+JSON: {"ogeler":[{"post_id":123,"dosya":"P123-1.png","istem":"…","negatif":"…","oran":"1:1|4:5|9:16","referans":"kullanılacak ürün fotoğrafı adresi ya da boş","not":"çekim/kurgu notu"}],${SELF}}`;
 }
 export function insightPrompt({ brand, analysis, strategy }) {
   return `${brandBrief(brand)}
@@ -241,7 +241,7 @@ export function normalizeDoc(kind, j) {
       .filter(t => t.palet.length >= 3);
     return temalar.length ? { ...j, temalar } : null;
   }
-  if (kind === 'istem') { const ogeler = arr(j.ogeler, 60).filter(o => o && Number.isInteger(Number(o.post_id)) && str(o.istem)).map(o => ({ post_id: Number(o.post_id), dosya: /^P\d+-\d+\.(png|jpg|jpeg|webp|mp4)$/i.test(o.dosya || '') ? o.dosya : `P${Number(o.post_id)}-1.png`, istem: str(o.istem, 3000), negatif: str(o.negatif, 600), oran: str(o.oran, 10), not: str(o.not, 400) })); return ogeler.length ? { ...j, ogeler } : null; }
+  if (kind === 'istem') { const ogeler = arr(j.ogeler, 60).filter(o => o && Number.isInteger(Number(o.post_id)) && str(o.istem)).map(o => ({ post_id: Number(o.post_id), dosya: /^P\d+-\d+\.(png|jpg|jpeg|webp|mp4)$/i.test(o.dosya || '') ? o.dosya : `P${Number(o.post_id)}-1.png`, istem: str(o.istem, 3000), negatif: str(o.negatif, 600), oran: str(o.oran, 10), referans: /^https:\/\/[^\s"'<>]+$/.test(str(o.referans, 600)) ? str(o.referans, 600) : '', not: str(o.not, 400) })); return ogeler.length ? { ...j, ogeler } : null; }
   if (kind === 'icgoru') { if (!str(j.ozet)) return null; return { ...j, bulgular: arr(j.bulgular, 10), oneriler: arr(j.oneriler, 10), dersler: arr(j.dersler, 10).filter(d => d && AGENTS[d.ajan] && str(d.ders)) }; }
   return j;
 }

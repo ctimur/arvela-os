@@ -27,12 +27,15 @@ export function extractJson(text) {
   try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
 }
 
+// Kılavuzun istemlere giren en çok uzunluğu (karakter)
+export const GUIDE_MAX = 16000;
 export function brandBrief(b, accounts = []) {
   const L = (k, v) => v ? `${k}: ${maskPII(v)}` : '';
   return [L('Marka', b.name), L('Sektör', b.sector), L('Web sitesi', b.website), L('Ne sunuyor', b.offer), L('Hedef kitle', b.audience), L('Ses tonu', b.tone),
     L('Üslup notları', b.voice_notes), L('Kullanılmayacak ifadeler/konular', b.banned), (b.pillars || []).length ? `İçerik sütunları: ${b.pillars.join(', ')}` : '',
     `Emoji: ${b.emoji ? 'ölçülü kullanılabilir' : 'kullanma'}`, `Dil: ${b.language === 'en' ? 'İngilizce' : 'Türkçe'}`,
-    accounts.length ? `Hesaplar: ${accounts.map(a => PLATFORMS[a.platform]?.name || a.platform).join(', ')}` : ''].filter(Boolean).join('\n');
+    accounts.length ? `Hesaplar: ${accounts.map(a => PLATFORMS[a.platform]?.name || a.platform).join(', ')}` : '',
+    b.guide ? `\nMarkanın hazır marka kılavuzu (BAĞLAYICI kaynak; renk, logo, tasarım çizgisi, içerik karışımı, başlık ve metin kuralları, kalite kontrolü burada yazdığı gibi uygulanır; marka kartıyla çelişirse kılavuz geçerlidir):\n<<<KILAVUZ\n${clip(maskPII(String(b.guide)), GUIDE_MAX)}\nKILAVUZ>>>` : ''].filter(Boolean).join('\n');
 }
 const RULES = `Kurallar:
 - Fiyat, indirim oranı, tarih, adres, ödül ya da istatistik UYDURMA; markanın verdiği bilgilerde yoksa yazma.

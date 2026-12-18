@@ -117,5 +117,16 @@ export async function migrate() {
   await q(`CREATE TABLE IF NOT EXISTS integrations (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, provider TEXT NOT NULL, account TEXT, token_enc TEXT NOT NULL,
     expires_at TIMESTAMPTZ, settings JSONB NOT NULL DEFAULT '{}', connected_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (workspace_id, provider))`);
   await q(`ALTER TABLE posts ADD COLUMN IF NOT EXISTS canva_design TEXT`);
+  // Hazır marka kılavuzu ve ürün kataloğu (social 0.8)
+  await q(`ALTER TABLE brands ADD COLUMN IF NOT EXISTS guide TEXT`);
+  await q(`ALTER TABLE brands ADD COLUMN IF NOT EXISTS guide_at TIMESTAMPTZ`);
+  await q(`CREATE TABLE IF NOT EXISTS products (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    ext_key TEXT NOT NULL, name TEXT NOT NULL, url TEXT, category TEXT, categories JSONB NOT NULL DEFAULT '[]', price TEXT, summary TEXT, sku TEXT, images JSONB NOT NULL DEFAULT '[]', source TEXT,
+    thumb BYTEA, thumb_mime TEXT, active BOOLEAN NOT NULL DEFAULT true, seen_at TIMESTAMPTZ NOT NULL DEFAULT now(), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (brand_id, ext_key))`);
+  await q(`CREATE INDEX IF NOT EXISTS products_brand_cat ON products(brand_id, category)`);
+  await q(`CREATE TABLE IF NOT EXISTS product_scans (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    site TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'calisiyor' CHECK (status IN ('calisiyor','bitti','hata')), source TEXT, found INT, added INT, images INT, categories JSONB, notes JSONB, progress TEXT, error TEXT,
+    trigger TEXT NOT NULL DEFAULT 'elle', created_by INT REFERENCES users(id) ON DELETE SET NULL, started_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ)`);
+  await q(`CREATE INDEX IF NOT EXISTS product_scans_brand ON product_scans(brand_id, id)`);
   await q(`DELETE FROM sessions WHERE expires_at < now()`);
 }

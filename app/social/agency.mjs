@@ -15,6 +15,7 @@ import { PROVIDERS } from './providers.mjs';
 import { PROV as CONNECT, configured as connectReady } from './connect.mjs';
 import { vaultReady } from './vault.mjs';
 import { startRun, callAgent, agencyReady, applyDnaToBrand, applyTheme, themeImages, autopilotTick } from './agency-run.mjs';
+import { GUIDE_MAX } from './ai-core.mjs';
 
 export const needAgency = (ctx) => { need(ctx); if (!ctx.admin) throw new HttpError(403, 'Ajans paneli yalnız Arvela yöneticilerine açık.'); if (ctx.user.role === 'approver') throw new HttpError(403, 'Bu işlem için yetkiniz yok.'); };
 const brandOrGo = (ctx, res) => { if (!ctx.brand) { redirect(res, '/markalar'); return null; } return ctx.brand; };
@@ -89,7 +90,7 @@ ${ctx && doc && doc.status !== 'arsiv' ? `<div class="row"><form method="post" a
 ${imageReady() && (th.istemler || []).length ? `<form method="post" action="/belge/${doc.id}/tema-gorsel" data-busy="Görseller üretiliyor…">${csrf(ctx)}<input type="hidden" name="i" value="${i}"><button class="ghost">Moodboard görselleri üret</button></form>` : ''}</div>` : ''}</div></article>`).join('')}</div>`;
   if (kind === 'istem') return `<p class="muted">Her istemi motoruna yapıştırın; üretilen dosyaları <strong>tablodaki dosya adıyla</strong> kaydedip tek zip halinde aşağıdan yükleyin. Dosyalar ilgili gönderilere otomatik eklenir.</p>
 ${(b.ogeler || []).map((o, i) => `<div class="prompt-card"><div class="row" style="justify-content:space-between;align-items:center"><strong><a href="/gonderi/${o.post_id}">P${o.post_id}</a> · <code>${esc(o.dosya)}</code></strong><span class="badge">${esc(o.oran || '')}</span></div>
-<code class="prompt-t" id="pp-${i}">${esc(o.istem)}</code>${o.negatif ? `<p class="muted" style="margin:0">Negatif: ${esc(o.negatif)}</p>` : ''}${o.not ? `<p class="muted" style="margin:0">Not: ${esc(o.not)}</p>` : ''}<div><button class="ghost" data-copy="#pp-${i}">İstemi kopyala</button></div></div>`).join('')}`;
+<code class="prompt-t" id="pp-${i}">${esc(o.istem)}</code>${o.negatif ? `<p class="muted" style="margin:0">Negatif: ${esc(o.negatif)}</p>` : ''}${o.referans ? `<p class="muted" style="margin:0;overflow-wrap:anywhere">🖼️ Referans ürün fotoğrafı: <a href="${esc(o.referans)}" target="_blank" rel="noopener noreferrer">${esc(o.referans)}</a></p>` : ''}${o.not ? `<p class="muted" style="margin:0">Not: ${esc(o.not)}</p>` : ''}<div><button class="ghost" data-copy="#pp-${i}">İstemi kopyala</button></div></div>`).join('')}`;
   if (kind === 'icgoru') { const a = b.analiz || {}; const grp = (title, rows) => (rows || []).length ? sec(title, tbl(['', 'Paylaşım', 'Ort. etkileşim', 'Ort. oran %'], rows.slice(0, 8).map(r => [t(r.ad), t(r.n), t(r.ort_etkilesim), t(r.ort_oran ?? '—')]))) : '';
     return `<p class="lead">${t(b.ozet)}</p>${a.ornek ? `<div class="kpi"><div><b>${a.ornek}</b><span>ölçülen paylaşım</span></div><div><b>${Number(a.toplam_etkilesim || 0).toLocaleString('tr-TR')}</b><span>ağırlıklı etkileşim</span></div><div><b>${Number(a.toplam_erisim || 0).toLocaleString('tr-TR')}</b><span>erişim / görüntülenme</span></div></div>` : ''}
 ${sec('Bulgular', tbl(['Bulgu', 'Kanıt'], (b.bulgular || []).map(x => [`🔎 ${t(x.bulgu)}`, t(x.kanit)])), '💡')}${sec('Öneriler', `<div class="stack">${(b.oneriler || []).map(x => `<p class="rec">👉 ${t(x)}</p>`).join('')}</div>`, '🧭')}${b.strateji_guncellemesi ? `<div class="note"><strong>Stratejiye geri bildirim:</strong> ${t(b.strateji_guncellemesi)}</div>` : ''}
@@ -250,8 +251,15 @@ ${shown ? `<div class="flash"><strong>Bağlantı hazır.</strong> Şimdi kopyala
 ${dna?.link_hash ? `<p style="margin:0">Etkin bağlantı: <strong>${esc(dna.link_label || 'Müşteri')}</strong>${dna.link_used_at ? ` · son kullanım ${fmtDateTime(dna.link_used_at)}` : ' · henüz açılmadı'}</p>` : ''}
 <form method="post" action="/dna/baglanti" class="row">${f}<label>Kimin için<input name="label" maxlength="80" placeholder="Kurucu · Deniz Hanım" required></label><button class="ghost">${dna?.link_hash ? 'Yeni bağlantı oluştur' : 'Bağlantı oluştur'}</button></form>
 ${dna?.link_hash ? `<form method="post" action="/dna/baglanti">${f}<input type="hidden" name="kaldir" value="1"><button class="danger">Bağlantıyı kaldır</button></form>` : ''}</section>`;
+    const gb = await one('SELECT guide, guide_at FROM brands WHERE id=$1', [b.id]); const g = gb?.guide || '';
+    const guideBox = `<section class="card guide-box" id="kilavuz"><h2>📘 Hazır marka kılavuzu</h2>
+<p class="muted">Markanın daha önce yazılmış DNA, kimlik ve strateji metnini buraya yapıştırın. Ajanlar bu metni bağlayıcı kaynak sayar; tüm rapor, strateji, plan, metin ve görsel istemlerine girer.${g ? ` Kayıtlı: ${g.length.toLocaleString('tr-TR')} karakter${gb?.guide_at ? ` · ${fmtDateTime(gb.guide_at)}` : ''}.` : ''}</p>
+<form method="post" action="/dna/kilavuz" data-busy="Kaydediliyor…">${f}<textarea name="guide" maxlength="60000" placeholder="Örn. marka DNA'sı, renk paleti ve hex kodları, logo kuralları, tasarım çizgileri, içerik karışımı, başlık ve metin kuralları, kalite kontrol puanlaması…">${esc(g)}</textarea>
+<p class="muted" style="font-size:12px;margin:6px 0 10px">${g.length > GUIDE_MAX ? `⚠️ Metnin ilk ${GUIDE_MAX.toLocaleString('tr-TR')} karakteri ajanlara gider; gerisini kısaltın. ` : ''}Kişisel veri (telefon, e-posta) yazmayın; istemlerde maskelenir.</p>
+<div class="row" style="gap:8px;flex-wrap:wrap"><button class="gold" formaction="/dna/kilavuz?yeniden=1" ${agencyReady() ? '' : 'disabled'}>💾 Kaydet ve DNA → Rapor → Strateji'yi yeniden oluştur</button><button class="ghost">Yalnız kaydet</button></div>
+<p class="muted" style="font-size:12px;margin:6px 0 0">Yeniden oluşturma 5–8 dakika sürer; DNA profili ve marka kartı kılavuza göre güncellenir, rapor ve strateji onayınıza düşer.</p></form></section>`;
     if (!dna) return send(res, 200, layout(ctx, 'Marka DNA', `${head}${noAi()}<section class="hero"><p class="eyebrow">Yeni müşteri</p><h1>Markanın DNA'sını birlikte çıkaralım</h1><p class="sub">Marka Analisti ${DNA_MIN}–${DNA_MAX} soruluk, cevaplara göre derinleşen bir görüşme yapar; sonunda ses tonu, personalar, farklılaştırıcılar ve içerik sütunlarıyla DNA profilini çıkarır. Rapor, strateji ve tüm içerikler bu profile dayanır.</p>
-<form method="post" action="/dna/basla" data-busy="İlk soru hazırlanıyor…">${f}<button class="gold">Görüşmeyi şimdi başlat</button></form></section>${linkBox}`, '/dna'));
+<form method="post" action="/dna/basla" data-busy="İlk soru hazırlanıyor…">${f}<button class="gold">Görüşmeyi şimdi başlat</button></form></section>${guideBox}${linkBox}`, '/dna'));
     const running = run?.status === 'calisiyor';
     const body = dna.status === 'tamam' && dna.profile ? `<section class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2>DNA profili</h2><span class="row">
 <form method="post" action="/dna/uygula">${f}<button class="ghost" data-confirm="Marka kartındaki hedef kitle, ses notları, yasaklar ve içerik sütunları DNA'dan yeniden yazılsın mı?">Marka kartına uygula</button></form><button class="ghost" data-print>Yazdır / PDF</button></span></div>${renderDoc('dna', dna.profile, { answers: dna.answers, ctx })}</section>
@@ -260,9 +268,20 @@ ${run ? rateForm(f, run, '/dna') : ''}<section class="card"><h2>Görüşmeyi sü
 ${run?.status === 'hata' ? `<div class="err">${esc(run.error)}</div>` : ''}
 ${!running && (dna.answers || []).length >= 3 ? `<form method="post" action="/dna/bitir" style="margin-top:8px" data-busy="Profil çıkarılıyor…">${f}<button class="${dna.pending?.bitti ? 'gold' : 'ghost'}">Görüşmeyi bitir ve DNA profilini çıkar</button>${(dna.answers || []).length < DNA_MIN && !dna.pending?.bitti ? `<p class="muted" style="font-size:12px;margin:4px 0 0">En az ${DNA_MIN} cevap önerilir; şu an ${dna.answers.length}.</p>` : ''}</form>` : ''}
 ${(dna.answers || []).length && !running && !dna.pending?.bitti ? `<form method="post" action="/dna/geri">${f}<button class="linkbtn">Son cevabı geri al</button></form>` : ''}</section>`;
-    send(res, 200, layout(ctx, 'Marka DNA', `${head}${noAi()}${body}${transcript(dna.answers)}${linkBox}`, '/dna'));
+    send(res, 200, layout(ctx, 'Marka DNA', `${head}${noAi()}${body}${guideBox}${transcript(dna.answers)}${linkBox}`, '/dna'));
   });
   const myDna = async (ctx) => { needAgency(ctx); if (!ctx.brand) throw new HttpError(400, 'Önce bir marka seçin.'); return dnaOf(ctx.brand.id); };
+  // Hazır marka kılavuzu: kaydeder; istenirse DNA → rapor → strateji zincirini başlatır
+  route('POST', '/dna/kilavuz', async (ctx, res) => {
+    await myDna(ctx); const guide = String(ctx.body.guide || '').replace(/\r\n/g, '\n').trim().slice(0, 60000) || null;
+    await q('UPDATE brands SET guide=$1, guide_at=$2 WHERE id=$3 AND workspace_id=$4', [guide, guide ? new Date() : null, ctx.brand.id, ctx.ws.id]);
+    await audit(ctx, 'dna.kilavuz', { brand: ctx.brand.id, len: guide?.length || 0 });
+    if (guide && ctx.url.searchParams.get('yeniden') === '1' && agencyReady()) {
+      await q(`INSERT INTO brand_dna (workspace_id, brand_id) VALUES ($1,$2) ON CONFLICT (brand_id) DO NOTHING`, [ctx.ws.id, ctx.brand.id]);
+      await startRun({ wsId: ctx.ws.id, brandId: ctx.brand.id, task: 'dna_profil', userId: ctx.user.id, input: { chain: ['rapor', 'strateji'], fromGuide: true } });
+    }
+    redirect(res, '/dna');
+  });
   route('POST', '/dna/basla', async (ctx, res) => {
     let dna = await myDna(ctx); if (dna) return redirect(res, '/dna');
     const first = await nextQuestion(ctx.ws.id, ctx.brand, []);
@@ -396,7 +415,7 @@ ${d.kind === 'moodboard' && d.status !== 'arsiv' ? '<div class="note no-print">B
     needAgency(ctx); const d = await one('SELECT d.*, b.name brand FROM agency_docs d JOIN brands b ON b.id=d.brand_id WHERE d.id=$1 AND d.workspace_id=$2', [int(p.id), ctx.ws.id]); if (!d) throw new HttpError(404, 'Belge bulunamadı.');
     const name = `${String(d.brand).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40)}-${d.kind}-v${d.version}`;
     if (ctx.url.searchParams.get('b') === 'txt' && d.kind === 'istem') {
-      const txt = (d.body.ogeler || []).map(o => `### ${o.dosya}  (gönderi P${o.post_id}, oran ${o.oran || '-'})\n${o.istem}${o.negatif ? `\n\nNegatif: ${o.negatif}` : ''}${o.not ? `\nNot: ${o.not}` : ''}\n`).join('\n');
+      const txt = (d.body.ogeler || []).map(o => `### ${o.dosya}  (gönderi P${o.post_id}, oran ${o.oran || '-'})\n${o.istem}${o.negatif ? `\n\nNegatif: ${o.negatif}` : ''}${o.referans ? `\nReferans ürün fotoğrafı: ${o.referans}` : ''}${o.not ? `\nNot: ${o.not}` : ''}\n`).join('\n');
       return send(res, 200, `${d.brand} · İstem paketi v${d.version}\nÜretilen dosyaları başlıktaki adlarla kaydedip tek zip olarak Arvela Social'a yükleyin.\n\n${txt}`, 'text/plain; charset=utf-8', { 'Content-Disposition': `attachment; filename="${encodeURIComponent(name)}.txt"` });
     }
     send(res, 200, JSON.stringify(d.body, null, 2), 'application/json; charset=utf-8', { 'Content-Disposition': `attachment; filename="${encodeURIComponent(name)}.json"` });
