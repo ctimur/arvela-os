@@ -305,6 +305,7 @@ export function pipeline(s) {
     : st.moodboard !== 'tamam' ? { stage: 'moodboard', who: 'insan', text: 'Bir tasarım teması seçin.' }
     : st.plan === 'yok' ? { stage: 'plan', who: 'icerik', text: 'İçerik Stratejisti bu ayın planını hazırlayacak.' }
     : st.uretim !== 'tamam' ? { stage: 'uretim', who: 'insan', text: 'Görselsiz gönderiler için görsel üretin: dahili AI, istem paketi + zip ya da Canva.' }
+    : s.drafts > 0 ? { stage: 'yayin', who: 'insan', text: `${s.drafts} taslak gönderi var: gözden geçirip onaya gönderin.` }
     : st.olcum !== 'tamam' && s.metricsCount > 0 ? { stage: 'olcum', who: 'performans', text: 'Performans Analisti etkileşimden içgörü çıkaracak.' }
     : { stage: 'yayin', who: 'insan', text: 'Onay bekleyen gönderileri onaylayın; bağlı kanallarda zamanı gelince otomatik paylaşılır.' };
   return { st, next };

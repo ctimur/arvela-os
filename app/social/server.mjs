@@ -6,8 +6,10 @@ import { ensureDatabase, migrate, one, all, q } from './db.mjs';
 import { CSS, authPage } from './ui.mjs';
 import { CLIENT_JS } from './client.mjs';
 import { limits } from './plans.mjs';
+import { guideKey } from './guide.mjs';
+import { flowFor } from './agency-data.mjs';
 
-export const VERSION = '0.8.2';
+export const VERSION = '0.9.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -42,11 +44,15 @@ async function loadSession(req, ctx) {
   if (!s) return;
   ctx.session = s; ctx.user = await one('SELECT id, workspace_id, email, name, role FROM users WHERE id=$1', [s.uid]);
   ctx.ws = await one('SELECT * FROM workspaces WHERE id=$1', [ctx.user.workspace_id]);
-  ctx.lim = limits(ctx.ws); ctx.admin = ADMINS.includes(ctx.user.email.toLowerCase());
+  ctx.admin = ADMINS.includes(ctx.user.email.toLowerCase());
+  // Arvela yöneticisinin çalışma alanı ajans hesabıdır: deneme süresi dolunca müşteri onay/DNA bağlantıları, otomatik paylaşım ve pilot durmasın
+  // Yapay zekâ veri işleme onayını yönetici kendi ajans hesabı adına verir (ajans katmanı zaten Anthropic'e gönderiyor; gönderi düzeyi araçlar da açılsın)
+  if (ctx.admin && (ctx.ws.plan !== 'agency' || ctx.ws.status !== 'aktif' || ctx.ws.paid_until || !ctx.ws.ai_consent_at)) ctx.ws = await one(`UPDATE workspaces SET plan='agency', status='aktif', paid_until=NULL, ai_consent_at=COALESCE(ai_consent_at, now()), ai_consent_by=COALESCE(ai_consent_by, $2) WHERE id=$1 RETURNING *`, [ctx.ws.id, ctx.user.id]);
+  ctx.lim = limits(ctx.ws);
   // Ajans (0.5): Arvela yöneticileri müşteri markalarını kendi çalışma alanında yönetir; paket sınırları uygulanmaz
   if (ctx.admin) ctx.lim = { ...ctx.lim, brands: Math.max(ctx.lim.brands, 200), users: Math.max(ctx.lim.users, 50), accounts: Math.max(ctx.lim.accounts, 500), postsPerMonth: Math.max(ctx.lim.postsPerMonth, 3000),
     aiPerMonth: Math.max(ctx.lim.aiPerMonth, 5000), aiImages: true, aiImagesPerMonth: Math.max(ctx.lim.aiImagesPerMonth, 600), approvals: true, clientLinks: true, automation: true, usable: true };
-  ctx.brands = await all('SELECT id, name, colors, font, logo_id FROM brands WHERE workspace_id=$1 ORDER BY id', [ctx.ws.id]);
+  ctx.brands = await all('SELECT id, name, sector, colors, font, logo_id FROM brands WHERE workspace_id=$1 ORDER BY id', [ctx.ws.id]);
   const pick = Number(parseCookies(req).sb);
   ctx.brand = ctx.brands.find(b => b.id === pick) || ctx.brands[0] || null;
 }
@@ -74,6 +80,7 @@ export const server = http.createServer(async (req, res) => {
     for (const r of routes) {
       if (r.method !== req.method) continue; const m = url.pathname.match(r.re); if (!m) continue;
       if (!r.open && !ctx.user) return redirect(res, '/giris');
+      if (req.method === 'GET' && ctx.user && ctx.brand && guideKey(url.pathname)) ctx.flow = await flowFor(ctx).catch(e => { console.error('akış', e.message); return null; });
       return await r.fn(ctx, res, Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]])));
     }
     throw new HttpError(404, 'Sayfa bulunamadı.');

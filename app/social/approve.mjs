@@ -32,7 +32,7 @@ export async function linksSection(ctx, brandId) {
 ${s ? `<div class="flash"><strong>Bağlantı hazır.</strong> Şimdi kopyalayın; güvenlik için bir daha gösterilmez.<input id="link-new" readonly value="${esc(s.url)}" style="margin-top:8px"><button class="ghost" data-copy="#link-new" style="margin-top:8px">Kopyala</button></div>` : ''}
 ${rows.map(r => `<div class="row" style="align-items:center;border-top:1px solid #ECE6DA;padding-top:8px"><div style="flex:1;min-width:200px"><strong>${esc(r.label)}</strong>${r.email ? ` · ${esc(r.email)}` : ''}<br><span class="muted">Oluşturuldu ${fmtDateTime(r.created_at)}${r.last_used_at ? ` · son kullanım ${fmtDateTime(r.last_used_at)}` : ' · henüz açılmadı'}</span></div>
 <form method="post" action="/onay-baglantisi/${r.id}/kaldir">${f}<button class="danger" data-confirm="Bağlantı kaldırılsın mı? Müşteri artık bu adresle onay veremez.">Kaldır</button></form></div>`).join('')}
-<form class="row" method="post" action="/markalar/${brandId}/onay-baglantisi" style="margin-top:10px">${f}<label>Kimin için<input name="label" maxlength="80" required placeholder="Kuzey Kahve · Deniz Hanım"></label><label>E-postası (isteğe bağlı)<input type="email" name="email" maxlength="200"></label><button class="gold">Bağlantı oluştur</button></form></section>`;
+<form class="row" method="post" action="/markalar/${brandId}/onay-baglantisi" style="margin-top:10px">${f}<label>Kimin için<input name="label" maxlength="80" required placeholder="Örn. Pazarlama müdürü · Deniz Hanım"></label><label>E-postası (isteğe bağlı)<input type="email" name="email" maxlength="200"></label><button class="gold">Bağlantı oluştur</button></form></section>`;
 }
 
 export function register() {

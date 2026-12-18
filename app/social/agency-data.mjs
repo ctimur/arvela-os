@@ -49,11 +49,20 @@ export async function brandState(brandId) {
       count(*) FILTER (WHERE status<>'iptal' AND date_trunc('month', scheduled_at) = date_trunc('month', now() + interval '1 month'))::int next_posts,
       count(*) FILTER (WHERE status IN ('fikir','taslak','onay','duzeltme','onaylandi') AND scheduled_at >= now() - interval '1 day' AND cardinality(media_ids)=0)::int need_media,
       count(*) FILTER (WHERE status='onay')::int waiting,
+      count(*) FILTER (WHERE status IN ('taslak','duzeltme') AND (scheduled_at IS NULL OR scheduled_at >= now() - interval '1 day'))::int drafts,
       count(*) FILTER (WHERE status='onaylandi' AND scheduled_at >= now())::int approved_upcoming,
       count(*) FILTER (WHERE status='paylasildi' AND published_at > now() - interval '30 days')::int published30
     FROM posts WHERE brand_id=$1`, [brandId]);
   const m = await one(`SELECT count(*)::int n FROM post_targets t JOIN posts p ON p.id=t.post_id WHERE p.brand_id=$1 AND t.metrics IS NOT NULL AND t.published_at > now() - interval '60 days'`, [brandId]);
   return { dna: dna ? dna.status : 'yok', dnaRow: dna, rapor, strateji, moodboard, icgoru, monthPosts: c.month_posts, nextMonthPosts: c.next_posts, needMedia: c.need_media,
-    approvedWaiting: c.waiting, approvedUpcoming: c.approved_upcoming, published30: c.published30, metricsCount: m.n,
+    approvedWaiting: c.waiting, drafts: c.drafts, approvedUpcoming: c.approved_upcoming, published30: c.published30, metricsCount: m.n,
     insightAgeDays: icgoru ? Math.floor((Date.now() - new Date(icgoru.created_at)) / 864e5) : null };
+}
+
+// Sayfa rehberinin "Sıradaki adım" çubuğu için marka durumu (guide.mjs flowNext girdisi)
+export async function flowFor(ctx) {
+  const b = ctx.brand; if (!b) return null;
+  const [s, x] = await Promise.all([brandState(b.id), one(`SELECT (SELECT count(*) FROM accounts WHERE brand_id=$1)::int accounts, (SELECT count(*) FROM accounts WHERE brand_id=$1 AND kind IS NOT NULL AND status='bagli')::int connected,
+    (SELECT count(*) FROM posts WHERE brand_id=$1 AND status<>'iptal')::int posts, (SELECT (offer IS NOT NULL AND audience IS NOT NULL) FROM brands WHERE id=$1) voice`, [b.id])]);
+  return { ...s, accounts: x.accounts, connected: x.connected, posts: x.posts, voiceOk: !!x.voice, consent: !!ctx.ws?.ai_consent_at, brandId: b.id, day: new Date(Date.now() + 3 * 3600e3).getUTCDate() };
 }
