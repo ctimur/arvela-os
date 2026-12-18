@@ -1269,5 +1269,12 @@
 "Kalın (2 px)": "Bold (2 px)",
 "İnce (1 px)": "Thin (1 px)",
 "Menü grup numaraları": "Menu group numbers",
-"Göster (01, 02…)": "Show (01, 02…)"
+"Göster (01, 02…)": "Show (01, 02…)",
+"Tabler panel dilinde (MIT, tabler.io): beyaz kartlar, ince çizgiler, küçük köşeler, sıkı ve düzenli tablolar, koyu dikey menü. Açık ve koyu mod; mobilde soldan açılan menü.": "In the Tabler panel style (MIT, tabler.io): white cards, fine lines, small corners, tight and tidy tables, a dark vertical menu. Light and dark mode; slide-in menu on mobile.",
+"Vurgu rengi (ana düğme, etkin öğe)": "Accent colour (primary button, active item)",
+"Koyu (Tabler dikey)": "Dark (Tabler vertical)",
+"Açık (beyaz, çizgili)": "Light (white, outlined)",
+"Kâğıt (marka)": "Paper (brand)",
+"Nötr gri (Tabler)": "Neutral grey (Tabler)",
+"Normal": "Normal"
 }

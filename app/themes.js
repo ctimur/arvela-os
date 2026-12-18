@@ -171,6 +171,54 @@ button.gold,.btn.gold{background:var(--ink);color:#E2BE7A;border-color:var(--ink
       return css;
     },
   },
+  tabler: {
+    name: 'Tabler',
+    desc: 'Tabler panel dilinde (MIT, tabler.io): beyaz kartlar, ince çizgiler, küçük köşeler, sıkı ve düzenli tablolar, koyu dikey menü. Açık ve koyu mod; mobilde soldan açılan menü.',
+    swatch: ['#F7F4EE', '#FFFFFF', '#141A22', '#B08433'], dark: true,
+    options: {
+      vurgu: { label: 'Vurgu rengi (ana düğme, etkin öğe)', type: 'color', values: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.label])), colors: Object.fromEntries(Object.entries(ACCENTS).map(([k, v]) => [k, v.fill])), default: 'altin' },
+      menu: sel('Menü', { koyu: 'Koyu (Tabler dikey)', acik: 'Açık (beyaz, çizgili)' }, 'koyu'),
+      zemin: sel('Zemin', { kagit: 'Kâğıt (marka)', notr: 'Nötr gri (Tabler)' }, 'kagit'),
+      yogunluk: sel('Yoğunluk', { normal: 'Normal', sik: 'Sıkı' }, 'normal'),
+    },
+    css: (o) => {
+      const a = ACCENTS[o.vurgu] || ACCENTS.altin;
+      const Z = o.zemin === 'notr' ? ['#F5F6F8', '#EDEFF2', '#E3E6EB', '#EAECF0', '#F9FAFB'] : ['#F7F4EE', '#F0ECE3', '#E6E1D6', '#ECE7DD', '#FBF9F5'];
+      // Koyu mod: Night zemin, Ink kart; DARK_CSS'ten sonra da geçerli kalsın diye :root ile güçlendirilir.
+      const darkVars = `--paper:#0B0D12;--surf:#141A22;--soft:#181F28;--sand:#161C24;--line:#242B35;--line2:#1E252E;--line3:#323A46;--tb-acc:#E2BE7A;--tb-acc-t:#0B0D12;--tb-ring:rgba(226,190,122,.28)`;
+      let css = `:root{--paper:${Z[0]};--sand:${Z[1]};--line:${Z[2]};--line2:${Z[3]};--soft:${Z[4]};--acc-t:${a.text};--r-card:6px;--tb-acc:${a.text};--tb-acc-t:#fff;--tb-ring:${a.line};--btn:${a.text};--btn-t:#fff;--btn-h:color-mix(in srgb,${a.text} 82%,#000)}
+html[data-mode=koyu]:root{${darkVars}}@media (prefers-color-scheme:dark){html[data-mode=sistem]:root{${darkVars}}}
+body{font-size:14px}h1,.page-head h1{font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.2px}h2{font-size:16px;font-weight:600;letter-spacing:0}
+.eyebrow{font-size:11px;letter-spacing:.06em;color:var(--stone2);font-weight:600}.page-head{gap:8px 16px;padding-bottom:4px}
+.card,.rows,.kpi,.stepper,table,.tbl,.kcol,.flowbar,.brief,.summary,.callout,.act,.later-row,.pulse,.kcard,table.rs tr,.guide,.guide.in-insp>div{border-radius:6px}
+.card,.rows,.kpi,.stepper,.tbl table,.act,.kcard,.later-row{background:var(--surf);border:1px solid var(--line);box-shadow:0 1px 2px rgba(20,26,34,.04)}
+.card{padding:20px;gap:12px}.card>h2:first-child{margin:-20px -20px 4px;padding:14px 20px;border-bottom:1px solid var(--line);font-size:15px}
+.act.hero{background:var(--surf);border-color:var(--line)}
+button,.btn,input,select,textarea,.tb-search,.info-btn,.seg,.viewseg,.fseg,.badge,.tb-menu,.cmdk,.flash,.err{border-radius:4px}
+input,select,textarea{border-color:var(--line3)}input:focus,select:focus,textarea:focus{border-color:var(--tb-acc);box-shadow:0 0 0 3px var(--tb-ring);outline:0}
+button.gold,.btn.gold{background:var(--tb-acc);color:var(--tb-acc-t);border-color:var(--tb-acc);font-weight:500}button.gold:hover,.btn.gold:hover{filter:brightness(1.08)}
+.btn,button{font-weight:500}
+th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;color:var(--stone2);background:var(--soft);border-bottom:1px solid var(--line)}td{font-size:14px}
+.badge{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;padding:3px 8px}
+.kpi{overflow:hidden}.kpi>div{padding:16px 20px}.kpi span,.kpi small{font-size:11px;letter-spacing:.05em;text-transform:uppercase;font-weight:600;color:var(--stone2)}
+.kpi b,.stat{font:600 26px/1.2 Poppins,sans-serif;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.r{background:transparent}.r:hover,.r.nt:hover{background:var(--soft)}
+.seg,.viewseg,.fseg{background:var(--surf);border:1px solid var(--line3);padding:2px;gap:2px}.seg button.on,.viewseg a.on,.fseg button[aria-pressed=true]{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line3)}
+.topbar{background:var(--surf);border-bottom:1px solid var(--line)}.tb-search{background:var(--paper)}
+.insp{background:var(--surf);border-left:1px solid var(--line)}
+a{color:var(--acc-t)}:focus-visible{outline:2px solid var(--tb-acc);outline-offset:2px}input[type=radio],input[type=checkbox]{accent-color:${a.fill}}
+.side{background:#141A22}html[data-mode=koyu] .side{background:#10151C;border-right:1px solid #1E252E}@media (prefers-color-scheme:dark){html[data-mode=sistem] .side{background:#10151C;border-right:1px solid #1E252E}}
+.side .side-nav a{border-radius:4px;font-size:14px}.side .side-nav a.on{background:rgba(255,255,255,.08);color:#fff;box-shadow:inset 2px 0 0 ${a.fill}}
+.ng-h{font-size:11px;letter-spacing:.06em}
+@media (max-width:520px){.kpi b,.stat{font-size:22px}h1,.page-head h1{font-size:22px}}`;
+      if (o.menu === 'acik') css += lightOnly(`.side{background:#FFFFFF;color:var(--ink);border-right:1px solid var(--line)}.side .brand{color:var(--ink)}.side .brand span{color:${a.text}}
+.side .side-nav a{color:#3C3A33}.side .side-nav a:hover{background:var(--soft);color:var(--ink)}.side .side-nav a.on{background:var(--soft);color:var(--ink);font-weight:600;box-shadow:inset 2px 0 0 ${a.fill}}.side .side-nav a.on svg{color:${a.text}}
+.ng-h{color:#5E5849}.ng-h:hover{background:var(--soft);color:var(--ink)}.side .who{border-top-color:var(--line);color:var(--stone)}.side .who strong{color:var(--ink)}
+.side .btn-out{color:var(--ink);border-color:var(--line)}.side .lang.dark{border-color:var(--line)}.side .lang.dark button{color:#5E5849}.side .lang.dark button.on{color:#0B0D12}.side .side-x{border-color:var(--line);color:var(--ink)}.side .side-nav{scrollbar-color:#D8D1C3 transparent}`);
+      if (o.yogunluk === 'sik') css += `.page-main{gap:14px}.card{padding:14px 16px;gap:8px}.card>h2:first-child{margin:-14px -16px 2px;padding:10px 16px}th,td{padding:7px 12px}.r{padding-top:8px;padding-bottom:8px;min-height:48px}.kpi>div{padding:12px 16px}.insp{gap:14px;padding:18px}`;
+      return css;
+    },
+  },
 };
 
 export const DEFAULT_THEME = 'atlas';
