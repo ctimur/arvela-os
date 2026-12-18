@@ -5,7 +5,6 @@ process.env.TIKTOK_CLIENT_KEY = 'ttk'; process.env.TIKTOK_CLIENT_SECRET = 'tts';
 process.env.PINTEREST_APP_ID = 'pid'; process.env.PINTEREST_APP_SECRET = 'psec';
 const V = await import('../app/social/viz.mjs');
 const C = await import('../app/social/agents-core.mjs');
-const { chartData } = await import('../app/social/analytics.mjs');
 const P = await import('../app/social/providers.mjs');
 
 // --- grafikler: geçerli SVG, etiketler kaçışlı, sınırlar korunur
@@ -27,9 +26,9 @@ assert.equal(V.emojiFor('Ürün tanıtımı'), '🛍️'); assert.equal(V.emojiF
 const now = Date.parse('2026-12-18T12:00:00Z');
 const rows = [{ published_at: '2026-12-17T06:00:00Z', platform: 'instagram', metrics: { likes: 10, comments: 2, reach: 100 } },
   { published_at: '2026-12-10T18:00:00Z', platform: 'facebook', metrics: { likes: 1, shares: 1 } }];
-const cd = chartData(rows, 30, now); assert.equal(cd.series.length, 30); assert.equal(cd.series.reduce((s, x) => s + x.value, 0), 14 + 4);
+const cd = V.chartData(rows, 30, now); assert.equal(cd.series.length, 30); assert.equal(cd.series.reduce((s, x) => s + x.value, 0), 14 + 4);
 assert.deepEqual(cd.plat, { instagram: 14, facebook: 4 }); assert.deepEqual(cd.cells[0], { d: 3, h: 9, v: 14 }, 'Perşembe 09:00 (İstanbul)');
-assert.equal(chartData(rows, 90, now).series.length, 13, '90 gün haftalık');
+assert.equal(V.chartData(rows, 90, now).series.length, 13, '90 gün haftalık');
 
 // --- yapay zekâ çıktısı: puanlar 0–100'e sıkıştırılır, bilinmeyen anahtar atılır
 const dna = C.normalizeDoc('dna', { ozet: 'x', emoji: '☕☕☕☕☕☕☕☕☕', kisilik_olcek: { samimi_resmi: 140, eglenceli_ciddi: '30', uydurma: 5, cesur_temkinli: 'yok' } });

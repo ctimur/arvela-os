@@ -1,5 +1,6 @@
 // Arvela Social — sunucuda çizilen SVG grafikler (bağımlılıksız, saf; testli). Tüm etiketler kaçışlanır.
 import { esc } from './lib.mjs';
+import { engagementOf } from './agents-core.mjs';
 
 // Marka kılavuzundan türetilmiş grafik sırası: Gold, Ink, Champagne, ardından ajan renkleri
 export const VIZ = ['#B08433', '#141A22', '#E2BE7A', '#2F6B3A', '#2A4F7A', '#8C5A3C', '#5B3F8C', '#7A5A1E'];
@@ -84,3 +85,13 @@ export const emojiFor = (s, d = '📌') => (EMO.find(([re]) => re.test(String(s 
 export const PLAT = { instagram: ['📸', '#C13584'], facebook: ['👍', '#1877F2'], tiktok: ['🎵', '#141A22'], linkedin: ['💼', '#0A66C2'], x: ['✖️', '#141A22'], youtube: ['▶️', '#C4302B'], gbp: ['📍', '#2F6B3A'], pinterest: ['📌', '#BD081C'] };
 export const platEmo = (k) => (PLAT[k] || ['📱'])[0];
 export const platColor = (k, i = 0) => (PLAT[k] || [, VIZ[i % VIZ.length]])[1];
+
+// Saf (testli): paylaşım satırlarından günlük seri, platform dağılımı ve gün×saat hücreleri (İstanbul saati)
+export function chartData(rows, days, now = Date.now()) {
+  const step = days > 30 ? 7 : 1; const n = Math.ceil(days / step); const start = now - days * 86400e3;
+  const series = Array.from({ length: n }, (_, i) => { const d = new Date(start + (i + 1) * step * 86400e3 + 3 * 3600e3); return { label: step === 1 ? String(d.getUTCDate()) : `${d.getUTCDate()}.${d.getUTCMonth() + 1}`, value: 0 }; });
+  const plat = {}; const cells = [];
+  for (const r of rows) { const t = new Date(r.published_at).getTime(); const e = engagementOf(r.metrics || {}).e; const i = Math.min(n - 1, Math.max(0, Math.floor((t - start) / (step * 86400e3))));
+    series[i].value += e; plat[r.platform] = (plat[r.platform] || 0) + e; const l = new Date(t + 3 * 3600e3); cells.push({ d: (l.getUTCDay() + 6) % 7, h: l.getUTCHours(), v: e }); }
+  return { series, plat, cells };
+}

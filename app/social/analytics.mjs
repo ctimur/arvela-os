@@ -5,24 +5,13 @@ import { layout } from './ui.mjs';
 import { esc, int, fmtDateTime } from './lib.mjs';
 import { PLATFORMS } from './plans.mjs';
 import { avatar } from './channels.mjs';
-import { bars, donut, heat, platColor, platEmo } from './viz.mjs';
-import { engagementOf } from './agents-core.mjs';
+import { bars, donut, heat, platColor, platEmo, chartData } from './viz.mjs';
 
 export const METRIC_NAMES = { views: 'Görüntülenme', reach: 'Erişim', likes: 'Beğeni', comments: 'Yorum', shares: 'Paylaşım', saved: 'Kaydetme', clicks: 'Tıklama' };
 // Saf hesap (testli): hedef satırlarından toplamlar
 export function sumMetrics(rows) {
   const t = {}; for (const r of rows) for (const [k, v] of Object.entries(r.metrics || {})) if (typeof v === 'number') t[k] = (t[k] || 0) + v;
   t.engagement = (t.likes || 0) + (t.comments || 0) + (t.shares || 0) + (t.saved || 0); return t;
-}
-
-// Saf (testli): paylaşım satırlarından günlük seri, platform dağılımı ve gün×saat hücreleri (İstanbul saati)
-export function chartData(rows, days, now = Date.now()) {
-  const step = days > 30 ? 7 : 1; const n = Math.ceil(days / step); const start = now - days * 86400e3;
-  const series = Array.from({ length: n }, (_, i) => { const d = new Date(start + (i + 1) * step * 86400e3 + 3 * 3600e3); return { label: step === 1 ? String(d.getUTCDate()) : `${d.getUTCDate()}.${d.getUTCMonth() + 1}`, value: 0 }; });
-  const plat = {}; const cells = [];
-  for (const r of rows) { const t = new Date(r.published_at).getTime(); const e = engagementOf(r.metrics || {}).e; const i = Math.min(n - 1, Math.max(0, Math.floor((t - start) / (step * 86400e3))));
-    series[i].value += e; plat[r.platform] = (plat[r.platform] || 0) + e; const l = new Date(t + 3 * 3600e3); cells.push({ d: (l.getUTCDay() + 6) % 7, h: l.getUTCHours(), v: e }); }
-  return { series, plat, cells };
 }
 
 export function register() {
