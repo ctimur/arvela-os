@@ -82,7 +82,7 @@ await step('gelistir', async () => {
   need(String(json.calisma_notu || '').trim(), 'Çalışma notu yok.'); return tokInfo(tok);
 });
 
-if (process.env.OUT) (await import('node:fs')).writeFileSync(process.env.OUT, JSON.stringify(dump));
+if (process.env.OUT) { (await import('node:fs')).writeFileSync(process.env.OUT, JSON.stringify(dump)); console.log('ORNEK ' + (await import('node:zlib')).gzipSync(JSON.stringify(dump)).toString('base64')); }
 const bad = results.filter(r => !r.ok);
 console.log(`\n${results.length - bad.length}/${results.length} iş geçti.`);
 process.exit(bad.length ? 1 : 0);
