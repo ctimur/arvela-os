@@ -267,9 +267,10 @@ ${posts.length ? `<section class="card"><h2>${posts.length} gönderi hazır</h2>
     need(ctx, 'owner', 'editor'); await guard(ctx, 'gorsel');
     const p = await one('SELECT * FROM posts WHERE id=$1 AND workspace_id=$2', [int(pr.id), ctx.ws.id]); if (!p) throw new HttpError(404, 'Gönderi bulunamadı.');
     const prompt = clip(nn(ctx.body.prompt), 600); if (!prompt) throw new HttpError(400, 'Görseli anlatın.');
+    const refIds = [...new Set([].concat(ctx.body.ref || []).map(int).filter(Boolean))]; if (refIds.length > MAX_LIB_REFS) throw new HttpError(400, `En çok ${MAX_LIB_REFS} referans görsel seçin (${refIds.length} seçildi).`);
     if (await one(`SELECT 1 FROM ai_jobs WHERE workspace_id=$1 AND kind='gorsel' AND status='calisiyor'`, [ctx.ws.id])) throw new HttpError(409, 'Zaten üretilen bir görsel var; birkaç saniye bekleyin.');
     const job = await one(`INSERT INTO ai_jobs (workspace_id, brand_id, post_id, kind, input, model, created_by) VALUES ($1,$2,$3,'gorsel',$4,$5,$6) RETURNING id`,
-      [ctx.ws.id, p.brand_id, p.id, JSON.stringify({ prompt, format: FORMATS[p.format] ? p.format : 'kare', refs: [].concat(ctx.body.ref || []).map(int).filter(Boolean).slice(0, MAX_LIB_REFS), logo: ctx.body.logo === '1' }), IMAGE_MODEL(), ctx.user.id]);
+      [ctx.ws.id, p.brand_id, p.id, JSON.stringify({ prompt, format: FORMATS[p.format] ? p.format : 'kare', refs: refIds, logo: ctx.body.logo === '1' }), IMAGE_MODEL(), ctx.user.id]);
     await audit(ctx, 'ai.image', { post: p.id, job: job.id }); runImage(job.id); redirect(res, `/yz-is/${job.id}`);
   });
 }
