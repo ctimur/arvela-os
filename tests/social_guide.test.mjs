@@ -8,14 +8,14 @@ for (const [k, g] of Object.entries(GUIDES)) {
   assert.ok(g.e && g.t && g.d, `${k} başlık/açıklama`); assert.ok(g.s.length >= 2, `${k} adımlar`);
   if (g.n) assert.ok(g.n[0].startsWith('/'), `${k} sonraki sayfa`);
 }
-assert.equal(FLOW.length, 8);
+assert.equal(FLOW.length, 9);
 
 // Yoldan anahtar: ana sayfalar, ayrıntı sayfaları; dosya/görsel yanıtları rehbersiz
 const keys = { '/': 'bugun', '/ajans': 'ajans', '/ajans/kurulum': 'kurulum', '/ajans/is/12': 'is', '/belge/4': 'belge', '/gonderi/yeni': 'gonderi-yeni', '/gonderi/9': 'gonderi',
   '/gonderi/9/paylas': 'paylas', '/gonderi/9/sablon': 'sablon', '/markalar': 'markalar', '/markalar/3': 'marka', '/yonetim/5': 'yonetim', '/yapay-zeka': 'yapay-zeka', '/takvim/': 'takvim' };
 for (const [p, k] of Object.entries(keys)) assert.equal(guideKey(p), k, p);
 for (const p of ['/medya/3', '/gonderi/9/sablon.svg', '/belge/4/indir', '/urun-gorsel/2', '/bilinmeyen']) assert.equal(guideKey(p), null, p);
-for (const p of ['/', '/dna', '/strateji', '/moodboard', '/istem', '/urunler', '/ajanlar', '/takvim', '/gonderiler', '/kanallar', '/medya', '/analitik', '/rapor', '/entegrasyonlar', '/ekip', '/paket', '/baglantilar', '/hesabim', '/planla', '/gelistirici', '/baslangic'])
+for (const p of ['/', '/dna', '/strateji', '/moodboard', '/istem', '/urunler', '/ajanlar', '/takvim', '/gonderiler', '/kanallar', '/medya', '/analitik', '/rapor', '/entegrasyonlar', '/ekip', '/paket', '/baglantilar', '/hesabim', '/planla', '/gelistirici', '/baslangic', '/marka-kurulum', '/sozluk'])
   assert.ok(GUIDES[guideKey(p)], `${p} rehberi var`);
 
 // Sıradaki adım: yönetici (ajans süreci)
@@ -43,6 +43,12 @@ assert.equal(C({ posts: 0, consent: false }).href, '/yapay-zeka');
 assert.equal(C({ posts: 0 }).href, '/planla');
 assert.equal(C({ needMedia: 2 }).href, '/gonderiler?durum=hazirlik');
 assert.match(C({ drafts: 2, approvals: false }).text, /onaylayın/, 'onay akışı olmayan pakette doğrudan onay');
+
+// 0.11: marka kurulumu eksikse (logo, görseller) her iki rolde de sıradaki adım kurulumdur
+const eksik = { ready: false, visuals: 1, missing: [{ k: 'logo', t: 'Logo ve renkler' }, { k: 'gorseller', t: 'Marka görselleri' }] };
+assert.equal(A({ setup: eksik }).href, '/marka-kurulum');
+assert.match(C({ setup: eksik }).text, /logo ve renkler, en az 3 marka görseli \(1\/3\)/);
+assert.equal(A({ setup: { ready: true, missing: [] }, dna: 'yok' }).href, '/dna', 'kurulum tamamsa ajans süreci sürer');
 
 // Ajans merkezi süreç hattı da taslakları gösterir
 const ps = { dna: 'tamam', rapor: { status: 'onaylandi' }, strateji: { status: 'onaylandi' }, moodboard: { status: 'onaylandi' }, monthPosts: 5, needMedia: 0, approvedWaiting: 0, published30: 0, metricsCount: 0, insightAgeDays: null };

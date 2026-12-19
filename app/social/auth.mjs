@@ -48,7 +48,7 @@ export function register() {
       await tq(`INSERT INTO audit (workspace_id, user_id, action, detail) VALUES ($1,$2,'workspace.create',$3)`, [ws.id, u.id, { company }]);
       return u.id;
     });
-    await startSession(res, uid, '/baslangic');
+    await startSession(res, uid, '/marka-kurulum');
   }, { open: true });
 
   // Ekip daveti: bağlantıyla şifre belirleme

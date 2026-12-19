@@ -7,7 +7,7 @@ import { saveImage } from './media.mjs';
 import { PLATFORMS } from './plans.mjs';
 import { AGENTS, TASKS, agentSystem, dnaProfilePrompt, reportPrompt, strategyPrompt, moodboardPrompt, promptPackPrompt, insightPrompt, improvePrompt,
   normalizeDoc, normalizeSelf, analyzeEngagement, autopilotActions, mockAgent, themeColors } from './agents-core.mjs';
-import { dnaOf, approvedBody, latestDoc, lessonsFor, playbookFor, addLesson, brandState, catalogText, productsByIds } from './agency-data.mjs';
+import { dnaOf, approvedBody, latestDoc, lessonsFor, playbookFor, addLesson, brandState, catalogText, productsByIds, setupFor } from './agency-data.mjs';
 import { productTags } from './scrape.mjs';
 
 const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
@@ -184,6 +184,7 @@ export async function autopilotTick({ only = null } = {}) {
     const dueCache = new Map();
     for (const p of pilots) {
       if (!dueCache.has(p.workspace_id)) dueCache.set(p.workspace_id, await improveDue(p.workspace_id));
+      const su = await setupFor(p.brand_id); if (su && !su.ready) { await q('UPDATE autopilot SET last_tick=now(), last_note=$1 WHERE brand_id=$2', ['Marka kurulumu eksik (logo ve marka görselleri); kurulum bitince devam eder', p.brand_id]); continue; }
       const s = await brandState(p.brand_id); s.improveDue = dueCache.get(p.workspace_id);
       const actions = autopilotActions(s, { settings: p.settings || {} }); const notes = [];
       for (const a of actions) {

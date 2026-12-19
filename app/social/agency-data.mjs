@@ -2,6 +2,7 @@
 import { one, all, q } from './db.mjs';
 import { AGENTS, agencyContextText } from './agents-core.mjs';
 import { catalogBrief } from './scrape.mjs';
+import { setupStatus } from './setup-core.mjs';
 
 export const dnaOf = (brandId) => one('SELECT * FROM brand_dna WHERE brand_id=$1', [brandId]);
 // Bir türün geçerli belgesi: onaylı son sürüm; yoksa arşivlenmemiş son sürüm
@@ -59,10 +60,17 @@ export async function brandState(brandId) {
     insightAgeDays: icgoru ? Math.floor((Date.now() - new Date(icgoru.created_at)) / 864e5) : null };
 }
 
+// Marka kurulumu (0.11): logo ve en az 3 marka görseli zorunlu
+export async function setupFor(brandId) {
+  const b = await one('SELECT * FROM brands WHERE id=$1', [brandId]); if (!b) return null;
+  const n = await one(`SELECT (SELECT count(*) FROM media WHERE brand_id=$1 AND kind='upload')::int visuals, (SELECT count(*) FROM accounts WHERE brand_id=$1)::int accounts`, [brandId]);
+  return { ...setupStatus(b, n), brand: b };
+}
+
 // Sayfa rehberinin "Sıradaki adım" çubuğu için marka durumu (guide.mjs flowNext girdisi)
 export async function flowFor(ctx) {
   const b = ctx.brand; if (!b) return null;
-  const [s, x] = await Promise.all([brandState(b.id), one(`SELECT (SELECT count(*) FROM accounts WHERE brand_id=$1)::int accounts, (SELECT count(*) FROM accounts WHERE brand_id=$1 AND kind IS NOT NULL AND status='bagli')::int connected,
+  const [s, setup, x] = await Promise.all([brandState(b.id), setupFor(b.id), one(`SELECT (SELECT count(*) FROM accounts WHERE brand_id=$1)::int accounts, (SELECT count(*) FROM accounts WHERE brand_id=$1 AND kind IS NOT NULL AND status='bagli')::int connected,
     (SELECT count(*) FROM posts WHERE brand_id=$1 AND status<>'iptal')::int posts, (SELECT (offer IS NOT NULL AND audience IS NOT NULL) FROM brands WHERE id=$1) voice`, [b.id])]);
-  return { ...s, accounts: x.accounts, connected: x.connected, posts: x.posts, voiceOk: !!x.voice, consent: !!ctx.ws?.ai_consent_at, approvals: !!ctx.lim?.approvals, brandId: b.id, day: new Date(Date.now() + 3 * 3600e3).getUTCDate() };
+  return { ...s, setup, accounts: x.accounts, connected: x.connected, posts: x.posts, voiceOk: !!x.voice, consent: !!ctx.ws?.ai_consent_at, approvals: !!ctx.lim?.approvals, brandId: b.id, day: new Date(Date.now() + 3 * 3600e3).getUTCDate() };
 }

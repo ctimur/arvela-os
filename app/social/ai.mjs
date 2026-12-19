@@ -1,6 +1,7 @@
 // Arvela Social — yapay zekâ: Claude ile aylık plan ve metin seçenekleri, Agency paketinde görsel üretimi.
 // KVKK: ilk kullanımdan önce hesap sahibinin açık rızası alınır (yurt dışına aktarım: Anthropic, ABD). E-posta ve telefon numaraları gönderilmeden maskelenir.
 import { route, send, redirect, audit, need, needUsable } from './server.mjs';
+import { requireSetup } from './setup.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf, badge } from './ui.mjs';
 import { esc, nn, int, clip, HttpError, fmtDateTime, fromLocalInput } from './lib.mjs';
@@ -160,6 +161,7 @@ ${accounts.length ? '' : `<div class="note">Önce <a href="/markalar/${ctx.brand
   });
   route('POST', '/planla', async (ctx, res) => {
     need(ctx, 'owner', 'editor'); await guard(ctx, 'plan'); if (!ctx.brand) throw new HttpError(400, 'Önce bir marka oluşturun.');
+    if (!(await requireSetup(ctx, res))) return;
     const month = /^\d{4}-\d{2}$/.test(ctx.body.ay || '') ? ctx.body.ay : null; if (!month) throw new HttpError(400, 'Ay geçersiz.');
     const nowK = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 7); if (month < nowK) throw new HttpError(400, 'Geçmiş bir ay seçilemez.');
     const accounts = (await all('SELECT DISTINCT platform FROM accounts WHERE brand_id=$1', [ctx.brand.id])).map(a => a.platform);

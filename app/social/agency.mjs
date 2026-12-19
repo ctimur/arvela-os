@@ -3,10 +3,10 @@
 import { route, send, redirect, audit, need } from './server.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf, badge, publicPage } from './ui.mjs';
-import { esc, nn, int, clip, sha, token, HttpError, fmtDateTime, fmtDate } from './lib.mjs';
+import { esc, nn, int, clip, sha, token, HttpError, fmtDateTime, fmtDate, imageType } from './lib.mjs';
 import { PLATFORMS } from './plans.mjs';
 import { imageReady } from './ai.mjs';
-import { saveImage } from './media.mjs';
+import { saveImage, MAX_IMAGE } from './media.mjs';
 import { AGENTS, TASKS, DOC_KIND, DOC_ST, DOC_TONE, DNA_TOPICS, DNA_MIN, DNA_MAX, QTYPES, ENGINES, STAGES, pipeline, scorecard, readZip, postIdFromName,
   dnaQuestionPrompt, normalizeQuestion, dnaCoverage, DNA_EMOJI, PERSONA_AXES, PERSONA_KEYS, REPORT_SCORES } from './agents-core.mjs';
 import { ring, donut, bars, spark, radar, meters, emojiFor, VIZ, platEmo, platColor } from './viz.mjs';
@@ -16,6 +16,9 @@ import { PROV as CONNECT, configured as connectReady } from './connect.mjs';
 import { vaultReady } from './vault.mjs';
 import { startRun, callAgent, agencyReady, applyDnaToBrand, applyTheme, themeImages, autopilotTick } from './agency-run.mjs';
 import { GUIDE_MAX } from './ai-core.mjs';
+import { requireSetup } from './setup.mjs';
+import { saveLogo } from './brands.mjs';
+import { MIN_VISUALS } from './setup-core.mjs';
 
 export const needAgency = (ctx) => { need(ctx); if (!ctx.admin) throw new HttpError(403, 'Ajans paneli yalnız Arvela yöneticilerine açık.'); if (ctx.user.role === 'approver') throw new HttpError(403, 'Bu işlem için yetkiniz yok.'); };
 const brandOrGo = (ctx, res) => { if (!ctx.brand) { redirect(res, '/markalar'); return null; } return ctx.brand; };
@@ -137,6 +140,14 @@ ${opts ? `<div class="opts">${opts}</div>` : ''}${qn.tur === 'olcek' ? `<div cla
 <div class="sticky-act"><button class="gold">Cevapla ve devam et</button><button class="ghost" name="atla" value="1" formnovalidate>Atla</button></div></form>`;
 }
 const transcript = (answers) => (answers || []).length ? `<details class="card"><summary><strong>Verilen cevaplar (${answers.length})</strong></summary><ol class="qa">${answers.map(a => `<li><span class="muted">${DNA_EMOJI[a.konu] || ''} ${esc(DNA_TOPICS[a.konu] || '')}</span><strong>${esc(a.soru)}</strong><p>${esc(a.cevap)}</p></li>`).join('')}</ol></details>` : '';
+// Müşteri bağlantısında logo ve marka fotoğrafları kutusu
+async function pubVisuals(dna, tok, ok) {
+  const b = await one(`SELECT logo_id, (SELECT count(*) FROM media WHERE brand_id=$1 AND kind='upload')::int n FROM brands WHERE id=$1`, [dna.brand_id]);
+  return `<section class="card" id="gorseller"><h2>🔰 Logo ve marka fotoğrafları</h2><p class="muted" style="margin:0">Paylaşımlarınızı hazırlamak için logonuz ve en az ${MIN_VISUALS} fotoğraf gerekli: ürünleriniz, mekânınız, ekibiniz. Telefonla çekilmiş olması yeterli.</p>
+${ok ? '<div class="flash">Teşekkürler, dosyalarınız ajansınıza ulaştı.</div>' : ''}<p style="margin:0">${b.logo_id ? '✅ Logo alındı' : '⛔ Logo bekleniyor'} · ${b.n >= MIN_VISUALS ? '✅' : '⛔'} ${b.n} / ${MIN_VISUALS} fotoğraf</p>
+<form method="post" action="/d/${esc(tok)}/gorsel" enctype="multipart/form-data" class="stack" data-busy="Yükleniyor…"><label>Logo${b.logo_id ? ' (değiştirmek için)' : ''}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
+<label>Fotoğraflar (birden çok seçebilirsiniz)<input type="file" name="files" accept="image/*" multiple></label><div><button class="gold">Gönder</button></div></form></section>`;
+}
 const linkShown = new Map(); // DNA bağlantısı bir kez gösterilir
 const hits = new Map(); const rate = (k, max = 40) => { const n = Date.now(); const h = (hits.get(k) || []).filter(x => x > n - 60_000); h.push(n); hits.set(k, h); if (hits.size > 5000) hits.clear(); return h.length <= max; };
 
@@ -207,6 +218,7 @@ ${!ok && secrets.length ? `<p class="su-k">GitHub sırları: ${secrets.map(k => 
   route('POST', '/ajans/calistir', async (ctx, res) => {
     needAgency(ctx); if (!ctx.brand) throw new HttpError(400, 'Önce bir marka seçin.'); if (!agencyReady()) throw new HttpError(503, 'Yapay zekâ henüz etkin değil.');
     const task = String(ctx.body.task || ''); if (!['rapor', 'strateji', 'moodboard', 'plan', 'icgoru', 'dna_profil'].includes(task)) throw new HttpError(400, 'Geçersiz iş.');
+    if (task !== 'dna_profil' && !(await requireSetup(ctx, res))) return; // logo ve marka görselleri olmadan rapor, tema ve plan hazırlanmaz
     const id = await startRun({ wsId: ctx.ws.id, brandId: ctx.brand.id, task, input: { note: clip(nn(ctx.body.note), 800), month: ctx.body.month }, userId: ctx.user.id });
     await audit(ctx, 'agency.run', { id, task }); redirect(res, `/ajans/is/${id}`);
   });
@@ -333,7 +345,25 @@ ${(dna.answers || []).length && !running && !dna.pending?.bitti ? `<form method=
     const intro = !(dna.answers || []).length ? `<div class="note">Merhaba! Bu kısa görüşme markanızı tanımamız için. Sorular cevaplarınıza göre değişir; ${DNA_MIN}–${DNA_MAX} soru sürer. Dilediğiniz zaman ara verip aynı bağlantıdan devam edebilirsiniz.</div>` : '';
     send(res, 200, publicPage(`${dna.brand_name} · Marka DNA`, `<p class="muted" style="margin:0">Arvela Digital &amp; AI · ${esc(dna.link_label || '')}</p><h1>${esc(dna.brand_name)} · Marka DNA</h1>${intro}
 <section class="card dna">${dna.status === 'tamam' ? '<div class="flash">Görüşme tamamlandı. Teşekkür ederiz! Ajansınız sizinle iletişime geçecek.</div>' : dnaForm(dna, `/d/${p.token}`, '', { pub: true })}</section>
+${await pubVisuals(dna, p.token, ctx.url.searchParams.get('yuklendi'))}
 <p class="muted" style="font-size:12px">Cevaplarınız marka çalışması için Arvela'da saklanır ve yapay zekâ ile (Anthropic, ABD) işlenir. Telefon, e-posta gibi kişisel veri yazmayın; yazılırsa gönderilmeden gizlenir.</p>`), 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });
+  }, { open: true });
+  // Müşteri logo ve marka fotoğraflarını da aynı bağlantıdan yükler (kurulumun zorunlu adımları; hesap gerekmez)
+  route('POST', '/d/:token/gorsel', async (ctx, res, p) => {
+    if (!rate('u' + p.token, 10)) throw new HttpError(429, 'Çok fazla istek; biraz sonra tekrar deneyin.');
+    const dna = await dnaByToken(p.token);
+    const logo = ctx.files.find(x => x.field === 'logo' && x.data?.length); const files = ctx.files.filter(x => x.field === 'files' && x.data?.length).slice(0, 10);
+    if (!logo && !files.length) throw new HttpError(400, 'Dosya seçin.');
+    const used = Number((await one('SELECT COALESCE(sum(size),0)::bigint n FROM media WHERE workspace_id=$1', [dna.workspace_id])).n);
+    if (used + [logo, ...files].filter(Boolean).reduce((n, x) => n + x.data.length, 0) > 2 * 1024 ** 3) throw new HttpError(402, 'Ajansın medya alanı dolu; lütfen ajansınıza haber verin.');
+    if (logo) await saveLogo(dna.workspace_id, dna.brand_id, logo);
+    for (const x of files) {
+      const mime = imageType(x.data); if (!mime || mime === 'image/gif') throw new HttpError(400, 'Yalnız PNG, JPG ya da WEBP yüklenebilir.');
+      if (x.data.length > MAX_IMAGE) throw new HttpError(400, 'Her fotoğraf en çok 8 MB olabilir.');
+      await q(`INSERT INTO media (workspace_id, brand_id, kind, mime, bytes, name, size) VALUES ($1,$2,'upload',$3,$4,$5,$6)`, [dna.workspace_id, dna.brand_id, mime, x.data, clip(x.name, 120), x.data.length]);
+    }
+    await q(`INSERT INTO audit (workspace_id, action, detail) VALUES ($1,'dna.musteri_gorsel',$2)`, [dna.workspace_id, { brand: dna.brand_id, logo: !!logo, n: files.length }]);
+    redirect(res, `/d/${p.token}?yuklendi=1#gorseller`);
   }, { open: true });
   route('POST', '/d/:token', async (ctx, res, p) => {
     if (!rate('p' + p.token, 20)) throw new HttpError(429, 'Çok fazla istek; biraz sonra tekrar deneyin.');

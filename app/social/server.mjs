@@ -9,7 +9,7 @@ import { limits } from './plans.mjs';
 import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -78,7 +78,7 @@ export const server = http.createServer(async (req, res) => {
     if (url.pathname === '/favicon.svg') return send(res, 200, FAVICON, 'image/svg+xml', { 'Cache-Control': 'public, max-age=86400' });
     await loadSession(req, ctx);
     if (req.method === 'POST') {
-      ctx.body = await readBody(req, url.pathname === '/istem/zip' ? 42 * 1024 * 1024 : undefined); ctx.files = ctx.body.__files || []; delete ctx.body.__files;
+      ctx.body = await readBody(req, url.pathname === '/istem/zip' || url.pathname === '/marka-kurulum' || /^\/d\/[\w-]+\/gorsel$/.test(url.pathname) ? 42 * 1024 * 1024 : undefined); ctx.files = ctx.body.__files || []; delete ctx.body.__files;
       const r = routes.find(x => x.method === 'POST' && x.re.test(url.pathname));
       if (r?.open) { const o = req.headers.origin; const host = req.headers['x-forwarded-host'] || req.headers.host; if (o && host && new URL(o).host !== host) throw new HttpError(403, 'Geçersiz istek kaynağı.'); }
       else if (!ctx.session || !safeEqual(ctx.body.csrf || req.headers['x-csrf'] || '', ctx.session.csrf)) throw new HttpError(403, 'Oturum doğrulanamadı. Sayfayı yenileyip tekrar deneyin.');
@@ -100,7 +100,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 // Rotaları yükle ve başlat
-const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs'];
+const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs', './setup.mjs'];
 export async function start() {
   await ensureDatabase(); await migrate();
   for (const m of mods) (await import(m)).register();
