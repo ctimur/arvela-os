@@ -29,5 +29,8 @@ j = journey({ ...base, setup: { ready: true } }); assert.equal(j.length, 5, 'mü
 j = journey({ ...base, setup: { ready: true }, dna: 'tamam', rapor: { status: 'onaylandi' }, strateji: { status: 'onaylandi' }, moodboard: { status: 'onay' } }, { admin: true });
 assert.equal(j.find(r => r.cur).k, 'plan'); assert.equal(j.find(r => r.k === 'plan').st, 1);
 assert.ok(j.every(r => r.href.startsWith('/')));
+// Tüm taslaklar onaya gönderildiyse onay aşaması onay bekleyenleri açar
+j = journey({ ...base, setup: { ready: true }, approvedWaiting: 3 }); assert.equal(j.find(r => r.k === 'onay').href, '/gonderiler?durum=onay');
+j = journey({ ...base, setup: { ready: true }, drafts: 2, approvedWaiting: 3 }); assert.equal(j.find(r => r.k === 'onay').href, '/gonderiler?durum=hazirlik');
 assert.ok(GLOSSARY.length >= 15 && GLOSSARY.every(([t, d]) => t && d));
 console.log('social_setup: tamam');

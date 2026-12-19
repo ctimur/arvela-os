@@ -83,8 +83,8 @@ ${ctx.user.role === 'owner' ? (can ? `<form method="post" action="/markalar" cla
     const b = await brandFor(ctx, p.id); const acc = await all('SELECT * FROM accounts WHERE brand_id=$1 ORDER BY id', [b.id]);
     const accCount = (await one('SELECT count(*)::int n FROM accounts a JOIN brands b ON b.id=a.brand_id WHERE b.workspace_id=$1', [ctx.ws.id])).n;
     const editable = ctx.user.role !== 'approver'; const su = await setupFor(b.id);
-    send(res, 200, layout(ctx, b.name, `<div class="page-head"><div><p class="muted" style="margin:0"><a href="/markalar">Markalar</a></p><h1>${esc(b.name)}</h1></div>${editable ? `<a class="btn ${su.ready ? 'ghost' : 'gold'}" href="/marka-kurulum">🧩 Adım adım kurulum</a>` : ''}</div>
-${!su.ready ? `<div class="note">Kurulum eksik: ${esc(missingText(su))}. <a href="/marka-kurulum">Adım adım tamamlayın</a>; tamamlanmadan paylaşım hazırlanmaz.</div>` : ''}
+    send(res, 200, layout(ctx, b.name, `<div class="page-head"><div><p class="muted" style="margin:0"><a href="/markalar">Markalar</a></p><h1>${esc(b.name)}</h1></div>${editable ? `<a class="btn ${su.ready ? 'ghost' : 'gold'}" href="/marka-kurulum?marka=${b.id}">🧩 Adım adım kurulum</a>` : ''}</div>
+${!su.ready ? `<div class="note">Kurulum eksik: ${esc(missingText(su))}. <a href="/marka-kurulum?marka=${b.id}">Adım adım tamamlayın</a>; tamamlanmadan paylaşım hazırlanmaz.</div>` : ''}
 ${editable ? brandForm(ctx, b, `/markalar/${b.id}`) : `<div class="note">Marka ayarlarını yalnız sahip ve editörler değiştirebilir.</div>`}
 <section class="card" id="hesaplar"><h2>Sosyal hesaplar</h2><p class="muted">Instagram, Facebook ve LinkedIn hesaplarını <a href="/kanallar">Kanallar</a> sayfasından bağlayınca gönderiler otomatik paylaşılır. Buradan eklenen hesaplar elle paylaşım içindir; zamanı gelince hatırlatırız. (${accCount} / ${ctx.lim.accounts} hesap)</p>
 ${acc.length ? `<div class="tbl"><table><tr><th>Platform</th><th>Hesap</th><th>Tercih edilen saatler</th><th></th></tr>${acc.map(a => `<tr><td>${esc(PLATFORMS[a.platform]?.name || a.platform)}</td><td>${esc(a.handle)}</td><td>${esc(a.best_times || '—')}</td>
