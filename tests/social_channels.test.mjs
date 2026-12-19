@@ -22,6 +22,8 @@ assert.equal(P.liEscape('a\\b'), 'a\\\\b');
 // --- Meta yetki adresi
 const au = new URL(P.meta.authUrl('durum123'));
 assert.equal(au.searchParams.get('redirect_uri'), 'https://social.test/kanallar/meta/donus'); assert.ok(au.searchParams.get('scope').includes('instagram_content_publish'));
+process.env.META_CONFIG_ID = 'cfg42'; const au2 = new URL(P.meta.authUrl('d')); delete process.env.META_CONFIG_ID;
+assert.equal(au2.searchParams.get('config_id'), 'cfg42'); assert.equal(au2.searchParams.get('scope'), null, 'işletme uygulamasında scope gönderilmez');
 
 // --- sahte fetch ile paylaşım
 const calls = []; let reply = () => ({});
