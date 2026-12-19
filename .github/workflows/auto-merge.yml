@@ -1,0 +1,58 @@
+name: Otomatik birleştir ve yayınla
+
+# Bu depodaki bir daldan açılan PR, tüm kontrolleri (PR kontrol, gerekiyorsa Social AI canlı test) yeşil olunca
+# kendiliğinden main'e birleştirilir ve "Yayına al" başlatılır. Taslak (draft) PR'lar ve fork'lardan gelenler birleştirilmez.
+# Geri almak için GitHub'da birleşen PR'ın "Revert" düğmesi kullanılır; o PR da aynı yoldan yayına girer.
+on:
+  workflow_run:
+    workflows: ['PR kontrol', 'Social AI canlı test']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'PR numarası'
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  actions: write
+
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Kontroller yeşilse birleştir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_INPUT: ${{ inputs.pr }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -eu
+          if [ -n "${PR_INPUT:-}" ]; then
+            case "$PR_INPUT" in *[!0-9]*) echo "Geçersiz PR numarası"; exit 1;; esac
+            N="$PR_INPUT"
+          else
+            N=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.state=="open" and .base.ref=="main")][0].number // empty')
+          fi
+          [ -n "$N" ] || { echo "Açık PR yok"; exit 0; }
+          PR=$(gh api "repos/$REPO/pulls/$N")
+          echo "$PR" | jq -e --arg r "$REPO" '.state=="open" and .draft==false and .base.ref=="main" and .head.repo.full_name==$r' >/dev/null || { echo "#$N birleştirilmeye uygun değil (taslak, kapalı ya da fork)"; exit 0; }
+          SHA=$(echo "$PR" | jq -r .head.sha)
+          # Bu iş akışının kendi işi ("merge") ve eski Forge bildirimi ("report") dışındaki tüm kontroller bitmiş ve başarılı olmalı
+          RUNS=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" --jq '[.check_runs[] | select(.name!="merge" and .name!="report")]')
+          [ "$(echo "$RUNS" | jq 'length')" -gt 0 ] || { echo "Kontrol yok"; exit 0; }
+          BAD=$(echo "$RUNS" | jq -r '[.[] | select(.status!="completed" or (.conclusion|IN("success","skipped","neutral")|not)) | .name+":"+.status+":"+(.conclusion//"-")] | join(", ")')
+          [ -z "$BAD" ] || { echo "Bekleniyor ya da başarısız: $BAD"; exit 0; }
+          gh api -X PUT "repos/$REPO/pulls/$N/merge" -f merge_method=squash -f sha="$SHA" --jq .message
+          # GITHUB_TOKEN ile yapılan birleştirme push iş akışını tetiklemez; yayını doğrudan başlat
+          FILES=$(gh api "repos/$REPO/pulls/$N/files?per_page=100" --jq '[.[].filename | select(startswith("app/") or startswith("deploy/"))] | length')
+          if [ "$FILES" -gt 0 ]; then gh api -X POST "repos/$REPO/actions/workflows/deploy.yml/dispatches" -f ref=main && echo "Yayına al başlatıldı"; fi

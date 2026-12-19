@@ -87,10 +87,6 @@
   "\"path\": \"arvela-mail\",",
   "\"node\": \"Arvela OS'e gönder\","
  ],
- "ext-forge.js": [
-  "      await q(`UPDATE forge_changes SET status=$1, error=$2, merged_sha=COALESCE($3, merged_sha), deployed_at=CASE WHEN $1='yayinda' THEN now() ELSE deployed_at END, updated_at=now() WHERE pr=$4`,",
-  "    if (ctx.body.sha !== c.head_sha) throw new HttpError(409, 'Değişiklik siz bakarken güncellendi. Sayfayı yenileyip yeniden inceleyin.');"
- ],
  "ext-crm.js": [
   "  const team = (a) => all(`SELECT id, name FROM users WHERE agency_id=$1 AND active AND role IN ('admin','staff') ORDER BY name`, [a]);",
   "${rows.some(r => !OPEN_STAGES.includes(r.stage)) ? `<section class=\"card\"><h2>Kapananlar</h2>${rows.filter(r => !OPEN_STAGES.includes(r.stage)).slice(0, 30).map(l => `<a class=\"line\" href=\"/satis/${l.id}\"><span class=\"grow\"><strong>${h(l.name)}</strong><span class=\"muted\">${h(l.lost_reason || l.interest || '')}</span></span>${badge(STAGES[l.stage], STAGE_TONE[l.stage])}</a>`).join('')}</section>` : ''}`, '/satis'));",

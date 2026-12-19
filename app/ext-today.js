@@ -59,9 +59,6 @@ export function buildActions(d, { admin, now = Date.now() }) {
     out.push({ score: n >= 2 ? 60 : 35, tone: 'warn', tag: 'Onay', meta: t`${a.client} · ${ago(n)} müşteride`, title: a.title, body: '',
       actions: [...(link && n >= 1 ? [["WhatsApp'tan hatırlat", link, 'pri', true]] : []), ['Onayı aç', `/onaylar/${a.id}`, link && n >= 1 ? 'sec' : 'pri']] });
   }
-  if (admin && d.forgePending) out.push({ score: 80, tone: 'warn', tag: 'Forge', meta: 'Arvela OS güncellemesi',
-    title: t`${d.forgePending} değişiklik onayınızı bekliyor`, body: 'İnceleyip onaylarsanız yayına girer; istediğiniz zaman tek tıkla geri alabilirsiniz.',
-    actions: [['Değişiklikleri incele', '/forge', 'pri']] });
   if (admin && d.monthlyDue) out.push({ score: 55, tone: 'warn', tag: 'Fatura', meta: t`${d.monthlyDue} müşteri · ${d.period}`,
     title: 'Bu ayın aylık faturaları henüz açılmadı', body: 'Aktif aylık hizmetlerden taslakları tek tuşla oluştur, kontrol edip gönder.',
     actions: [['Faturalara git', '/faturalar', 'pri']] });
@@ -99,14 +96,14 @@ function actionCard(x, h, size) {
 const CATS = { karar: 'Karar', gorev: 'Görev', para: 'Para', satis: 'Satış', site: 'Site', diger: 'Diğer' };
 export function catOf(tag) {
   const x = String(tag || '').toLocaleLowerCase('tr');
-  if (/onay|karar|forge/.test(x)) return 'karar';
+  if (/onay|karar/.test(x)) return 'karar';
   if (/görev|sıra sende|aşama|paket/.test(x)) return 'gorev';
   if (/fatura|havale|ödeme/.test(x)) return 'para';
   if (/aday|teklif|görüşme|satış/.test(x)) return 'satis';
   if (/site/.test(x)) return 'site';
   return 'diger';
 }
-export function registerToday({ all, one, h, layout, need, STAFF, forgePending, extraActions, csrfField }) {
+export function registerToday({ all, one, h, layout, need, STAFF, extraActions, csrfField }) {
   // Bugünün akışı: saatli ön görüşmeler, bugünkü hatırlatmalar ve bugün teslim görevler
   async function dayFlow(a, uid) {
     const [calls, rems, due] = await Promise.all([
@@ -141,9 +138,8 @@ export function registerToday({ all, one, h, layout, need, STAFF, forgePending, 
         AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.client_id=cs.client_id AND i.period=$2 AND i.status<>'iptal')`, [a, period]) : { n: 0 },
       one(`SELECT count(*)::int n FROM tasks WHERE agency_id=$1 AND assignee_id=$2 AND status='bitti'`, [a, ctx.user.id]),
     ]);
-    const fp = admin && forgePending ? await forgePending().catch(() => 0) : 0;
     const snooze = (await one(`SELECT value FROM settings WHERE agency_id=$1 AND key='today.sites_snooze'`, [a]).catch(() => null))?.value;
-    const d = { sites, tasks, approvals, clients, overdue, notified, draftQuotes, draftInvoices, monthlyDue: md?.n || 0, period, forgePending: fp, sitesSnoozed: !!snooze && new Date(snooze) > new Date() };
+    const d = { sites, tasks, approvals, clients, overdue, notified, draftQuotes, draftInvoices, monthlyDue: md?.n || 0, period, sitesSnoozed: !!snooze && new Date(snooze) > new Date() };
     const extra = (extraActions ? await extraActions(a).catch(() => []) : []).filter(x => admin || !x.adminOnly);
     const acts = [...buildActions(d, { admin }), ...extra].sort((x, y) => y.score - x.score); const cf = csrfField ? csrfField(ctx) : ''; for (const x of acts) x.csrf = cf; const pulse = buildPulse(d);
     const first = ctx.user.name.split(' ')[0]; const summary = daySummary(acts); const o = themeOpts(ctx);
