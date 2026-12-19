@@ -107,9 +107,13 @@ export function normalizeOptions(j, max) {
 
 // Görsel istemi: [U<id>] ürün etiketlerini ürün adına çevirir; referans fotoğraf varsa ürünün aslına sadık kalınmasını ister.
 // Ürünün üzerindeki gerçek kurumsal işaretler korunur, görsele ek yazı/logo eklenmez.
-export function imagePrompt({ prompt, sector, colors = '', products = [], refs = 0 }) {
+export function imagePrompt({ prompt, sector, colors = '', products = [], refs = 0, library = 0, logo = false }) {
   const byId = new Map(products.map(p => [Number(p.id), maskPII(p.name)]));
   const text = maskPII(String(prompt || '').replace(/\[U(\d+)\]/g, (_, id) => byId.has(Number(id)) ? `(${byId.get(Number(id))})` : '')).replace(/\s{2,}/g, ' ').trim();
-  const ref = refs ? ` Ekli ${refs} referans fotoğraf markanın gerçek ürünleridir (${products.slice(0, refs).map(p => maskPII(p.name)).join('; ')}): ürünlerin biçimini, rengini, malzemesini ve üzerindeki baskıyı birebir koru, yeniden tasarlama.` : '';
-  return `${text}\n\nSosyal medya gönderisi için fotoğraf gerçekçiliğinde, profesyonel bir görsel. Sektör: ${maskPII(sector || '-')}.${colors ? ` Markanın renk paleti: ${colors}.` : ''}${ref} Görsele ayrıca yazı, logo, marka adı ya da filigran ekleme${refs ? ' (ürünün üzerinde zaten bulunan orijinal baskı hariç)' : ''}; tanınabilir gerçek kişi olmasın.`;
+  // Referans sırası: kütüphane görselleri → katalog ürünleri → logo
+  const lib = library ? ` İlk ${library} referans fotoğraf markanın kendi kütüphanesinden gerçek ürün ve marka görselleridir.` : '';
+  const ref = refs ? ` ${library ? `Sonraki ${refs}` : `Ekli ${refs}`} referans fotoğraf markanın gerçek ürünleridir (${products.slice(0, refs).map(p => maskPII(p.name)).join('; ')}).` : '';
+  const keep = library || refs ? ' Ürünlerin biçimini, rengini, malzemesini ve üzerindeki baskıyı birebir koru, yeniden tasarlama. Görselde yalnız referanslardaki ürünleri kullan; referanslarda olmayan ürün, ambalaj ya da marka uydurma.' : '';
+  const lg = logo ? ' Son referans markanın logosudur: logoyu yalnız bir kez, küçük ve bozmadan kullan.' : '';
+  return `${text}\n\nSosyal medya gönderisi için fotoğraf gerçekçiliğinde, profesyonel bir görsel. Sektör: ${maskPII(sector || '-')}.${colors ? ` Markanın renk paleti: ${colors}.` : ''}${lib}${ref}${keep}${lg} Görsele ayrıca yazı, ${logo ? 'başka logo' : 'logo'}, marka adı ya da filigran ekleme${library || refs ? ' (ürünün üzerinde zaten bulunan orijinal baskı hariç)' : ''}; tanınabilir gerçek kişi olmasın.`;
 }

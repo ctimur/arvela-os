@@ -60,6 +60,17 @@ async function productRefs(brandId, text) {
   return { products: [...used, ...products.filter(p => !used.includes(p))], refs };
 }
 
+// Kullanıcının seçtiği marka kütüphanesi görselleri (en çok 4) ve istenirse logo: yalnız bu markanın, GIF olmayan görselleri
+export const MAX_LIB_REFS = 4;
+async function libraryRefs(wsId, brandId, ids = [], logo = false) {
+  const want = [...new Set(ids.map(int).filter(Boolean))].slice(0, MAX_LIB_REFS);
+  const ok = (m) => m && /^image\/(png|jpeg|webp)$/.test(m.mime);
+  const rows = want.length ? await all(`SELECT id, mime, bytes FROM media WHERE workspace_id=$1 AND brand_id=$2 AND id = ANY($3::int[]) AND kind IN ('upload','logo')`, [wsId, brandId, want]) : [];
+  const lib = want.map(id => rows.find(r => r.id === id)).filter(ok).map(m => ({ buf: m.bytes, mime: m.mime }));
+  const l = logo ? await one(`SELECT m.mime, m.bytes FROM brands b JOIN media m ON m.id=b.logo_id AND m.workspace_id=b.workspace_id WHERE b.id=$1 AND b.workspace_id=$2`, [brandId, wsId]) : null;
+  return { lib, logo: ok(l) ? { buf: l.bytes, mime: l.mime } : null };
+}
+
 // ---------- Kota ve rıza ----------
 export async function usage(wsId) {
   const r = await one(`SELECT count(*) FILTER (WHERE kind IN ('plan','metin'))::int text, count(*) FILTER (WHERE kind='gorsel')::int img FROM ai_jobs
@@ -109,15 +120,32 @@ export async function runImage(jobId) {
     const brand = await one('SELECT * FROM brands WHERE id=$1', [job.brand_id]);
     const colors = Object.values(brand.colors || {}).filter(Boolean).join(', ');
     const { products, refs } = await productRefs(job.brand_id, inp.prompt).catch(() => ({ products: [], refs: [] }));
-    const size = inp.format === 'kare' ? '1024x1024' : '1024x1536'; const make = (n) => imagePrompt({ prompt: inp.prompt, sector: brand.sector, colors, products, refs: n });
+    const { lib, logo } = await libraryRefs(job.workspace_id, job.brand_id, inp.refs || [], !!inp.logo);
+    if ((inp.refs || []).length && !lib.length) throw new Error('Seçilen kütüphane görselleri okunamadı (PNG, JPG ya da WEBP olmalı).');
+    const size = inp.format === 'kare' ? '1024x1024' : '1024x1536'; const make = (n) => imagePrompt({ prompt: inp.prompt, sector: brand.sector, colors, products, refs: n, library: lib.length, logo: !!logo });
+    const refImgs = [...lib, ...refs, ...(logo ? [logo] : [])];
     let buf;
-    try { buf = await openaiImage(make(refs.length), size, refs); }
-    catch (e) { if (!refs.length || /kurallarına takıldı|anahtarı geçersiz/.test(e.message)) throw e; console.error('referanslı görsel olmadı, düz üretime geçildi'); buf = await openaiImage(make(0), size); }
+    try { buf = await openaiImage(make(refs.length), size, refImgs); }
+    catch (e) { // kütüphane seçildiyse uydurma ürünlü düz üretime düşülmez
+      if (!refs.length || lib.length || logo || /kurallarına takıldı|anahtarı geçersiz/.test(e.message)) throw e;
+      console.error('referanslı görsel olmadı, düz üretime geçildi'); buf = await openaiImage(imagePrompt({ prompt: inp.prompt, sector: brand.sector, colors, products, refs: 0 }), size);
+    }
     const ctx = { ws: { id: job.workspace_id }, user: { id: job.created_by } };
     const m = await saveImage(ctx, buf, `yz-${job.post_id || 'gorsel'}.png`, 'ai', job.brand_id);
     if (job.post_id) await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, job.post_id]);
     await finish(jobId, 'bitti', { media: m.id }, null, { model: IMAGE_MODEL() });
   } catch (e) { await finish(jobId, 'hata', null, String(e.message || e).slice(0, 300)); }
+}
+
+// Görsel üretiminde referans verilecek kütüphane görselleri: gönderiye eklenmiş yüklemeler önceden seçili gelir
+async function refPicker(ctx, p) {
+  const rows = await all(`SELECT id FROM media WHERE workspace_id=$1 AND brand_id=$2 AND kind='upload' AND mime IN ('image/png','image/jpeg','image/webp') ORDER BY (id = ANY($3::int[])) DESC, id DESC LIMIT 24`, [ctx.ws.id, p.brand_id, p.media_ids || []]);
+  const b = await one('SELECT logo_id FROM brands WHERE id=$1 AND workspace_id=$2', [p.brand_id, ctx.ws.id]);
+  const on = new Set(rows.filter(m => (p.media_ids || []).includes(m.id)).slice(0, MAX_LIB_REFS).map(m => m.id));
+  const grid = rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;max-height:260px;overflow:auto">${rows.map(m => `<label style="position:relative;display:block;cursor:pointer"><img src="/medya/${m.id}" alt="Kütüphane görseli ${m.id}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block"><input type="checkbox" name="ref" value="${m.id}"${on.has(m.id) ? ' checked' : ''} style="position:absolute;top:4px;left:4px;width:18px;height:18px"></label>`).join('')}</div>`
+    : `<p class="muted" style="margin:0">Kütüphanede ürün fotoğrafı yok. <a href="/medya">Kütüphaneye yükleyin</a>; seçtikleriniz görsele aynen girer.</p>`;
+  return `<fieldset style="border:0;padding:0;margin:0"><legend style="font-size:13px;font-weight:600;margin-bottom:6px">📦 Referans görseller (en çok ${MAX_LIB_REFS})</legend>${grid}
+<p class="muted" style="margin:6px 0 0;font-size:12px">Seçtiğiniz kütüphane fotoğrafları yapay zekâya gönderilir; görselde yalnız bu ürünler ve istemdeki katalog ürünleri kullanılır, yeni ürün uydurulmaz.</p>${b?.logo_id ? `<label class="chk" style="margin-top:6px"><input type="checkbox" name="logo" value="1"> Marka logosunu da kullan</label>` : ''}</fieldset>`;
 }
 
 // Gönderi düzenleyicisindeki yapay zekâ kutusu
@@ -130,7 +158,7 @@ export async function aiPanel(ctx, p, jobId) {
   const optsHtml = job?.status === 'bitti' ? (job.output?.secenekler || []).map((o, i) => `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:#FBF9F4">
 <p style="margin:0 0 6px;white-space:pre-wrap">${esc(o.metin)}</p>${o.etiketler ? `<p class="muted" style="margin:0 0 8px">${esc(o.etiketler)}</p>` : ''}
 <form method="post" action="/gonderi/${p.id}/yz/${job.id}">${f}<input type="hidden" name="i" value="${i}"><button class="ghost">Bunu kullan</button></form></div>`).join('') : job?.status === 'hata' ? `<div class="err">${esc(job.error)}</div>` : '';
-  const img = ctx.lim.aiImages && imageReady() ? `<form class="stack" method="post" action="/gonderi/${p.id}/yz-gorsel" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${f}<label>Yapay zekâ görseli (Agency)<textarea name="prompt" rows="2" maxlength="600" required placeholder="Örn. ürünün doğal ışıkta, sade zeminde yakın çekimi">${esc(p.visual_brief || '')}</textarea></label><div><button class="ghost">Görsel üret</button></div></form>` : '';
+  const img = ctx.lim.aiImages && imageReady() ? `<form class="stack" method="post" action="/gonderi/${p.id}/yz-gorsel" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${f}<label>Yapay zekâ görseli (Agency)<textarea name="prompt" rows="2" maxlength="600" required placeholder="Örn. ürünün doğal ışıkta, sade zeminde yakın çekimi">${esc(p.visual_brief || '')}</textarea></label>${await refPicker(ctx, p)}<div><button class="ghost">Görsel üret</button></div></form>` : '';
   return `<section class="card" id="yz"><h2>Yapay zekâ</h2><form class="stack" method="post" action="/gonderi/${p.id}/yz">${f}<div class="row"><label>İşlem<select name="islem">${Object.entries(OPS).map(([k, v]) => `<option value="${k}"${(!p.caption && k === 'yaz') ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
 <label>Ek istek (isteğe bağlı)<input name="not" maxlength="300" placeholder="Hafta sonu kampanyasını vurgula"></label><div><button class="gold">3 seçenek üret</button></div><p class="muted" style="margin:0">Kişisel veri (müşteri adı, telefon) yazmayın. Öneriler kaydedilmeden önce gösterilir.</p></form>${optsHtml}${img}</section>`;
 }
@@ -239,9 +267,10 @@ ${posts.length ? `<section class="card"><h2>${posts.length} gönderi hazır</h2>
     need(ctx, 'owner', 'editor'); await guard(ctx, 'gorsel');
     const p = await one('SELECT * FROM posts WHERE id=$1 AND workspace_id=$2', [int(pr.id), ctx.ws.id]); if (!p) throw new HttpError(404, 'Gönderi bulunamadı.');
     const prompt = clip(nn(ctx.body.prompt), 600); if (!prompt) throw new HttpError(400, 'Görseli anlatın.');
+    const refIds = [...new Set([].concat(ctx.body.ref || []).map(int).filter(Boolean))]; if (refIds.length > MAX_LIB_REFS) throw new HttpError(400, `En çok ${MAX_LIB_REFS} referans görsel seçin (${refIds.length} seçildi).`);
     if (await one(`SELECT 1 FROM ai_jobs WHERE workspace_id=$1 AND kind='gorsel' AND status='calisiyor'`, [ctx.ws.id])) throw new HttpError(409, 'Zaten üretilen bir görsel var; birkaç saniye bekleyin.');
     const job = await one(`INSERT INTO ai_jobs (workspace_id, brand_id, post_id, kind, input, model, created_by) VALUES ($1,$2,$3,'gorsel',$4,$5,$6) RETURNING id`,
-      [ctx.ws.id, p.brand_id, p.id, JSON.stringify({ prompt, format: FORMATS[p.format] ? p.format : 'kare' }), IMAGE_MODEL(), ctx.user.id]);
+      [ctx.ws.id, p.brand_id, p.id, JSON.stringify({ prompt, format: FORMATS[p.format] ? p.format : 'kare', refs: refIds, logo: ctx.body.logo === '1' }), IMAGE_MODEL(), ctx.user.id]);
     await audit(ctx, 'ai.image', { post: p.id, job: job.id }); runImage(job.id); redirect(res, `/yz-is/${job.id}`);
   });
 }

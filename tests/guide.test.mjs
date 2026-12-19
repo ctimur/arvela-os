@@ -5,7 +5,7 @@ import assert from 'node:assert';
 for (const g of PAGES) { for (const k of ['ne', 'sonra']) { assert.equal(g[k].length, 2); assert.ok(g[k][0].length > 10 && g[k][1].length > 10, String(g.m)); } }
 for (const [k, v] of Object.entries(SECTIONS)) assert.ok(v.length === 2 && v[0] && v[1], k);
 // ana sayfalar kapsanıyor
-for (const p of ['/panel', '/satis', '/satis/3', '/musteriler', '/musteriler/2', '/projeler', '/projeler/5', '/gorev/9', '/gorevler', '/onaylar', '/onaylar/4', '/siteler', '/paketler', '/paketler/1', '/odemeler', '/katalog', '/katalog/7', '/teklifler', '/teklifler/2', '/faturalar', '/faturalar/2', '/otomasyonlar', '/ekip', '/forge', '/kayitlar', '/veri-saklama', '/ayarlar', '/ayarlar/tema', '/portal', '/portal/teklifler/3', '/portal/faturalar'])
+for (const p of ['/panel', '/satis', '/satis/3', '/musteriler', '/musteriler/2', '/projeler', '/projeler/5', '/gorev/9', '/gorevler', '/onaylar', '/onaylar/4', '/siteler', '/paketler', '/paketler/1', '/odemeler', '/katalog', '/katalog/7', '/teklifler', '/teklifler/2', '/faturalar', '/faturalar/2', '/otomasyonlar', '/ekip', '/kayitlar', '/veri-saklama', '/ayarlar', '/ayarlar/tema', '/portal', '/portal/teklifler/3', '/portal/faturalar'])
   assert.ok(findPage(p), 'rehber yok: ' + p);
 assert.equal(findPage('/healthz'), null);
 

@@ -85,4 +85,13 @@ console.log('social_llm: tamam');
   assert.doesNotMatch(imagePrompt({ prompt: 'x', products: [] }), /referans/);
   assert.doesNotMatch(imagePrompt({ prompt: '[U1]', products: [{ id: 1, name: 'Kart: m@x.com 0532 123 45 67' }], refs: 1 }), /m@x\.com|0532/, 'ürün adı da maskelenir');
 }
+{ // Kütüphane görselleri + logo referansı
+  const { imagePrompt } = await import('../app/social/ai-core.mjs');
+  const lib = imagePrompt({ prompt: 'Vitrinde [U5]', products: [{ id: 5, name: 'Kartvizit' }], refs: 1, library: 2, logo: true });
+  assert.match(lib, /İlk 2 referans fotoğraf markanın kendi kütüphanesinden/); assert.match(lib, /Sonraki 1 referans/); assert.match(lib, /yalnız referanslardaki ürünleri kullan/);
+  assert.match(lib, /Son referans markanın logosudur/); assert.match(lib, /başka logo/);
+  const only = imagePrompt({ prompt: 'Masa düzeni', library: 1 });
+  assert.match(only, /İlk 1 referans/); assert.doesNotMatch(only, /Sonraki|logosudur/); assert.match(only, /uydurma/);
+  assert.doesNotMatch(imagePrompt({ prompt: 'x' }), /uydurma|logosudur/, 'referanssız istem değişmez');
+}
 console.log('social_llm görsel referansı: tamam');
