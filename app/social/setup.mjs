@@ -55,6 +55,9 @@ export function register() {
   route('GET', '/marka-kurulum', async (ctx, res) => {
     if (ctx.user.role === 'approver') return redirect(res, '/');
     if (!ctx.brand) return redirect(res, '/markalar');
+    // Marka kartından gelindiyse o markayı seç (kurulum seçili markada çalışır)
+    const pick = ctx.brands.find(x => x.id === Number(ctx.url.searchParams.get('marka')));
+    if (pick) return redirect(res, '/marka-kurulum', { 'Set-Cookie': `sb=${pick.id}; Path=/; SameSite=Lax; Max-Age=31536000` });
     const st = await setupFor(ctx.brand.id); const b = st.brand;
     const k = STEP_KEYS.includes(ctx.url.searchParams.get('adim')) ? ctx.url.searchParams.get('adim') : st.first;
     const i = STEP_KEYS.indexOf(k); const step = SETUP_STEPS[i]; const prev = STEP_KEYS[i - 1]; const next = STEP_KEYS[i + 1];
