@@ -40,6 +40,6 @@ ${rows.length ? `<div class="media-grid">${rows.map(m => `<figure><a href="/medy
   route('POST', '/medya/:id/sil', async (ctx, res, p) => {
     need(ctx, 'owner', 'editor');
     const m = await one(`SELECT id FROM media m WHERE id=$1 AND workspace_id=$2 AND NOT EXISTS (SELECT 1 FROM posts p WHERE m.id = ANY(p.media_ids)) AND NOT EXISTS (SELECT 1 FROM brands b WHERE b.logo_id=m.id)`, [int(p.id), ctx.ws.id]);
-    if (!m) throw new HttpError(400, 'Görsel bir gönderide kullanılıyor ya da bulunamadı.'); await q('DELETE FROM media WHERE id=$1', [m.id]); redirect(res, '/medya');
+    if (!m) throw new HttpError(400, 'Görsel bir gönderide kullanılıyor ya da bulunamadı.'); await q('DELETE FROM media WHERE id=$1', [m.id]); redirect(res, ctx.body.back === '/marka-kurulum?adim=gorseller' ? ctx.body.back : '/medya');
   });
 }

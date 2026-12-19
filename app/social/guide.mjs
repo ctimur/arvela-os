@@ -1,8 +1,11 @@
 // Arvela Social — sayfa rehberi (social 0.9): her sayfada "Bu sayfa nasıl kullanılır" penceresi ve sürekli "Sıradaki adım" yönlendirmesi.
 // Saf modül (veritabanısız): sayfa anahtarı, rehber metinleri ve marka durumundan sıradaki adımı hesaplama. Test: tests/social_guide.test.mjs
 
+import { missingText } from './setup-core.mjs';
+
 // Ajans süreci: rehberde "Büyük resim" olarak gösterilir
 export const FLOW = [
+  ['🧩', 'Marka kurulumu', 'İşletme, müşteriler, logo ve en az 3 marka fotoğrafı (zorunlu)', '/marka-kurulum'],
   ['🧬', 'Marka DNA', 'Müşteriyle dinamik görüşme; ses, kitle, değerler', '/dna'],
   ['📊', 'Rapor', 'SWOT, rakip, KPI ve 90 günlük yol haritası; siz onaylarsınız', '/strateji'],
   ['🎯', 'Strateji', 'Hedef, taktik, içerik karışımı; siz onaylarsınız', '/strateji'],
@@ -18,8 +21,12 @@ export const GUIDES = {
   bugun: { e: '☀️', t: 'Bugün', d: 'Seçili markanın günlük özeti: bugün paylaşılacaklar, onay bekleyenler, gecikenler ve önümüzdeki 7 gün.', flow: true,
     s: ['Üstteki seçiciden çalışmak istediğiniz markayı seçin; tüm sayfalar o markaya göre açılır.', 'Kırmızı "Zamanı geçti" bölümü varsa önce onları paylaşın ya da yeni tarihe taşıyın.', '"Onay bekleyenler" listesindeki gönderilere girip onaylayın ya da düzeltme isteyin.', 'Sayfanın üstündeki "Sıradaki adım" çubuğu sizi her zaman yapılacak bir sonraki işe götürür.'],
     tip: 'Sağ üstteki "?" düğmesi her sayfada bu rehberi yeniden açar.', n: ['/takvim', 'Takvimi aç'] },
-  baslangic: { e: '🚀', t: 'Başlangıç', d: 'İlk kurulum listesi. Beş adım tamamlanınca marka paylaşıma hazırdır.', flow: true,
-    s: ['Listedeki ilk tamamlanmamış adıma tıklayın.', 'Marka kartında ne sattığınızı, hedef kitleyi ve ses tonunu yazın.', 'Sosyal hesap, logo ve renkleri ekleyin; fotoğraflarınızı Medya’ya yükleyin.', 'İlk gönderinizi planlayın ya da yapay zekâya aylık plan yazdırın.'], n: ['/markalar', 'Markalara git'] },
+  baslangic: { e: '🗺️', t: 'Yol haritası', d: 'Markanızın sosyal medya yolculuğu baştan sona: hangi aşamadasınız, sırada ne var. Sosyal medya bilgisi gerekmez.', flow: true,
+    s: ['Altın çerçeveli "Şu an buradasınız" aşamasındaki düğmeye basın; sizi yapılacak işe götürür.', '✓ olan aşamalar tamam; istediğiniz zaman "Düzenle" ile dönebilirsiniz.', 'Anlamadığınız bir kelime olursa menüdeki Sözlük sayfasına bakın.'], n: ['/marka-kurulum', 'Marka kurulumu'] },
+  'marka-kurulum': { e: '🧩', t: 'Marka kurulumu', d: 'Markanızı birkaç kısa adımda tanıtırsınız: işletmeniz, müşterileriniz, logonuz, marka fotoğraflarınız, konuşma tarzınız ve hesaplarınız.',
+    s: ['Her ekranda tek bir konu var. Doldurup "Kaydet ve devam et"e basın.', 'Logo ve en az 3 marka fotoğrafı zorunludur; bunlar olmadan paylaşım hazırlanmaz. Logoyu seçince renkleriniz kendiliğinden önerilir.', 'İsteğe bağlı adımları "Şimdilik geç" ile atlayabilirsiniz.', 'Üstteki adım çiplerine dokunarak istediğiniz adıma dönebilirsiniz; son ekranda eksikler listelenir.'],
+    tip: 'Fotoğraflarınız müşteride mi? Marka DNA sayfasındaki müşteri bağlantısından logo ve fotoğrafları müşteri kendisi yükleyebilir.', n: ['/baslangic', 'Yol haritası'] },
+  sozluk: { e: '📖', t: 'Sözlük', d: 'Ekranlarda geçen sosyal medya ve ajans terimlerinin sade açıklamaları.', s: ['Bilmediğiniz kelimeyi listede bulun.', 'Açıklamayı okuyup kaldığınız sayfaya dönün.'], n: ['/baslangic', 'Yol haritası'] },
   ajans: { e: '🏢', t: 'Ajans merkezi', d: 'Seçili markanın tüm ajans sürecini tek ekranda yönetirsiniz: süreç hattı, sıradaki adım, ajan işleri, otomatik pilot.', flow: true, agency: true,
     s: ['"Süreç hattı" markanın hangi aşamada olduğunu gösterir; ✓ olanlar tamam.', 'Altın çerçeveli "Sıradaki adım" kutusundaki düğmeye basın: ya bir ajan işe başlar ya da onay vermeniz gereken sayfa açılır.', '"Ajanlara iş ver" bölümünden rapor, strateji, tema, aylık plan ya da içgörüyü istediğiniz an yeniden hazırlatabilirsiniz; "Ajana not ekle" ile yönlendirin.', 'Süreç oturunca "Otomatik pilotu aç": ajanlar sırayı kendileri ilerletir, yalnız onay gereken yerde durur.'],
     tip: 'Birden çok marka varsa en alttaki "Tüm markalar" tablosu her markanın sıradaki işini gösterir.', n: ['/dna', 'Marka DNA'] },
@@ -36,9 +43,9 @@ export const GUIDES = {
     tip: 'En alttaki yıldızlarla ajanı puanlayın; puanlar haftalık gelişim turunda kullanılır.', n: ['/ajans', 'Ajans merkezi'] },
   is: { e: '⚙️', t: 'Ajan işi', d: 'Bir ajanın yürüttüğü işin durumu. Çalışırken sayfa kendiliğinden yenilenir.', agency: true,
     s: ['"Çalışıyor" yazıyorsa bekleyin ya da sayfadan ayrılın; iş arka planda sürer.', 'İş bitince ilgili belge ya da plan açılır.', 'Hata olursa "Tekrar dene" düğmesine basın.'], n: ['/ajans', 'Ajans merkezi'] },
-  moodboard: { e: '🎨', t: 'Tasarım temaları', d: 'Sanat Yönetmeni DNA ve stratejiye göre üç görsel çizgi önerir: palet, tipografi, fotoğraf dili ve görsel istemleri.', agency: true,
+  moodboard: { e: '🎨', t: 'Görsel tarz (tasarım temaları)', d: 'Sanat Yönetmeni DNA ve stratejiye göre üç görsel çizgi önerir: palet, tipografi, fotoğraf dili ve görsel istemleri.', agency: true,
     s: ['"Temaları hazırla" ile üç tema isteyin.', 'Temaları karşılaştırın; isterseniz "Moodboard görselleri üret" ile örnek görselleri görün.', 'Beğendiğiniz temada "Bu temayı seç"e basın. Seçilen tema şablon renklerine ve tüm görsel istemlerine işlenir.'], n: ['/ajans', 'Aylık planı hazırlat'] },
-  istem: { e: '🪄', t: 'İstem stüdyosu', d: 'Görselsiz gönderiler için görsel üretim merkezi. Görseller seçili temaya ve markaya göre yazılmış istemlerle üretilir.', agency: true,
+  istem: { e: '🪄', t: 'Görsel üretimi (istem stüdyosu)', d: 'Görselsiz gönderiler için görsel üretim merkezi. Görseller seçili temaya ve markaya göre yazılmış istemlerle üretilir.', agency: true,
     s: ['"1 · Gönderileri seç" listesinde görseli olmayan gönderiler işaretli gelir.', '"2 · Motor" bölümünde istemi hangi araçta kullanacağınızı seçin (ChatGPT, Midjourney, Canva…).', '"İstem paketini hazırla"ya basın. Paket açılınca ister "Dahili AI ile üret" deyin, ister istemleri kopyalayıp dış araçta üretin.', 'Dış araçta ürettiğiniz dosyaları P123-1.png gibi gönderi numarasıyla adlandırıp tek zip olarak yükleyin; her dosya kendi gönderisine eklenir.'],
     tip: 'Tek bir gönderinin görselini gönderi sayfasındaki "Görsel üret" ya da "Şablondan görsel üret" ile de hazırlayabilirsiniz.', n: ['/gonderiler?durum=hazirlik', 'Taslakları onaya gönder'] },
   urunler: { e: '🛍️', t: 'Ürün kataloğu', d: 'Markanın web sitesindeki ürünleri (WooCommerce, Shopify ya da site haritası) tarar. Ajanlar gerçek ürünleri ve fotoğraflarını içeriklerde kullanır.', agency: true,
@@ -60,17 +67,17 @@ export const GUIDES = {
     s: ['Görsellere dokunup telefona kaydedin.', '"Metni kopyala"ya basın.', 'Uygulamayı açıp görseli seçin, metni yapıştırıp paylaşın; sonra "Paylaştım, işaretle"ye basın.'], n: ['/', 'Bugün'] },
   sablon: { e: '🖌️', t: 'Şablondan görsel', d: 'Marka renkleri, yazı tipi ve logosuyla hazır şablonlardan gönderi görseli üretir.',
     s: ['Bir şablon seçin, başlık ve alt metni yazın, isterseniz fotoğraf seçin.', 'Önizleme anında güncellenir.', '"Görseli kaydet"e basın; görsel gönderiye eklenir.'], n: ['/gonderiler', 'Gönderiler'] },
-  markalar: { e: '🏷️', t: 'Markalar', d: 'Yönettiğiniz markalar. Her marka ayrı takvim, kanal, DNA ve strateji taşır.',
-    s: ['"+ Yeni marka" ile marka adını yazıp oluşturun.', 'Marka kartına girip sektör, ne sattığı, hedef kitle ve ses tonunu doldurun; "Marka sesi eksik" uyarısı kalkar.', 'Üst çubuktaki seçiciyle markalar arasında geçiş yapın.'], n: ['/dna', 'Marka DNA'] },
+  markalar: { e: '🏷️', t: 'Marka bilgileri', d: 'Yönettiğiniz markalar. Her marka ayrı takvim, kanal, DNA ve strateji taşır.',
+    s: ['"+ Yeni marka" ile marka adını yazın; adım adım kurulum açılır (logo ve en az 3 fotoğraf zorunlu).', 'Kartında "Kurulum eksik" yazan markaya girip eksikleri tamamlayın.', 'Üst çubuktaki seçiciyle markalar arasında geçiş yapın.'], n: ['/dna', 'Marka DNA'] },
   marka: { e: '🏷️', t: 'Marka kartı', d: 'Markanın temel bilgileri, ses tonu, görsel kimliği, hesapları, imzaları ve müşteri onay bağlantısı.',
     s: ['"Temel bilgiler" ve "Marka sesi"ni doldurup "Kaydet"e basın; yapay zekâ metinleri buna göre yazar.', '"Görsel kimlik"te renkleri ve logoyu ekleyin; şablon görseller bunlarla üretilir.', 'Elle paylaşacağınız hesapları "Sosyal hesaplar"a ekleyin; otomatik paylaşım için Kanallar sayfasından bağlayın.', '"Müşteri onay bağlantısı" oluşturup müşterinize gönderin; hesap açmadan gönderileri onaylar.'],
     tip: 'Markayı tamamen silmek için sayfanın en altındaki "Markayı sil" bölümünü kullanın.', n: ['/kanallar', 'Kanalları bağla'] },
-  kanallar: { e: '🔗', t: 'Kanallar', d: 'Instagram, Facebook, LinkedIn, TikTok ve Pinterest hesaplarını bağlayınca onaylı gönderiler zamanı gelince otomatik paylaşılır.',
+  kanallar: { e: '🔗', t: 'Sosyal hesaplar', d: 'Instagram, Facebook, LinkedIn, TikTok ve Pinterest hesaplarını bağlayınca onaylı gönderiler zamanı gelince otomatik paylaşılır.',
     s: ['Bağlamak istediğiniz platformun düğmesine basın ve hesabınızla izin verin.', 'Dönüşte hangi sayfa ya da hesapların ekleneceğini seçin.', 'Bağlantısı kopan hesaplar burada uyarı verir; yeniden bağlayın.'],
     tip: 'Kurulum gerektiren platformlar için Ajans merkezi → Kurulum durumu sayfasına bakın.', n: ['/takvim', 'Takvim'] },
-  medya: { e: '🖼️', t: 'Medya', d: 'Markanın fotoğrafları, logosu ve üretilen görselleri.',
+  medya: { e: '🖼️', t: 'Logo ve görseller', d: 'Markanın fotoğrafları ve üretilen görselleri. Logo Marka kurulumu sayfasından değişir.',
     s: ['"Yükle" ile birden fazla fotoğraf seçin; PNG/WEBP otomatik JPEG’e çevrilir.', 'Görsele tıklayıp büyük halini açın; gerekmeyeni silin.', 'Gönderi sayfasındaki "Kütüphaneden seç" bu görselleri kullanır.'], n: ['/gonderiler', 'Gönderiler'] },
-  analitik: { e: '📈', t: 'Analitik', d: 'Bağlı kanallardaki paylaşımların erişim ve etkileşimi; en iyi gün, saat ve gönderiler.',
+  analitik: { e: '📈', t: 'Sonuçlar', d: 'Bağlı hesaplardaki paylaşımların erişim ve etkileşimi; en iyi gün, saat ve gönderiler.',
     s: ['Üstten dönemi seçin.', 'Grafikler 6 saatte bir güncellenir; veri yoksa önce kanal bağlayıp paylaşım yapın.', 'En iyi saatleri yeni gönderilerin zamanlamasında kullanın.'], n: ['/rapor', 'Aylık rapor'] },
   rapor: { e: '📑', t: 'Aylık rapor', d: 'Müşteriye sunulacak aylık sosyal medya raporu.',
     s: ['Ay seçin.', 'Platform, içerik sütunu ve gönderi tablolarını kontrol edin.', '"Yazdır / PDF" ile müşteriye gönderin.'], n: ['/analitik', 'Analitik'] },
@@ -115,6 +122,7 @@ export function guideKey(path) {
 export function flowNext(s, { admin = false } = {}) {
   const docSt = (d) => !d ? 'yok' : d.status === 'onaylandi' ? 'tamam' : 'bekliyor';
   const n = (x) => Number(x || 0);
+  if (s.setup && !s.setup.ready) return { e: '🧩', text: `Önce marka kurulumunu tamamlayın: ${missingText(s.setup)} eksik. Paylaşım hazırlığı bundan sonra açılır.`, href: '/marka-kurulum', label: 'Kuruluma devam' };
   if (admin) {
     if (s.dna !== 'tamam') return { e: '🧬', text: s.dna === 'devam' ? 'Marka DNA görüşmesine devam edin ya da profili çıkarın.' : 'Marka DNA görüşmesini başlatın ya da müşteriye bağlantı gönderin.', href: '/dna', label: 'Marka DNA' };
     for (const [k, name, page] of [['rapor', 'Rapor ve yol haritası', '/strateji'], ['strateji', 'Dijital strateji', '/strateji'], ['moodboard', 'Tasarım temaları', '/moodboard']]) {

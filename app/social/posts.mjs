@@ -1,4 +1,4 @@
-// Arvela Social — Bugün, başlangıç, takvim, gönderi listesi, gönderi düzenleyici, şablon görsel, paylaşım sayfası.
+// Arvela Social — Bugün, takvim, gönderi listesi, gönderi düzenleyici, şablon görsel, paylaşım sayfası.
 import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf, opts, badge } from './ui.mjs';
@@ -43,20 +43,6 @@ ${late.length ? sec('Zamanı geçti, paylaşılmadı', late, '', p => p.status =
 ${sec('Bugün paylaşılacaklar', today, 'Bugün için planlanmış gönderi yok.', p => `<a class="btn ${p.status === 'onaylandi' ? 'gold' : 'ghost'}" href="/gonderi/${p.id}/paylas">Paylaş</a>`)}
 ${ctx.lim.approvals ? sec('Onay bekleyenler', waiting, 'Onay bekleyen gönderi yok.') : ''}${revise.length ? sec('Düzeltme istenenler', revise, '') : ''}
 ${sec('Önümüzdeki 7 gün', week, 'Önümüzdeki hafta boş. <a href="/gonderi/yeni">Gönderi ekleyin</a> ya da takvimden plan oluşturun.')}`, '/'));
-  });
-
-  // ---------- Başlangıç ----------
-  route('GET', '/baslangic', async (ctx, res) => {
-    const b = ctx.brand; if (!b) return send(res, 200, layout(ctx, 'Başlangıç', `<div class="card"><h1>Hoş geldiniz</h1><p>Başlamak için bir marka oluşturun.</p><form method="post" action="/markalar">${csrf(ctx)}<button class="gold">Marka oluştur</button></form></div>`));
-    const full = await one('SELECT * FROM brands WHERE id=$1', [b.id]);
-    const [acc, med, posts] = await Promise.all([one('SELECT count(*)::int n FROM accounts WHERE brand_id=$1', [b.id]), one(`SELECT count(*)::int n FROM media WHERE brand_id=$1 AND kind='upload'`, [b.id]), one('SELECT count(*)::int n FROM posts WHERE brand_id=$1', [b.id])]);
-    const steps = [[!!(full.offer && full.audience), 'Marka sesini tanımlayın', 'Ne sattığınızı, kime sattığınızı ve nasıl konuştuğunuzu yazın; metinler buna göre yazılır.', `/markalar/${b.id}`],
-      [acc.n > 0, 'Sosyal hesaplarınızı ekleyin', 'Hangi platformlarda paylaşacağınızı seçin.', `/markalar/${b.id}`],
-      [!!(full.logo_id || Object.keys(full.colors || {}).length), 'Logo ve renklerinizi yükleyin', 'Şablon görseller markanızın renkleriyle üretilir.', `/markalar/${b.id}`],
-      [med.n > 0, 'Fotoğraflarınızı yükleyin', 'Ürün, mekân ve ekip fotoğrafları; şablonlar bunları kullanır.', '/medya'],
-      [posts.n > 0, 'İlk gönderinizi planlayın', 'Takvimden bir gün seçin ya da yeni gönderi oluşturun.', '/gonderi/yeni']];
-    send(res, 200, layout(ctx, 'Başlangıç', `<div class="page-head"><div><h1>Başlangıç</h1><p>Beş adımda ilk ayınız hazır. ${steps.filter(s => s[0]).length} / 5 tamam.</p></div></div>
-<section class="card"><div class="steps">${steps.map(([ok, t, d, href]) => `<div class="${ok ? 'done' : ''}"><div style="flex:1"><a href="${href}"><strong>${t}</strong></a><br><span class="muted">${d}</span></div></div>`).join('')}</div></section>`, '/'));
   });
 
   // ---------- Takvim ----------

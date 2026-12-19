@@ -6,6 +6,8 @@ import { esc, nn, int, clip, HttpError, imageType } from './lib.mjs';
 import { PLATFORMS } from './plans.mjs';
 import { FONTS, brandColors } from './templates.mjs';
 import { linksSection } from './approve.mjs';
+import { setupStatus, missingText } from './setup-core.mjs';
+import { setupFor } from './agency-data.mjs';
 // Marka imzaları: gönderi sonuna eklenen hazır metinler; varsayılan imza yeni gönderiye kendiliğinden eklenir
 async function sigSection(ctx, brandId, editable) {
   const rows = await all('SELECT * FROM signatures WHERE brand_id=$1 ORDER BY is_default DESC, name', [brandId]); const f = csrf(ctx);
@@ -29,11 +31,11 @@ function brandForm(ctx, b, action) {
 <div class="row"><label>Ton<select name="tone">${opts(TONES, b.tone || 'samimi')}</select></label><label class="chk" style="flex:0 0 auto"><input type="checkbox" name="emoji" value="1"${b.emoji ? ' checked' : ''}> Emoji kullanılabilir</label></div>
 <label>Ses notları (nasıl konuşuruz, örnek cümleler)<textarea name="voice_notes" rows="3" maxlength="2000" placeholder="Örn. “Siz” diye hitap ederiz; kısa ve sıcak cümleler; teknik terim kullanmayız…">${esc(b.voice_notes || '')}</textarea></label>
 <label>Kullanılmayacak ifadeler (her satıra bir)<textarea name="banned" rows="2" maxlength="1000" placeholder="en ucuz&#10;garantili">${esc(b.banned || '')}</textarea></label>
-<label>İçerik sütunları (her satıra bir; örn. Ürün tanıtımı, Ekibimiz, İpuçları)<textarea name="pillars" rows="4" maxlength="1000">${esc(pillars)}</textarea></label></section>
+<label>Hangi konularda paylaşım yapalım? (içerik başlıkları; her satıra bir, örn. Ürünlerimiz, Ekibimiz, İpuçları)<textarea name="pillars" rows="4" maxlength="1000">${esc(pillars)}</textarea></label></section>
 <section class="card"><h2>Görsel kimlik</h2><p class="muted">Şablon görseller bu renk, yazı ve logoyla üretilir.</p>
 <div class="row">${[['primary', 'Ana renk'], ['accent', 'Vurgu rengi'], ['bg', 'Açık zemin'], ['text', 'Metin rengi']].map(([k, l]) => `<label>${l}<input type="color" name="c_${k}" value="${c[k]}"></label>`).join('')}</div>
 <div class="row"><label>Yazı stili<select name="font">${opts(Object.fromEntries(Object.entries(FONTS).map(([k, v]) => [k, v.name])), b.font)}</select></label>
-<label>Logo (PNG/JPG, şeffaf PNG önerilir)<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>${b.logo_id ? `<img src="/medya/${b.logo_id}" alt="Logo" style="height:56px;max-width:180px;object-fit:contain;background:#E9E4D8;border-radius:8px;padding:6px">` : ''}</div></section>
+<label>Logo (zorunlu; PNG/JPG, şeffaf PNG önerilir)<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>${b.logo_id ? `<img src="/medya/${b.logo_id}" alt="Logo" style="height:56px;max-width:180px;object-fit:contain;background:#E9E4D8;border-radius:8px;padding:6px">` : ''}</div></section>
 <div><button class="gold">Kaydet</button></div></form>`;
 }
 async function saveBrand(ctx, id, b) {
@@ -43,12 +45,14 @@ async function saveBrand(ctx, id, b) {
     [clip(nn(b.name), 80) || 'Marka', clip(nn(b.sector), 80), clip(nn(b.website), 200), ['tr', 'en', 'de'].includes(b.language) ? b.language : 'tr', clip(nn(b.offer), 1000), clip(nn(b.audience), 1000),
      TONES[b.tone] ? b.tone : 'samimi', b.emoji === '1', clip(nn(b.voice_notes), 2000), clip(nn(b.banned), 1000), JSON.stringify(pillars), JSON.stringify(colors), FONTS[b.font] ? b.font : 'modern', id, ctx.ws.id]);
   const f = ctx.files.find(x => x.field === 'logo');
-  if (f) {
-    const mime = imageType(f.data); if (!mime || mime === 'image/gif') throw new HttpError(400, 'Logo PNG, JPG ya da WEBP olmalı.');
-    if (f.data.length > 2 * 1024 * 1024) throw new HttpError(400, 'Logo en çok 2 MB olabilir.');
-    const m = await one(`INSERT INTO media (workspace_id, brand_id, kind, mime, bytes, name, size, created_by) VALUES ($1,$2,'logo',$3,$4,$5,$6,$7) RETURNING id`, [ctx.ws.id, id, mime, f.data, clip(f.name, 120), f.data.length, ctx.user.id]);
-    await q('UPDATE brands SET logo_id=$1 WHERE id=$2', [m.id, id]);
-  }
+  if (f) await saveLogo(ctx.ws.id, id, f, ctx.user?.id);
+}
+// Logo kaydı (marka kartı, kurulum sihirbazı ve müşterinin DNA bağlantısı ortak)
+export async function saveLogo(wsId, brandId, f, userId = null) {
+  const mime = imageType(f.data); if (!mime || mime === 'image/gif') throw new HttpError(400, 'Logo PNG, JPG ya da WEBP olmalı.');
+  if (f.data.length > 2 * 1024 * 1024) throw new HttpError(400, 'Logo en çok 2 MB olabilir.');
+  const m = await one(`INSERT INTO media (workspace_id, brand_id, kind, mime, bytes, name, size, created_by) VALUES ($1,$2,'logo',$3,$4,$5,$6,$7) RETURNING id`, [wsId, brandId, mime, f.data, clip(f.name, 120), f.data.length, userId]);
+  await q('UPDATE brands SET logo_id=$1 WHERE id=$2 AND workspace_id=$3', [m.id, brandId, wsId]);
 }
 
 export function register() {
@@ -59,13 +63,13 @@ export function register() {
   });
 
   route('GET', '/markalar', async (ctx, res) => {
-    const rows = await all(`SELECT b.*, (SELECT count(*) FROM accounts a WHERE a.brand_id=b.id)::int acc, (SELECT count(*) FROM posts p WHERE p.brand_id=b.id AND p.status<>'iptal')::int posts FROM brands b WHERE b.workspace_id=$1 ORDER BY b.id`, [ctx.ws.id]);
+    const rows = await all(`SELECT b.*, (SELECT count(*) FROM accounts a WHERE a.brand_id=b.id)::int acc, (SELECT count(*) FROM posts p WHERE p.brand_id=b.id AND p.status<>'iptal')::int posts, (SELECT count(*) FROM media m WHERE m.brand_id=b.id AND m.kind='upload')::int visuals FROM brands b WHERE b.workspace_id=$1 ORDER BY b.id`, [ctx.ws.id]);
     const can = rows.length < ctx.lim.brands;
     send(res, 200, layout(ctx, 'Markalar', `<div class="page-head"><div><h1>Markalar</h1><p>${rows.length} / ${ctx.lim.brands} marka kullanılıyor</p></div>
 ${ctx.user.role === 'owner' ? (can ? `<form method="post" action="/markalar" class="row new-brand">${csrf(ctx)}<input name="name" maxlength="80" required placeholder="Yeni markanın adı" aria-label="Yeni markanın adı"><button class="gold">+ Yeni marka</button></form>` : `<a class="btn ghost" href="/paket">Daha fazla marka için paketi yükselt</a>`) : ''}</div>
 <div class="grid3">${rows.map(b => { const c = brandColors(b); return `<a class="card" href="/markalar/${b.id}" style="text-decoration:none;color:inherit">
 <div class="row" style="align-items:center;justify-content:space-between"><h2>${esc(b.name)}</h2><span>${['primary', 'accent', 'bg'].map(k => `<span class="swatch" style="background:${c[k]}"></span>`).join(' ')}</span></div>
-<p class="muted" style="margin:0">${esc(b.sector || 'Sektör girilmedi')} · ${b.acc} hesap · ${b.posts} gönderi</p>${!b.audience || !b.offer ? badge('Marka sesi eksik', 'warn') : badge('Hazır', 'ok')}</a>`; }).join('')}</div>`, '/markalar'));
+<p class="muted" style="margin:0">${esc(b.sector || 'Sektör girilmedi')} · ${b.acc} hesap · ${b.posts} gönderi</p>${!setupStatus(b, { visuals: b.visuals, accounts: b.acc }).ready ? badge('Kurulum eksik', 'warn') : badge('Hazır', 'ok')}</a>`; }).join('')}</div>`, '/markalar'));
   });
   route('POST', '/markalar', async (ctx, res) => {
     need(ctx, 'owner'); needUsable(ctx);
@@ -73,13 +77,14 @@ ${ctx.user.role === 'owner' ? (can ? `<form method="post" action="/markalar" cla
     if (n >= ctx.lim.brands) throw new HttpError(402, `Paketiniz ${ctx.lim.brands} marka içeriyor. Ek marka için Paket sayfasına bakın.`);
     const b = await one('INSERT INTO brands (workspace_id, name) VALUES ($1,$2) RETURNING id', [ctx.ws.id, clip(nn(ctx.body.name), 80) || `Yeni marka ${n + 1}`]);
     await audit(ctx, 'brand.create', { id: b.id });
-    redirect(res, `/markalar/${b.id}`, { 'Set-Cookie': `sb=${b.id}; Path=/; SameSite=Lax; Max-Age=31536000` });
+    redirect(res, '/marka-kurulum', { 'Set-Cookie': `sb=${b.id}; Path=/; SameSite=Lax; Max-Age=31536000` });
   });
   route('GET', '/markalar/:id', async (ctx, res, p) => {
     const b = await brandFor(ctx, p.id); const acc = await all('SELECT * FROM accounts WHERE brand_id=$1 ORDER BY id', [b.id]);
     const accCount = (await one('SELECT count(*)::int n FROM accounts a JOIN brands b ON b.id=a.brand_id WHERE b.workspace_id=$1', [ctx.ws.id])).n;
-    const editable = ctx.user.role !== 'approver';
-    send(res, 200, layout(ctx, b.name, `<div class="page-head"><div><p class="muted" style="margin:0"><a href="/markalar">Markalar</a></p><h1>${esc(b.name)}</h1></div></div>
+    const editable = ctx.user.role !== 'approver'; const su = await setupFor(b.id);
+    send(res, 200, layout(ctx, b.name, `<div class="page-head"><div><p class="muted" style="margin:0"><a href="/markalar">Markalar</a></p><h1>${esc(b.name)}</h1></div>${editable ? `<a class="btn ${su.ready ? 'ghost' : 'gold'}" href="/marka-kurulum">🧩 Adım adım kurulum</a>` : ''}</div>
+${!su.ready ? `<div class="note">Kurulum eksik: ${esc(missingText(su))}. <a href="/marka-kurulum">Adım adım tamamlayın</a>; tamamlanmadan paylaşım hazırlanmaz.</div>` : ''}
 ${editable ? brandForm(ctx, b, `/markalar/${b.id}`) : `<div class="note">Marka ayarlarını yalnız sahip ve editörler değiştirebilir.</div>`}
 <section class="card" id="hesaplar"><h2>Sosyal hesaplar</h2><p class="muted">Instagram, Facebook ve LinkedIn hesaplarını <a href="/kanallar">Kanallar</a> sayfasından bağlayınca gönderiler otomatik paylaşılır. Buradan eklenen hesaplar elle paylaşım içindir; zamanı gelince hatırlatırız. (${accCount} / ${ctx.lim.accounts} hesap)</p>
 ${acc.length ? `<div class="tbl"><table><tr><th>Platform</th><th>Hesap</th><th>Tercih edilen saatler</th><th></th></tr>${acc.map(a => `<tr><td>${esc(PLATFORMS[a.platform]?.name || a.platform)}</td><td>${esc(a.handle)}</td><td>${esc(a.best_times || '—')}</td>

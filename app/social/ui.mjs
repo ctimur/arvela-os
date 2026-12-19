@@ -9,6 +9,9 @@ export const opts = (map, sel) => Object.entries(map).map(([k, v]) => `<option v
 
 // İkonlar: Tabler Icons (outline), MIT, Copyright (c) 2020-2026 Paweł Kuna — https://tabler.io/icons
 const ICON = {
+  yol: '<path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/>',
+  kur: '<path d="M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1"/>',
+  sozluk: '<path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/>',
   urun: '<path d="M6.331 8h11.339a2 2 0 0 1 1.977 2.304l-1.255 8.152a3 3 0 0 1 -2.966 2.544h-6.852a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304z"/><path d="M9 11v-5a3 3 0 0 1 6 0v5"/>',
   takvim: '<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/>',
   gonderi: '<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"/>',
@@ -189,6 +192,38 @@ body:has(.app){background:#F7F7F5}
 
 
 // Sayfa rehberi, sıradaki adım çubuğu ve test turunda bulunan görünüm düzeltmeleri (social 0.9)
+// 0.11: adım adım marka kurulumu, yol haritası, sözlük (yeni başlayan için; 360 px öncelikli)
+const SETUP_CSS = `.su-head{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}.su-head .eyebrow{margin:0}
+.su-pills{list-style:none;margin:0;padding:2px 2px 6px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin}.su-pills li{flex:0 0 auto}
+.su-pills a{display:flex;align-items:center;gap:6px;padding:7px 12px 7px 8px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;font-size:13px;min-height:40px}
+.su-pills a span{display:grid;place-items:center;width:26px;height:26px;border-radius:999px;background:#F3EFE6;font-size:14px}.su-pills li.done a span{background:var(--ok-bg);color:var(--ok);font-weight:700}
+.su-pills li.cur a{border-color:var(--gold);box-shadow:0 0 0 2px var(--champ-l);font-weight:600}
+.su-step{gap:16px!important;padding-bottom:0!important}.su-t{display:flex;gap:14px;align-items:flex-start}.su-t h1{font-size:24px;margin:0;line-height:1.2}.su-t h1 .badge{vertical-align:middle;font-size:11px}
+.su-big{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#FBF3E1,#F1E2BF);font-size:28px}
+.su-step label{font-weight:600}.su-step textarea,.su-step input:not([type=checkbox]):not([type=radio]):not([type=color]){font-size:16px}
+.su-act{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px -20px 0;padding:12px 20px;background:rgba(255,255,255,.96);border-top:1px solid var(--line);border-radius:0 0 14px 14px;backdrop-filter:blur(6px);z-index:2}
+.su-act .btn,.su-act button{min-height:46px}.su-act>.gold{margin-left:auto}.su-skip{color:var(--stone);font-weight:600;padding:10px 6px}
+.su-logo{display:flex;gap:14px;align-items:center}.su-logo img{width:88px;height:88px;object-fit:contain;background:#EFEBE2;border-radius:14px;padding:8px}.su-ph{display:grid;place-items:center;width:88px;height:88px;border-radius:14px;border:2px dashed var(--line);font-size:34px}
+.su-colors,.su-cards{border:0;padding:0;margin:0;min-width:0}.su-colors legend,.su-cards legend{font-weight:600;margin-bottom:8px;padding:0}.su-colors input[type=color]{width:100%;height:46px;padding:2px;border-radius:10px}
+.su-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.su-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;font-weight:500!important;text-align:center}
+.su-card input{position:absolute;opacity:0;width:1px;height:1px}.su-card:has(input:checked){border-color:var(--gold);box-shadow:0 0 0 2px var(--champ-l);background:#FFFBF2}.su-card:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.su-tones{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.su-tone{flex-direction:row;align-items:flex-start;text-align:left;gap:12px}.su-tone small{display:block;color:var(--stone);font-weight:400;font-style:italic;margin-top:2px}.su-e{font-size:26px;line-height:1}
+.su-count{padding:12px 14px;border-radius:12px;background:var(--warn-bg,#FBF1DC);font-size:15px}.su-count b{font-size:22px}.su-count.ok{background:var(--ok-bg)}
+.su-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}.su-thumbs figure{position:relative;margin:0}.su-thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.su-del{position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:0;padding:0;border-radius:999px;background:rgba(11,13,18,.7);color:#fff;border:0;font-size:14px}
+.su-more summary{cursor:pointer;color:var(--stone);font-weight:600;padding:6px 0}.su-more[open]{display:flex;flex-direction:column;gap:12px}
+.su-acc{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}.su-acc li{padding:6px 12px;border-radius:999px;background:var(--ok-bg);font-size:14px}
+.su-sum{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.su-sum li{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.su-sum li>div{flex:1;min-width:0}.su-sum small{display:block;color:var(--stone)}.su-sum li.bad{border-color:#F0C9BD;background:#FFF7F4}
+.journey{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:0;position:relative}
+.journey li{position:relative;display:flex;gap:14px;align-items:center;padding:14px 16px;margin-left:20px;border:1px solid var(--line);border-radius:16px;background:#fff;margin-bottom:12px}
+.journey li::before{content:'';position:absolute;left:-21px;top:-13px;bottom:-13px;width:2px;background:var(--line)}.journey li:first-child::before{top:50%}.journey li:last-child::before{bottom:50%}
+.j-n{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:999px;background:#F3EFE6;font-size:22px;margin-left:-40px;border:3px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.journey li.j-ok .j-n{background:var(--ok-bg);color:var(--ok);font-weight:700}.journey li.cur{border-color:var(--gold);box-shadow:0 0 0 3px var(--champ-l)}.journey li.cur .j-n{background:linear-gradient(135deg,var(--champ),var(--gold));box-shadow:0 0 0 1px var(--gold)}
+.journey li.j-no:not(.cur){opacity:.72}.j-b{flex:1;min-width:0}.j-b small{color:var(--stone);font-size:12px}.j-b b{display:block;font-family:Poppins,sans-serif;font-size:17px}.j-b p{margin:2px 0 4px;color:#4A4F57;font-size:14px}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 20px}.gloss dt{font-weight:700;font-family:Poppins,sans-serif}.gloss dd{margin:2px 0 0;color:#4A4F57}
+@media (max-width:600px){.su-t h1{font-size:20px}.su-big{width:46px;height:46px;font-size:24px}.su-act{margin:4px -16px 0;padding:10px 16px}.su-act>.gold{flex:1}.su-skip{order:3;flex-basis:100%;text-align:center;padding:2px}
+.journey li{flex-wrap:wrap;padding:12px}.journey li .btn{width:100%;text-align:center}}`;
 const GUIDE_CSS = `.as-admin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border-color:#B08433!important}.as-admin span{flex:1 1 260px}.as-admin form{margin-left:auto}
 .help-btn{display:inline-flex;align-items:center;gap:8px;background:#fff!important;color:#6B4E12!important;border:1px solid #E8DCC2!important;border-radius:999px!important;padding:6px 12px 6px 6px!important;min-height:36px!important;font-weight:600;font-size:13px}
 .help-btn>span:first-child{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#fff;font-weight:700}.help-btn:hover{background:#FBF6EA!important}
@@ -304,13 +339,20 @@ ${TABLER_CSS}
 ${AGENCY_CSS}
 ${TUREV_CSS}
 ${GUIDE_CSS}
+${SETUP_CSS}
 ${LANDING_CSS}`;
 
 export function layout(ctx, title, body, active = '') {
   const u = ctx.user; const ws = ctx.ws;
-  const agency = ctx.admin && u.role !== 'approver' ? [[null, 'Ajans'], ['/ajans', 'ajans', 'Ajans merkezi'], ['/dna', 'dna', 'Marka DNA'], ['/strateji', 'hedef', 'Rapor ve strateji'], ['/moodboard', 'palet', 'Tasarım temaları'], ['/istem', 'istem', 'İstem stüdyosu'], ['/urunler', 'urun', 'Ürün kataloğu'], ['/ajanlar', 'ajan', 'Ajanlar'], [null, 'Yayın']] : [];
-  const nav = [...agency, ['/', 'bugun', 'Bugün'], ['/takvim', 'takvim', 'Takvim'], ['/gonderiler', 'gonderi', 'Gönderiler'], ['/markalar', 'marka', 'Markalar'], ['/kanallar', 'kanal', 'Kanallar'], ['/medya', 'medya', 'Medya'], ['/analitik', 'analitik', 'Analitik'], ['/yapay-zeka', 'yz', 'Yapay zekâ'], ['/rapor', 'rapor', 'Rapor'], ['/entegrasyonlar', 'entegre', 'Entegrasyonlar'],
-    ...(u.role === 'owner' ? [['/ekip', 'ekip', 'Ekip'], ['/paket', 'paket', 'Paket']] : []), ...(ctx.admin ? [['/baglantilar', 'bulut', 'Canva ve Drive'], ['/yonetim', 'yonetim', 'Yönetim']] : [])];
+  // 0.11: yeni başlayan için sade, gruplu menü (her eski sayfa yerinde; yalnız adlar sadeleşti)
+  const ag = ctx.admin && u.role !== 'approver'; const own = u.role === 'owner';
+  const nav = [['/baslangic', 'yol', 'Yol haritası'], ['/', 'bugun', 'Bugün'],
+    [null, 'Markam'], ...(u.role !== 'approver' ? [['/marka-kurulum', 'kur', 'Marka kurulumu']] : []), ['/markalar', 'marka', 'Marka bilgileri'], ...(ag ? [['/dna', 'dna', 'Marka DNA']] : []), ['/medya', 'medya', 'Logo ve görseller'], ...(ag ? [['/urunler', 'urun', 'Ürünler']] : []),
+    ...(ag ? [[null, 'Plan ve strateji'], ['/ajans', 'ajans', 'Ajans merkezi'], ['/strateji', 'hedef', 'Rapor ve strateji'], ['/moodboard', 'palet', 'Görsel tarz'], ['/istem', 'istem', 'Görsel üretimi']] : []),
+    [null, 'Paylaşımlar'], ['/takvim', 'takvim', 'Takvim'], ['/gonderiler', 'gonderi', 'Gönderiler'], ...(!ag && u.role !== 'approver' ? [['/planla', 'yz', 'Aylık plan']] : []),
+    [null, 'Yayın ve sonuçlar'], ['/kanallar', 'kanal', 'Sosyal hesaplar'], ['/analitik', 'analitik', 'Sonuçlar'], ['/rapor', 'rapor', 'Aylık rapor'],
+    [null, 'Ayarlar'], ['/yapay-zeka', 'yz', 'Yapay zekâ'], ...(ag ? [['/ajanlar', 'ajan', 'Ajanlar'], ['/baglantilar', 'bulut', 'Canva ve Drive']] : []), ['/entegrasyonlar', 'entegre', 'Entegrasyonlar'],
+    ...(own ? [['/ekip', 'ekip', 'Ekip'], ['/paket', 'paket', 'Paket']] : []), ...(ctx.admin ? [['/yonetim', 'yonetim', 'Yönetim']] : []), ['/sozluk', 'sozluk', 'Sözlük']];
   const brands = ctx.brands || [];
   const sw = brands.length > 1 ? `<form method="post" action="/marka-sec" class="row" style="align-items:center">${csrf(ctx)}<select name="brand_id" aria-label="Marka" data-autosubmit>${brands.map(b => `<option value="${b.id}"${b.id === ctx.brand?.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select><noscript><button class="ghost">Seç</button></noscript></form>`
     : ctx.brand ? `<strong>${esc(ctx.brand.name)}</strong>` : '';
@@ -333,7 +375,7 @@ const guideBtn = (ctx) => guideOf(ctx) ? '<button type="button" class="help-btn"
 const samePage = (ctx, href) => { const [p, qs] = String(href).split('#')[0].split('?'); return p === pathOf(ctx) && (!qs || (ctx.url?.search || '').includes(qs)); };
 // Sürekli yönlendirme: seçili markanın sıradaki işi (marka durumu ctx.flow'da; sunucu GET sayfalarında doldurur)
 function nextBar(ctx) {
-  if (!ctx.flow || ctx.user?.role === 'approver') return '';
+  if (!ctx.flow || ctx.user?.role === 'approver' || pathOf(ctx) === '/marka-kurulum') return ''; // kurulum kendi adımlarıyla yönlendirir
   const n = flowNext(ctx.flow, { admin: ctx.admin }); if (samePage(ctx, n.href) && !n.done) return `<div class="nextbar here"><span class="nb-e" aria-hidden="true">${n.e}</span><span class="nb-t"><b>Şu an buradasınız</b> ${esc(n.text)}</span></div>`;
   return `<div class="nextbar${n.done ? ' done' : ''}"><span class="nb-e" aria-hidden="true">${n.e}</span><span class="nb-t"><b>Sıradaki adım</b> ${esc(n.text)}</span><a class="btn gold sm" href="${esc(n.href)}">${esc(n.label)} →</a></div>`;
 }

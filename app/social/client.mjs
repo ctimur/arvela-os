@@ -71,6 +71,20 @@ if(pv){var form=pv.closest('form')||document;var timer;
         var add=cell.querySelector('.add');cell.insertBefore(drag,add||null);
         fetch('/gonderi/'+id+'/zaman',{method:'POST',body:fd,headers:{'x-csrf':csrf()},credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
           if(!r.ok){alert(j.error||'Taşınamadı');location.reload()}else if(j.reapprove){location.reload()}})})})})}
+  var cur=$('.su-pills li.cur');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest',inline:'center'});
+  // marka kurulumu: logo seçilince önizleme ve renk önerisi (en sık görülen iki belirgin renk ana/vurgu, en açık zemin, en koyu yazı)
+  $$('input[data-logo-colors]').forEach(function(inp){inp.addEventListener('change',function(){var x=inp.files&&inp.files[0];if(!x)return;var u=URL.createObjectURL(x);var im=new Image();
+    im.onload=function(){var box=$('.su-logo');if(box){var ph=box.querySelector('img,.su-ph');var ni=document.createElement('img');ni.src=u;ni.alt='Seçilen logo';if(ph)ph.replaceWith(ni)}
+      var c=document.createElement('canvas');c.width=c.height=64;var g=c.getContext('2d');g.drawImage(im,0,0,64,64);var d;try{d=g.getImageData(0,0,64,64).data}catch(e){return}
+      var cnt={};for(var i=0;i<d.length;i+=4){if(d[i+3]<128)continue;var k=(d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4);cnt[k]=(cnt[k]||0)+1}
+      var hex=function(k){return '#'+k.split(',').map(function(v){var n=(+v<<4)+8;return ('0'+n.toString(16)).slice(-2)}).join('')};
+      var lum=function(k){var p=k.split(',').map(Number);return .2126*p[0]+.7152*p[1]+.0722*p[2]};var sat=function(k){var p=k.split(',').map(Number);return Math.max.apply(0,p)-Math.min.apply(0,p)};
+      var ks=Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]});if(!ks.length)return;
+      var far=function(a,b){var p=a.split(',').map(Number),q=b.split(',').map(Number);return Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])+Math.abs(p[2]-q[2])>6};
+      var mid=ks.filter(function(k){return lum(k)>1.5&&lum(k)<14||sat(k)>4});var pr=mid[0]||ks[0];var ac=mid.filter(function(k){return far(k,pr)})[0];
+      var set=function(r,v){var el=$('input[data-role='+r+']');if(el&&v)el.value=v};set('primary',hex(pr));if(ac)set('accent',hex(ac));
+      var light=ks.filter(function(k){return lum(k)>=13})[0];var dark=ks.filter(function(k){return lum(k)<=3})[0];if(light)set('bg',hex(light));if(dark)set('text',hex(dark))};
+    im.src=u})});
   // fotoğraf yüklerken JPEG'e çevir (Instagram yalnız JPEG kabul eder)
   $$('form[data-jpeg]').forEach(function(f){f.addEventListener('submit',function(e){var inp=f.querySelector('input[type=file]');if(!inp||!inp.files.length||f.__done)return;
     var need=[].some.call(inp.files,function(x){return x.type!=='image/jpeg'&&/^image\/(png|webp)$/.test(x.type)});if(!need||!window.DataTransfer)return;e.preventDefault();
