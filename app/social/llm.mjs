@@ -76,11 +76,18 @@ export async function claudeJson(call, opts) {
 export const IMAGE_MODELS = (env = process.env) => [...new Set([env.SOCIAL_IMAGE_MODEL, 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst'].filter(Boolean))];
 export const IMAGE_MODEL = (env = process.env) => IMAGE_MODELS(env)[0];
 const MODEL_REJECTED = (status, err) => status === 404 || (status === 400 && (['model_not_found', 'invalid_value', 'unsupported_value'].includes(err?.code) || err?.param === 'model' || err?.param === 'quality'));
-export async function imageCall({ prompt, size, key, fetchImpl = fetch, env = process.env, timeoutMs = 240_000 }) {
+// refs: gerçek ürün fotoğrafları ({ buf, mime }); verilirse /images/edits ile referanslı üretim yapılır, ürün aslına sadık kalır
+export async function imageCall({ prompt, size, key, refs = [], fetchImpl = fetch, env = process.env, timeoutMs = 240_000 }) {
   let last = null;
   for (const model of IMAGE_MODELS(env)) {
-    const r = await fetchImpl('https://api.openai.com/v1/images/generations', { method: 'POST', signal: AbortSignal.timeout(timeoutMs),
-      headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ model, prompt, size, n: 1, quality: env.SOCIAL_IMAGE_QUALITY || 'medium' }) }); // orta kalite: maliyet denetimi
+    const quality = env.SOCIAL_IMAGE_QUALITY || 'medium'; // orta kalite: maliyet denetimi
+    let body = JSON.stringify({ model, prompt, size, n: 1, quality }); let headers = { Authorization: 'Bearer ' + key, 'content-type': 'application/json' };
+    if (refs.length) {
+      body = new FormData(); for (const [k, v] of Object.entries({ model, prompt, size, n: '1', quality })) body.append(k, v);
+      refs.forEach((x, i) => body.append('image[]', new Blob([x.buf], { type: x.mime }), `urun-${i + 1}.${(x.mime.split('/')[1] || 'png').replace('jpeg', 'jpg')}`));
+      headers = { Authorization: 'Bearer ' + key };
+    }
+    const r = await fetchImpl(`https://api.openai.com/v1/images/${refs.length ? 'edits' : 'generations'}`, { method: 'POST', signal: AbortSignal.timeout(timeoutMs), headers, body });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.data?.[0]?.b64_json) return { buf: Buffer.from(j.data[0].b64_json, 'base64'), model };
     const err = j?.error || {}; last = { status: r.status, err };
