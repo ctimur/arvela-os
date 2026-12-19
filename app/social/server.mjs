@@ -9,7 +9,7 @@ import { limits } from './plans.mjs';
 import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 
-export const VERSION = '0.11.3';
+export const VERSION = '0.11.4';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -65,7 +65,7 @@ async function loadSession(req, ctx) {
 }
 
 const FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0B0D12"/><path d="M50 12 46 30H33z" fill="#E2BE7A"/><path d="M15 20l12 30 12-38" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const SECURITY = { 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+const SECURITY = { 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://www.facebook.com https://www.linkedin.com https://www.tiktok.com https://www.pinterest.com https://www.canva.com https://accounts.google.com", // OAuth: bağla formu platformun izin sayfasına yönlenir; form-action yönlendirmeyi de denetler
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 
 export const server = http.createServer(async (req, res) => {
