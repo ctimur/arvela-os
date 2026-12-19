@@ -83,5 +83,6 @@ console.log('social_llm: tamam');
   const pr = imagePrompt({ prompt: 'Masada ajanda [U459] ve kalem [U9], iletişim: a@b.com', sector: 'Mağaza', products: [{ id: 459, name: 'Organizer Ajanda' }], refs: 1 });
   assert.match(pr, /ajanda \(Organizer Ajanda\)/); assert.doesNotMatch(pr, /\[U\d+\]/); assert.match(pr, /birebir koru/); assert.match(pr, /\[e-posta\]/);
   assert.doesNotMatch(imagePrompt({ prompt: 'x', products: [] }), /referans/);
+  assert.doesNotMatch(imagePrompt({ prompt: '[U1]', products: [{ id: 1, name: 'Kart: m@x.com 0532 123 45 67' }], refs: 1 }), /m@x\.com|0532/, 'ürün adı da maskelenir');
 }
 console.log('social_llm görsel referansı: tamam');
