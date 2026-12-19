@@ -4,7 +4,8 @@ import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { requireSetup } from './setup.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf, badge } from './ui.mjs';
-import { esc, nn, int, clip, HttpError, fmtDateTime, fromLocalInput } from './lib.mjs';
+import { esc, nn, int, clip, HttpError, fmtDateTime, fromLocalInput, imageType } from './lib.mjs';
+import { productTags } from './scrape.mjs';
 import { PLATFORMS, FORMATS, POST_ST } from './plans.mjs';
 import { saveImage } from './media.mjs';
 import { agencyContext } from './agency-data.mjs';
@@ -14,7 +15,7 @@ export const MODEL = () => process.env.SOCIAL_AI_MODEL || 'claude-sonnet-5-5';
 const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
 export const aiReady = () => MOCK() || !!process.env.ANTHROPIC_API_KEY;
 export const imageReady = () => MOCK() || !!process.env.OPENAI_API_KEY;
-import { MONTHS, OPS, maskPII, planPrompt, textPrompt, normalizePlan, normalizeOptions } from './ai-core.mjs';
+import { MONTHS, OPS, planPrompt, textPrompt, normalizePlan, normalizeOptions, imagePrompt } from './ai-core.mjs';
 export { OPS, maskPII, extractJson, brandBrief, planPrompt, textPrompt, normalizePlan, normalizeOptions } from './ai-core.mjs';
 
 // ---------- Sağlayıcılar ----------
@@ -38,10 +39,25 @@ export async function claude({ system, prompt, maxTokens = 4000, model = MODEL()
 export const claudeJsonAsk = (opts) => claudeJson(claude, opts);
 
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8+P9/PQAJYwPXNyBStAAAAABJRU5ErkJggg==';
-export async function openaiImage(prompt, size) {
+export async function openaiImage(prompt, size, refs = []) {
   if (MOCK()) return Buffer.from(PNG_1PX, 'base64');
   const key = process.env.OPENAI_API_KEY; if (!key) throw new HttpError(503, 'Görsel üretimi henüz etkin değil.');
-  return (await imageCall({ prompt, size, key })).buf;
+  return (await imageCall({ prompt, size, key, refs })).buf;
+}
+
+// İstemde [U<id>] ile anılan ürünlerin gerçek fotoğrafları (en çok 3): önce büyük ürün görseli, olmazsa saklı küçük görsel
+async function productRefs(brandId, text) {
+  const ids = productTags(text).slice(0, 3); if (!ids.length) return { products: [], refs: [] };
+  const rows = await all('SELECT id, name, images, thumb, thumb_mime FROM products WHERE brand_id=$1 AND id = ANY($2::int[])', [brandId, ids]);
+  const products = ids.map(id => rows.find(r => r.id === id)).filter(Boolean); const refs = []; const used = [];
+  const { safeGet } = await import('./catalog.mjs'); // döngüsel içe aktarmayı önlemek için çalışma anında
+  for (const p of products) {
+    let ref = null;
+    try { const r = await safeGet(p.images?.[0], { max: 8 * 1024 * 1024, accept: 'image/*' }); const mime = r.status === 200 ? imageType(r.body) : null; if (mime && mime !== 'image/gif') ref = { buf: r.body, mime }; } catch { /* küçük görsele düş */ }
+    if (!ref && p.thumb && p.thumb_mime !== 'image/gif') ref = { buf: p.thumb, mime: p.thumb_mime || 'image/jpeg' };
+    if (ref) { refs.push(ref); used.push(p); }
+  }
+  return { products: [...used, ...products.filter(p => !used.includes(p))], refs };
 }
 
 // ---------- Kota ve rıza ----------
@@ -92,8 +108,11 @@ export async function runImage(jobId) {
   try {
     const brand = await one('SELECT * FROM brands WHERE id=$1', [job.brand_id]);
     const colors = Object.values(brand.colors || {}).filter(Boolean).join(', ');
-    const prompt = `${maskPII(inp.prompt)}\n\nSosyal medya gönderisi için fotoğraf gerçekçiliğinde, profesyonel bir görsel. Sektör: ${maskPII(brand.sector || '-')}.${colors ? ` Markanın renk paleti: ${colors}.` : ''} Görselde yazı, logo, marka adı, filigran ve tanınabilir gerçek kişi olmasın.`;
-    const buf = await openaiImage(prompt, inp.format === 'kare' ? '1024x1024' : '1024x1536');
+    const { products, refs } = await productRefs(job.brand_id, inp.prompt).catch(() => ({ products: [], refs: [] }));
+    const size = inp.format === 'kare' ? '1024x1024' : '1024x1536'; const make = (n) => imagePrompt({ prompt: inp.prompt, sector: brand.sector, colors, products, refs: n });
+    let buf;
+    try { buf = await openaiImage(make(refs.length), size, refs); }
+    catch (e) { if (!refs.length || /kurallarına takıldı|anahtarı geçersiz/.test(e.message)) throw e; console.error('referanslı görsel olmadı, düz üretime geçildi'); buf = await openaiImage(make(0), size); }
     const ctx = { ws: { id: job.workspace_id }, user: { id: job.created_by } };
     const m = await saveImage(ctx, buf, `yz-${job.post_id || 'gorsel'}.png`, 'ai', job.brand_id);
     if (job.post_id) await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, job.post_id]);

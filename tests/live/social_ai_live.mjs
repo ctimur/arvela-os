@@ -93,6 +93,13 @@ await step('gelistir', async () => {
 if (process.env.OPENAI_API_KEY) await step('gorsel', async () => {
   const { imageCall } = await import('../../app/social/llm.mjs');
   const t = Date.now(); const r = await imageCall({ prompt: 'Minimal flat lay of a blank notebook and a pencil on a white desk, soft daylight. No text, no logo.', size: '1024x1024', key: process.env.OPENAI_API_KEY });
+  need(r.buf.length > 1000, 'Görsel boş geldi.'); globalThis.__refImg = r.buf; return `${r.model} · ${(r.buf.length / 1024).toFixed(0)} KB · ${((Date.now() - t) / 1000).toFixed(1)} sn`;
+});
+// Ürün referanslı görsel (/images/edits): bir önceki karedeki defter gerçek ürün yerine geçer
+if (process.env.OPENAI_API_KEY) await step('gorsel_ref', async () => {
+  const { imageCall } = await import('../../app/social/llm.mjs');
+  need(globalThis.__refImg, 'Referans görsel yok (gorsel adımı geçmedi).');
+  const t = Date.now(); const r = await imageCall({ prompt: 'Place the exact notebook from the reference photo on a modern office desk next to a coffee cup, soft morning light. Keep the product identical. No added text.', size: '1024x1024', key: process.env.OPENAI_API_KEY, refs: [{ buf: globalThis.__refImg, mime: 'image/png' }] });
   need(r.buf.length > 1000, 'Görsel boş geldi.'); return `${r.model} · ${(r.buf.length / 1024).toFixed(0)} KB · ${((Date.now() - t) / 1000).toFixed(1)} sn`;
 });
 

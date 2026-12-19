@@ -104,3 +104,12 @@ export function normalizeOptions(j, max) {
   return (Array.isArray(j?.secenekler) ? j.secenekler : []).filter(o => o && String(o.metin || '').trim()).slice(0, 3)
     .map(o => ({ metin: String(o.metin).trim().slice(0, max), etiketler: clip(nn(o.etiketler), 600) || '' }));
 }
+
+// Görsel istemi: [U<id>] ürün etiketlerini ürün adına çevirir; referans fotoğraf varsa ürünün aslına sadık kalınmasını ister.
+// Ürünün üzerindeki gerçek kurumsal işaretler korunur, görsele ek yazı/logo eklenmez.
+export function imagePrompt({ prompt, sector, colors = '', products = [], refs = 0 }) {
+  const byId = new Map(products.map(p => [Number(p.id), p.name]));
+  const text = maskPII(String(prompt || '').replace(/\[U(\d+)\]/g, (_, id) => byId.has(Number(id)) ? `(${byId.get(Number(id))})` : '')).replace(/\s{2,}/g, ' ').trim();
+  const ref = refs ? ` Ekli ${refs} referans fotoğraf markanın gerçek ürünleridir (${products.slice(0, refs).map(p => p.name).join('; ')}): ürünlerin biçimini, rengini, malzemesini ve üzerindeki baskıyı birebir koru, yeniden tasarlama.` : '';
+  return `${text}\n\nSosyal medya gönderisi için fotoğraf gerçekçiliğinde, profesyonel bir görsel. Sektör: ${maskPII(sector || '-')}.${colors ? ` Markanın renk paleti: ${colors}.` : ''}${ref} Görsele ayrıca yazı, logo, marka adı ya da filigran ekleme${refs ? ' (ürünün üzerinde zaten bulunan orijinal baskı hariç)' : ''}; tanınabilir gerçek kişi olmasın.`;
+}
