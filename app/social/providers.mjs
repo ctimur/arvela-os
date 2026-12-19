@@ -53,7 +53,9 @@ async function graph(method, path, params = {}, token) {
 export const meta = {
   authUrl(state) {
     const u = new URL(`${META_WWW()}/${GV()}/dialog/oauth`);
-    u.search = form({ client_id: process.env.META_APP_ID, redirect_uri: redirectUri('meta'), state, response_type: 'code', scope: META_SCOPES.join(',') }).toString(); return u.toString();
+    // İşletme türü uygulamalarda (Facebook Login for Business) izinler yapılandırmadan gelir: scope yerine config_id
+    const cfg = process.env.META_CONFIG_ID ? { config_id: process.env.META_CONFIG_ID } : { scope: META_SCOPES.join(',') };
+    u.search = form({ client_id: process.env.META_APP_ID, redirect_uri: redirectUri('meta'), state, response_type: 'code', ...cfg }).toString(); return u.toString();
   },
   // Kod → uzun ömürlü kullanıcı anahtarı → sayfalar (+ bağlı Instagram işletme hesapları)
   async connect(code) {

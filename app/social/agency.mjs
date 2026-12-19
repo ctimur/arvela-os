@@ -192,7 +192,7 @@ ${all_brands.length ? `<section class="card"><h2>🏷️ Tüm markalar</h2>${tbl
   // ---------- Kurulum durumu: hangi entegrasyon etkin, eksik olan için ne gerekli ----------
   route('GET', '/ajans/kurulum', async (ctx, res) => {
     needAgency(ctx); const base = String(process.env.SOCIAL_URL || 'https://social.arveladigital.com').replace(/\/$/, ''); const on = (k) => !!process.env[k];
-    const CH = { meta: ['📸', 'https://developers.facebook.com/apps', ['META_APP_ID', 'META_APP_SECRET'], 'Instagram işletme + Facebook sayfası; Uygulama İncelemesi ile izinler canlıya alınır.'],
+    const CH = { meta: ['📸', 'https://developers.facebook.com/apps', ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID'], 'Instagram işletme + Facebook sayfası. İşletme uygulamasında Facebook Login for Business → Configurations altında izinli bir yapılandırma açın; kimliği META_CONFIG_ID olur. Uygulama İncelemesi ile izinler canlıya alınır.'],
       linkedin: ['💼', 'https://www.linkedin.com/developers/apps', ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'], 'Kişisel profil; şirket sayfası için Community Management onayı ve LINKEDIN_ORG=1.'],
       tiktok: ['🎵', 'https://developers.tiktok.com/apps', ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'], `Content Posting API (Direct Post) ve Login Kit ekleyin; ${new URL(base).host} alan adını "URL properties" bölümünde doğrulayın. Denetimden önce gönderiler yalnız size görünür.`],
       pinterest: ['📌', 'https://developers.pinterest.com/apps/', ['PINTEREST_APP_ID', 'PINTEREST_APP_SECRET'], 'Standart erişim onayı gerekir; her herkese açık pano ayrı kanal olarak bağlanır.'] };
