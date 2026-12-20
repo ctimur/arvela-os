@@ -11,7 +11,7 @@ export const FLOW = [
   ['🎯', 'Strateji', 'Hedef, taktik, içerik karışımı; siz onaylarsınız', '/strateji'],
   ['🎨', 'Tasarım teması', 'Üç tema arasından birini seçersiniz', '/moodboard'],
   ['🗓️', 'İçerik planı', 'Aylık takvim ve metinler taslak olarak gelir', '/ajans'],
-  ['🖼️', 'Görsel üretimi', 'Dahili AI, istem paketi + zip ya da Canva', '/istem'],
+  ['🖼️', 'Görsel stüdyosu', 'Gerçekçi AI görseli + otomatik kalite kontrolü; istem + zip ya da Canva', '/istem'],
   ['✅', 'Onay', 'Taslakları onaya gönderin; müşteri bağlantıdan onaylar', '/gonderiler'],
   ['📣', 'Yayın ve ölçüm', 'Bağlı kanallarda otomatik paylaşım, etkileşimden içgörü', '/analitik'],
 ];
@@ -45,8 +45,8 @@ export const GUIDES = {
     s: ['"Çalışıyor" yazıyorsa bekleyin ya da sayfadan ayrılın; iş arka planda sürer.', 'İş bitince ilgili belge ya da plan açılır.', 'Hata olursa "Tekrar dene" düğmesine basın.'], n: ['/ajans', 'Ajans merkezi'] },
   moodboard: { e: '🎨', t: 'Görsel tarz (tasarım temaları)', d: 'Sanat Yönetmeni DNA ve stratejiye göre üç görsel çizgi önerir: palet, tipografi, fotoğraf dili ve görsel istemleri.', agency: true,
     s: ['"Temaları hazırla" ile üç tema isteyin.', 'Temaları karşılaştırın; isterseniz "Moodboard görselleri üret" ile örnek görselleri görün.', 'Beğendiğiniz temada "Bu temayı seç"e basın. Seçilen tema şablon renklerine ve tüm görsel istemlerine işlenir.'], n: ['/ajans', 'Aylık planı hazırlat'] },
-  istem: { e: '🪄', t: 'Görsel üretimi (istem stüdyosu)', d: 'Görselsiz gönderiler için görsel üretim merkezi. Görseller seçili temaya ve markaya göre yazılmış istemlerle üretilir.', agency: true,
-    s: ['"1 · Gönderileri seç" listesinde görseli olmayan gönderiler işaretli gelir.', '"2 · Motor" bölümünde istemi hangi araçta kullanacağınızı seçin (ChatGPT, Midjourney, Canva…).', '"İstem paketini hazırla"ya basın. Paket açılınca ister "Dahili AI ile üret" deyin, ister istemleri kopyalayıp dış araçta üretin.', 'Dış araçta ürettiğiniz dosyaları P123-1.png gibi gönderi numarasıyla adlandırıp tek zip olarak yükleyin; her dosya kendi gönderisine eklenir.'],
+  istem: { e: '🪄', t: 'Görsel stüdyosu', d: 'Görselsiz gönderiler için gerçek fotoğraf gibi görseller üretilir. Her görseli yapay zekâ editörü kontrol eder: bozuk el, uydurma yazı ya da değişmiş ürün varsa düzeltip bir kez daha üretir.', agency: true,
+    s: ['Listede görseli olmayan gönderiler işaretli gelir; istemediklerinizin işaretini kaldırın.', '"Seçilenlere gerçekçi görsel üret"e basın. Gönderinin görsel notu ve içindeki ürünler (gerçek fotoğrafları) kullanılır.', '"Son üretilenler" bölümünde her görselin kalite puanını ve varsa sorunlarını görün; görsel kendiliğinden gönderiye eklenir.', 'Midjourney, ChatGPT ya da Canva gibi dış araç kullanacaksanız alttaki "Harici araçla üret" bölümünü açın: istem paketi alın, ürettiklerinizi P123-1.png adlarıyla zip olarak yükleyin.'],
     tip: 'Tek bir gönderinin görselini gönderi sayfasındaki "Görsel üret" ya da "Şablondan görsel üret" ile de hazırlayabilirsiniz.', n: ['/gonderiler?durum=hazirlik', 'Taslakları onaya gönder'] },
   urunler: { e: '🛍️', t: 'Ürün kataloğu', d: 'Markanın web sitesindeki ürünleri (WooCommerce, Shopify ya da site haritası) tarar. Ajanlar gerçek ürünleri ve fotoğraflarını içeriklerde kullanır.', agency: true,
     s: ['Site adresini yazıp "Taramayı başlat"a basın; birkaç dakika sürebilir.', 'Ürünler kategoriye göre listelenir; arama ve kategori çipleriyle süzün.', 'Bir ürünün görselini "Medyaya al" ile kütüphaneye ekleyebilirsiniz.', 'DNA’sı olan markalar haftada bir kendiliğinden yeniden taranır.'], n: ['/ajans', 'Ajans merkezi'] },
@@ -93,11 +93,30 @@ export const GUIDES = {
     s: ['Ad ve e-posta yazıp rol seçin: Editör içerik hazırlar, Onaylayıcı yalnız onaylar.', 'Oluşan davet bağlantısını kişiye gönderin; şifresini kendisi belirler.', 'Gerekirse kullanıcının rolünü değiştirin ya da erişimini kapatın.'], n: ['/', 'Bugün'] },
   paket: { e: '💳', t: 'Paket', d: 'Abonelik paketi, eklentiler ve fatura bilgileri.', s: ['Paketleri karşılaştırın.', 'Fatura bilgilerinizi girin.', 'Paket seçince ödeme bilgisi e-postayla gelir.'], n: ['/', 'Bugün'] },
   baglantilar: { e: '☁️', t: 'Canva ve Google Drive', d: 'Gönderileri Canva’da düzenlemek ve Drive’dan görsel almak ya da Drive’a aylık içerik göndermek için bağlantılar.', agency: true,
-    s: ['"Bağla" ile hesabınıza izin verin.', 'Gönderi sayfasında "Canva’da aç" ile tasarımı düzenleyip görseli geri alın.', 'Drive’dan bir klasör seçip görselleri medya kütüphanesine alın.'], n: ['/istem', 'İstem stüdyosu'] },
+    s: ['"Bağla" ile hesabınıza izin verin.', 'Gönderi sayfasında "Canva’da aç" ile tasarımı düzenleyip görseli geri alın.', 'Drive’dan bir klasör seçip görselleri medya kütüphanesine alın.'], n: ['/istem', 'Görsel stüdyosu'] },
   yonetim: { e: '🛡️', t: 'Yönetim', d: 'Tüm çalışma alanları ve markalar, paketler, fiyatlar ve editör kuyruğu (yalnız platform yöneticileri).', agency: true,
     s: ['"Tüm markalar" listesinde bir markanın yanındaki Yönet ile o müşterinin alanına geçin; her şeyi hesap sahibi gibi düzenlersiniz.', 'Üstteki altın şeritteki "Kendi alanıma dön" ile ajans alanınıza dönün.', 'Paket düğmesiyle çalışma alanının paketini ve durumunu değiştirin; kullanıcılardan birini platform yöneticisi yapabilirsiniz.', 'Paket sayfasında görünen fiyatları güncelleyin.', 'Editör kuyruğundaki gönderileri kontrol edin.'], n: ['/ajans', 'Ajans merkezi'] },
+  ayarlar: { e: '⚙️', t: 'Ayarlar', d: 'Her gün kullanmadığınız sayfalar burada toplanır: markalar, rapor ve strateji, görsel tarz, yapay zekâ, bağlantılar, ekip ve paket.',
+    s: ['Aradığınız sayfanın kartına dokunun.', 'Günlük işler için soldaki menü yeterli: Bugün, Takvim, Gönderiler ve Görsel stüdyosu.'], n: ['/', 'Bugün'] },
   hesabim: { e: '🙋', t: 'Hesabım', d: 'Ad, bildirim tercihleri ve şifre.', s: ['Bildirim e-postalarını açıp kapatın.', 'Şifrenizi değiştirin.'], n: ['/', 'Bugün'] },
 };
+
+// 0.13: menü sadeleşti; seyrek kullanılan sayfalar "Ayarlar" merkezinde toplanır (sayfaların hepsi yerinde, yalnız menüden çıktı)
+// [yol, emoji, başlık, açıklama, kim: all | agency (Arvela yöneticisi) | owner (hesap sahibi)]
+export const SETTINGS = [
+  ['Marka ve süreç', [['/markalar', '🏷️', 'Markalar', 'Tüm markalar; yeni marka ekleyin, bilgileri ve hesapları düzenleyin.', 'all'],
+    ['/strateji', '📊', 'Rapor ve strateji', 'Ajansın hazırladığı rapor, yol haritası, strateji ve içgörü belgeleri.', 'agency'],
+    ['/moodboard', '🎨', 'Görsel tarz', 'Tasarım temaları: palet, tipografi ve fotoğraf dili. Görsel üretimi bu dile uyar.', 'agency'],
+    ['/rapor', '🧾', 'Aylık rapor', 'Ayın paylaşım ve etkileşim özeti; yazdırılabilir.', 'all']]],
+  ['Yapay zekâ', [['/yapay-zeka', '🤖', 'Yapay zekâ', 'Veri işleme onayı, bu ayki kullanım ve son işler.', 'all'],
+    ['/ajanlar', '🧑‍💼', 'Ajanlar', 'Yapay zekâ çalışanları, puanları, dersleri ve kendini geliştirme.', 'agency']]],
+  ['Bağlantılar', [['/baglantilar', '☁️', 'Canva ve Drive', 'Tasarımı Canva’da düzenleyin, Drive’dan görsel alın.', 'agency'],
+    ['/entegrasyonlar', '🔌', 'Entegrasyonlar', 'Etiketler, RSS, webhook ve API.', 'all']]],
+  ['Hesap', [['/ekip', '👥', 'Ekip', 'Ekip arkadaşları ve rolleri.', 'owner'], ['/paket', '💳', 'Paket', 'Paketiniz, sınırlar ve ödeme.', 'owner'],
+    ['/hesabim', '🙋', 'Hesabım', 'Ad, bildirimler ve şifre.', 'all'], ['/sozluk', '📖', 'Sözlük', 'Sosyal medya terimleri, sade Türkçe ile.', 'all']]],
+];
+export const settingsFor = ({ admin = false, owner = false } = {}) => SETTINGS.map(([g, items]) => [g, items.filter(i => i[4] === 'all' || (i[4] === 'agency' && admin) || (i[4] === 'owner' && owner))]).filter(([, items]) => items.length);
+export const SETTINGS_PATHS = new Set(SETTINGS.flatMap(([, items]) => items.map(i => i[0])));
 
 // URL yolundan rehber anahtarı
 export function guideKey(path) {

@@ -6,6 +6,8 @@ import { layout, csrf, badge, publicPage } from './ui.mjs';
 import { esc, nn, int, clip, sha, token, HttpError, fmtDateTime, fmtDate, imageType } from './lib.mjs';
 import { PLATFORMS } from './plans.mjs';
 import { imageReady } from './ai.mjs';
+import { qcLabel, qcTone } from './image-core.mjs';
+const FORMAT_TR = { kare: 'Kare', dikey: 'Dikey 4:5', hikaye: 'Hikâye 9:16' };
 import { saveImage, MAX_IMAGE } from './media.mjs';
 import { AGENTS, TASKS, DOC_KIND, DOC_ST, DOC_TONE, DNA_TOPICS, DNA_MIN, DNA_MAX, QTYPES, ENGINES, STAGES, pipeline, scorecard, readZip, postIdFromName,
   dnaQuestionPrompt, normalizeQuestion, dnaCoverage, DNA_EMOJI, PERSONA_AXES, PERSONA_KEYS, REPORT_SCORES } from './agents-core.mjs';
@@ -168,7 +170,7 @@ export function register() {
     const teamHealth = Math.round(Object.keys(AGENTS).reduce((x, k) => x + scorecard(agentRuns.filter(r => r.agent === k)).health, 0) / Object.keys(AGENTS).length);
     const stageDone = Math.round(STAGES.filter(([k]) => st[k] === 'tamam').length / STAGES.length * 100);
     const all_brands = ctx.brands.length > 1 ? await Promise.all(ctx.brands.map(async x => ({ x, p: pipeline(await brandState(x.id)) }))) : [];
-    const nextBtn = next.who === 'insan' ? ({ dna: '<a class="btn gold" href="/dna">DNA görüşmesine git</a>', rapor: `<a class="btn gold" href="${s.rapor ? `/belge/${s.rapor.id}` : '/strateji'}">Raporu incele</a>`, strateji: `<a class="btn gold" href="${s.strateji ? `/belge/${s.strateji.id}` : '/strateji'}">Stratejiyi incele</a>`, moodboard: `<a class="btn gold" href="${s.moodboard ? `/belge/${s.moodboard.id}` : '/moodboard'}">Tema seç</a>`, uretim: '<a class="btn gold" href="/istem">İstem stüdyosu</a>', yayin: s.drafts > 0 ? '<a class="btn gold" href="/gonderiler?durum=hazirlik">Taslakları aç</a>' : '<a class="btn gold" href="/gonderiler?durum=onay">Onay bekleyenler</a>' }[next.stage] || '')
+    const nextBtn = next.who === 'insan' ? ({ dna: '<a class="btn gold" href="/dna">DNA görüşmesine git</a>', rapor: `<a class="btn gold" href="${s.rapor ? `/belge/${s.rapor.id}` : '/strateji'}">Raporu incele</a>`, strateji: `<a class="btn gold" href="${s.strateji ? `/belge/${s.strateji.id}` : '/strateji'}">Stratejiyi incele</a>`, moodboard: `<a class="btn gold" href="${s.moodboard ? `/belge/${s.moodboard.id}` : '/moodboard'}">Tema seç</a>`, uretim: '<a class="btn gold" href="/istem">Görsel stüdyosu</a>', yayin: s.drafts > 0 ? '<a class="btn gold" href="/gonderiler?durum=hazirlik">Taslakları aç</a>' : '<a class="btn gold" href="/gonderiler?durum=onay">Onay bekleyenler</a>' }[next.stage] || '')
       : agencyReady() ? runButton(ctx, next.who === 'icerik' ? 'plan' : next.who === 'performans' ? 'icgoru' : next.stage, `${AGENTS[next.who].name}: şimdi başlat`) : '';
     send(res, 200, layout(ctx, 'Ajans merkezi', `${noAi()}
 <section class="hero"><div class="hero-top"><div><p class="eyebrow">🏢 Ajans merkezi</p><h1>${esc(b.name)}</h1><p class="sub">${esc(b.sector || 'Sektör belirtilmedi')} · Otomatik pilot ${pilot?.active ? '<b class="on">açık</b>' : 'kapalı'}${pilot?.last_tick ? ` · son tur ${fmtDateTime(pilot.last_tick)}` : ''}</p></div>
@@ -454,14 +456,15 @@ ${d.kind === 'moodboard' && d.status !== 'arsiv' && !dna?.theme ? '<div class="n
   });
   route('POST', '/belge/:id/dahili', async (ctx, res, p) => {
     needAgency(ctx); const d = await one(`SELECT * FROM agency_docs WHERE id=$1 AND workspace_id=$2 AND kind='istem'`, [int(p.id), ctx.ws.id]); if (!d) throw new HttpError(404, 'Belge bulunamadı.');
-    const { openaiImage } = await import('./ai.mjs'); let n = 0; const errs = [];
-    for (const o of (d.body.ogeler || []).filter(o => !/\.mp4$/i.test(o.dosya)).slice(0, 8)) {
-      const post = await one('SELECT id, format FROM posts WHERE id=$1 AND brand_id=$2', [o.post_id, d.brand_id]); if (!post) continue;
-      try { const buf = await openaiImage(`${o.istem}${o.negatif ? `\nAvoid: ${o.negatif}` : ''}\nNo text, no logo, no watermark.`, post.format === 'kare' ? '1024x1024' : '1024x1536');
-        const m = await saveImage(ctx, buf, o.dosya, 'ai', d.brand_id); await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, post.id]); n++; }
-      catch (e) { errs.push(`P${o.post_id}: ${e.message}`); }
+    // 0.13: görseller arka planda sırayla üretilir, kalite kontrolünden geçer (önceden istek içinde bekleniyordu, zaman aşımına düşüyordu)
+    const { queueImages } = await import('./ai.mjs'); const items = []; const seen = new Set();
+    for (const o of (d.body.ogeler || []).filter(o => !/\.mp4$/i.test(o.dosya))) {
+      if (seen.has(o.post_id) || items.length >= 12) continue;
+      const post = await one('SELECT id, brand_id, format, media_ids FROM posts WHERE id=$1 AND brand_id=$2', [o.post_id, d.brand_id]); if (!post) continue;
+      seen.add(post.id); items.push({ post, prompt: o.istem, negatif: o.negatif });
     }
-    redirect(res, `/belge/${d.id}?yuklendi=${encodeURIComponent(`${n} görsel üretildi ve gönderilere eklendi.${errs.length ? ' Sorunlar: ' + errs.slice(0, 3).join('; ') : ''}`)}`);
+    if (!items.length) throw new HttpError(400, 'Paketteki gönderiler bulunamadı.');
+    await queueImages(ctx, items); redirect(res, '/istem#uretim');
   });
 
   // ---------- Tasarım (moodboard) ----------
@@ -475,22 +478,50 @@ ${d.kind === 'moodboard' && d.status !== 'arsiv' && !dna?.theme ? '<div class="n
 ${r ? `<a class="btn gold" href="/ajans/is/${r.id}">Hazırlanıyor… izle</a>` : agencyReady() ? runButton(ctx, 'moodboard', 'Temaları hazırla', { note: true }) : ''}</section>`, '/moodboard'));
   });
 
-  // ---------- İstem stüdyosu ----------
+  // ---------- Görsel stüdyosu (0.13; eski adı İstem stüdyosu) ----------
+  // Önce dahili gerçekçi üretim + otomatik kalite kontrolü; harici motor istem paketi ve zip yükleme ikinci planda
   route('GET', '/istem', async (ctx, res) => {
     needAgency(ctx); const b = brandOrGo(ctx, res); if (!b) return; const f = csrf(ctx);
-    const posts = await all(`SELECT id, title, caption, scheduled_at, format, cardinality(media_ids)::int m, status FROM posts WHERE brand_id=$1 AND status IN ('fikir','taslak','onay','duzeltme','onaylandi') AND scheduled_at >= now() - interval '1 day' ORDER BY scheduled_at LIMIT 60`, [b.id]);
+    const posts = await all(`SELECT id, title, caption, visual_brief, scheduled_at, format, cardinality(media_ids)::int m, status FROM posts WHERE brand_id=$1 AND status IN ('fikir','taslak','onay','duzeltme','onaylandi') AND scheduled_at >= now() - interval '1 day' ORDER BY scheduled_at LIMIT 60`, [b.id]);
     const packs = await all(`SELECT id, title, version, status, created_at FROM agency_docs WHERE brand_id=$1 AND kind='istem' ORDER BY id DESC LIMIT 10`, [b.id]);
-    const dna = await dnaOf(b.id); const flash = ctx.url.searchParams.get('yuklendi');
-    send(res, 200, layout(ctx, 'İstem stüdyosu', `${pageHead('İstem stüdyosu', `${esc(b.name)} · görselleri dahili yapay zekâyla ya da harici motorlarda (Midjourney, ChatGPT, Gemini, Runway…) üretin; sonuçları zip ile geri yükleyin`)}${noAi()}
-${flash ? `<div class="flash">${esc(flash)}</div>` : ''}${dna?.theme ? `<div class="note">Aktif tasarım teması: <strong>${esc(dna.theme.ad)}</strong>. İstemler bu temaya göre yazılır.</div>` : '<div class="note">Henüz tasarım teması seçilmedi; istemler marka bilgisiyle yazılır. <a href="/moodboard">Tema seç</a></div>'}
-<section class="card"><h2>1 · Gönderileri seç</h2><form method="post" action="/istem" class="stack" data-busy="Sanat Yönetmeni istemleri yazıyor…">${f}
-<div class="pick">${posts.map(p => `<label class="chk pick-i"><input type="checkbox" name="posts" value="${p.id}"${p.m ? '' : ' checked'}><span><strong>P${p.id}</strong> · ${esc(p.title || String(p.caption || 'Başlıksız').slice(0, 50))}<small>${fmtDateTime(p.scheduled_at)} · ${esc(p.format)}${p.m ? ` · ${p.m} görsel var` : ' · görsel yok'}</small></span></label>`).join('') || '<p class="muted">Yaklaşan gönderi yok. Önce <a href="/ajans">içerik planı</a> hazırlayın.</p>'}</div>
-<h2 style="margin-top:8px">2 · Motor</h2><div class="opts">${Object.entries(ENGINES).map(([k, e], i) => `<label class="opt"><input type="radio" name="engine" value="${k}"${i === 1 ? ' checked' : ''}><span>${esc(e.name)}</span></label>`).join('')}</div>
+    const jobs = await all(`SELECT j.id, j.post_id, j.status, j.error, j.output, j.created_at, p.title, p.caption FROM ai_jobs j LEFT JOIN posts p ON p.id=j.post_id WHERE j.brand_id=$1 AND j.workspace_id=$2 AND j.kind='gorsel' ORDER BY j.id DESC LIMIT 16`, [b.id, ctx.ws.id]);
+    const running = jobs.filter(j => j.status === 'calisiyor').length;
+    const dna = await dnaOf(b.id); const flash = ctx.url.searchParams.get('yuklendi'); const ready = imageReady() && ctx.ws.ai_consent_at;
+    const missing = posts.filter(p => !p.m).length;
+    const pick = posts.map(p => `<label class="chk pick-i"><input type="checkbox" name="posts" value="${p.id}"${p.m ? '' : ' checked'}><span><strong>${esc(p.title || String(p.caption || 'Başlıksız').slice(0, 50))}</strong><small>${fmtDateTime(p.scheduled_at)} · ${esc(FORMAT_TR[p.format] || p.format)} · ${p.m ? `${p.m} görsel var` : 'görsel yok'}${p.visual_brief ? ` · 📷 ${esc(String(p.visual_brief).slice(0, 70))}` : ''}</small></span></label>`).join('');
+    const card = (j) => { const qc = j.output?.qc; const mid = j.output?.media; const name = esc(j.title || String(j.caption || 'Gönderi').slice(0, 40));
+      return `<figure class="qc-card">${mid ? `<a href="/medya/${int(mid)}" target="_blank"><img src="/medya/${int(mid)}" alt="${name}" loading="lazy"></a>` : `<div class="qc-ph" aria-hidden="true">${j.status === 'calisiyor' ? '⏳' : '⚠️'}</div>`}
+<figcaption><b>${name}</b>${j.status === 'calisiyor' ? badge('Üretiliyor / sırada', 'warn') : j.status === 'hata' ? `${badge('Olmadı', 'bad')}<small>${esc(j.error || '')}</small>` : badge(qcLabel(qc), qcTone(qc))}
+${qc?.sorunlar?.length ? `<small>${qc.sorunlar.slice(0, 2).map(esc).join(' · ')}</small>` : ''}${qc?.deneme > 1 ? '<small>🔁 Kontrolden sonra düzeltilerek yeniden üretildi</small>' : ''}${j.post_id ? `<a class="btn ghost sm" href="/gonderi/${int(j.post_id)}#yz">Gönderiyi aç</a>` : ''}</figcaption></figure>`; };
+    send(res, 200, layout(ctx, 'Görsel stüdyosu', `${running ? '<meta http-equiv="refresh" content="6">' : ''}${pageHead('Görsel stüdyosu', `${esc(b.name)} · gerçek fotoğraf gibi paylaşım görselleri; her görsel yayından önce yapay zekâ editörü tarafından kontrol edilir`)}${noAi()}
+${flash ? `<div class="flash">${esc(flash)}</div>` : ''}
+<section class="card"><h2>🪄 Görselsiz gönderilere görsel üret</h2>
+<ol class="steps3"><li><b>📦 Gerçek ürün ve fotoğraflarınız</b><small>Görsel notundaki ürünler ve gönderideki fotoğraflar referans alınır; ürün değiştirilmez.</small></li><li><b>📷 Fotoğraf gerçekliği</b><small>Doğal ışık, gerçek doku, ${dna?.theme ? `seçili tema “${esc(dna.theme.ad)}”` : 'markanın görsel dili'} ve doğru kadraj (1:1, 4:5, 9:16).</small></li><li><b>🔍 Otomatik kontrol</b><small>Yapay zekâ editörü görseli puanlar; bozuk el, uydurma yazı, değişmiş ürün varsa düzeltip bir kez daha üretir.</small></li></ol>
+${dna?.theme ? '' : '<p class="muted" style="margin:0">💡 <a href="/moodboard">Görsel tarz</a> seçilirse fotoğraf dili ona göre ayarlanır.</p>'}
+${posts.length ? `<form method="post" action="/istem/uret" class="stack" data-busy="Görseller sıraya alınıyor…">${f}<div class="pick">${pick}</div>
+<div class="sticky-act">${ready ? `<button class="gold"${running ? ' disabled' : ''}>Seçilenlere gerçekçi görsel üret</button>` : `<span class="muted">${imageReady() ? 'Önce <a href="/yapay-zeka">Yapay zekâ</a> sayfasında onay verin.' : 'Görsel üretimi bu sunucuda etkin değil.'}</span>`}<span class="muted" style="align-self:center">${missing} gönderi görsel bekliyor · görsel başına yaklaşık 1 dakika</span></div></form>`
+  : '<p class="muted">Yaklaşan gönderi yok. Önce <a href="/ajans#isler">içerik planı</a> hazırlayın.</p>'}</section>
+<section class="card" id="uretim"><h2>🔍 Son üretilenler ve kalite kontrolü</h2>${jobs.length ? `<div class="qc-grid">${jobs.map(card).join('')}</div>` : '<p class="muted">Henüz üretilen görsel yok.</p>'}
+${running ? `<p class="muted" style="margin:8px 0 0">${running} görsel sırada; sayfa kendiliğinden yenilenir. Ayrılabilirsiniz, iş arka planda sürer.</p>` : ''}</section>
+<details class="card"><summary><b>🧰 Harici araçla üret (Midjourney, ChatGPT, Gemini, Canva…)</b> <span class="muted">· istem paketi ve zip yükleme</span></summary>
+<form method="post" action="/istem" class="stack" data-busy="Sanat Yönetmeni istemleri yazıyor…" style="margin-top:12px">${f}
+<p class="muted" style="margin:0">Yukarıdaki listede işaretli gönderiler için seçtiğiniz araca uygun ayrıntılı istemler yazılır.</p>${posts.length ? `<div class="pick">${pick}</div>` : ''}
+<div class="opts">${Object.entries(ENGINES).map(([k, e], i) => `<label class="opt"><input type="radio" name="engine" value="${k}"${i === 1 ? ' checked' : ''}><span>${esc(e.name)}</span></label>`).join('')}</div>
 <label>Ek istek (isteğe bağlı)<input name="note" maxlength="400" placeholder="Ürün fotoğraflarında ahşap masa ve doğal ışık olsun"></label>
-${posts.length && agencyReady() ? '<div class="sticky-act"><button class="gold">İstem paketini hazırla</button></div>' : ''}</form></section>
-<section class="card"><h2>Hazır paketler</h2>${packs.map(x => `<a class="doc-link" href="/belge/${x.id}"><strong>${esc(x.title)}</strong><span>${badge(DOC_ST[x.status], DOC_TONE[x.status])} · ${fmtDateTime(x.created_at)}</span></a>`).join('') || '<p class="muted">Henüz paket yok.</p>'}</section>
-<section class="card"><h2>Zip yükle (pakete bağlı olmadan)</h2><p class="muted">Dosya adı <code>P123-1.png</code> gibi gönderi numarasıyla başlıyorsa o gönderiye eklenir; diğerleri medya kütüphanesine.</p>
-<form method="post" action="/istem/zip" enctype="multipart/form-data" class="row" data-busy="Yükleniyor…">${f}<label style="flex:1">Zip dosyası<input type="file" name="zip" accept=".zip,application/zip" required></label><button class="ghost">Yükle</button></form></section>`, '/istem'));
+${posts.length && agencyReady() ? '<div><button class="ghost">İstem paketini hazırla</button></div>' : ''}</form>
+${packs.length ? `<h3 style="margin-top:14px">Hazır paketler</h3>${packs.map(x => `<a class="doc-link" href="/belge/${x.id}"><strong>${esc(x.title)}</strong><span>${badge(DOC_ST[x.status], DOC_TONE[x.status])} · ${fmtDateTime(x.created_at)}</span></a>`).join('')}` : ''}
+<h3 style="margin-top:14px">Zip yükle</h3><p class="muted">Dosya adı <code>P123-1.png</code> gibi gönderi numarasıyla başlıyorsa o gönderiye eklenir; diğerleri kütüphaneye gider. Gönderi numaraları: ${posts.slice(0, 6).map(p => `P${p.id}`).join(', ') || '-'}</p>
+<form method="post" action="/istem/zip" enctype="multipart/form-data" class="row" data-busy="Yükleniyor…">${f}<label style="flex:1">Zip dosyası<input type="file" name="zip" accept=".zip,application/zip" required></label><button class="ghost">Yükle</button></form></details>`, '/istem'));
+  });
+  route('POST', '/istem/uret', async (ctx, res) => {
+    needAgency(ctx); if (!ctx.brand) throw new HttpError(400, 'Önce bir marka seçin.');
+    const ids = [...new Set([].concat(ctx.body.posts || []).map(int).filter(Boolean))].slice(0, 20); if (!ids.length) throw new HttpError(400, 'En az bir gönderi seçin.');
+    const posts = await all(`SELECT id, brand_id, title, caption, visual_brief, format, media_ids FROM posts WHERE id = ANY($1::int[]) AND brand_id=$2 AND workspace_id=$3 AND status<>'paylasildi'`, [ids, ctx.brand.id, ctx.ws.id]);
+    if (!posts.length) throw new HttpError(404, 'Gönderiler bulunamadı.');
+    const { queueImages } = await import('./ai.mjs');
+    // İstem: gönderinin görsel notu; yoksa başlık ve metnin başı (planlayıcı her gönderiye görsel notu yazar)
+    await queueImages(ctx, posts.map(p => ({ post: p, prompt: nn(p.visual_brief) || `${p.title || ''}. ${String(p.caption || '').slice(0, 400)}`.trim() })));
+    redirect(res, '/istem#uretim');
   });
   route('POST', '/istem', async (ctx, res) => {
     needAgency(ctx); if (!ctx.brand) throw new HttpError(400, 'Önce bir marka seçin.'); if (!agencyReady()) throw new HttpError(503, 'Yapay zekâ henüz etkin değil.');

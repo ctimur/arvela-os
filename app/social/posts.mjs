@@ -9,6 +9,7 @@ import { TEMPLATES, renderSvg } from './templates.mjs';
 import { saveImage, mediaDataUri } from './media.mjs';
 import { aiPanel, aiReady } from './ai.mjs';
 import { canvaPanel } from './connect.mjs';
+import { qcLabel, qcTone } from './image-core.mjs';
 import { avatar, KIND_NAME } from './channels.mjs';
 import { REPEATS, createNextRepeat } from './publisher.mjs';
 import { onStatus } from './notify.mjs';
@@ -137,6 +138,7 @@ ${ctx.url.searchParams.get('sonuc') ? `<div class="flash">${esc(ctx.url.searchPa
     const sigs = await all('SELECT id, name, body, is_default FROM signatures WHERE brand_id=$1 ORDER BY is_default DESC, name', [p.brand_id]);
     const wsTags = await all('SELECT name, color FROM tags WHERE workspace_id=$1 ORDER BY name', [ctx.ws.id]);
     const targets = await all('SELECT t.*, a.name, a.platform FROM post_targets t JOIN accounts a ON a.id=t.account_id WHERE t.post_id=$1 ORDER BY t.id', [p.id]);
+    const qcs = new Map((p.media_ids?.length ? await all(`SELECT id, qc FROM media WHERE id = ANY($1::int[]) AND workspace_id=$2 AND kind='ai'`, [p.media_ids, ctx.ws.id]) : []).map(m => [m.id, m.qc])); // yapay zekâ görselinin kalite kontrolü
     const firstImg = p.media_ids?.[0]; const selected = new Set(p.account_ids || []);
     const prevPlats = [...new Set(accs.filter(a => selected.has(a.id)).map(a => a.platform))].filter(k => ['instagram', 'facebook', 'linkedin'].includes(k));
     const anyAuto = accs.some(a => a.kind && a.status === 'bagli');
@@ -166,7 +168,7 @@ ${prevPlats.length ? `<section class="card"><h2>Önizleme</h2><div class="pv-tab
 ${prevPlats.map((k, i) => { const a = accs.find(x => selected.has(x.id) && x.platform === k); return `<div class="pv pv-${k}" data-pv="${k}"${i ? ' hidden' : ''}><div class="pv-h">${avatar(a, 32)}<div><strong>${esc(a.name || a.handle)}</strong><small>${k === 'linkedin' ? 'Şimdi · 🌐' : k === 'facebook' ? 'Şimdi · Herkese açık' : esc(a.handle || '')}</small></div></div>
 ${k === 'instagram' ? `${firstImg ? `<img class="pv-img" src="/medya/${firstImg}" alt="">` : '<div class="pv-img pv-empty">Instagram gönderisi için görsel gerekli</div>'}<p class="pv-t"><strong>${esc((a.handle || a.name || '').replace(/^@/, ''))}</strong> <span data-pv-text></span></p>`
   : `<p class="pv-t" data-pv-text></p>${firstImg ? `<img class="pv-img" src="/medya/${firstImg}" alt="">` : ''}`}</div>`; }).join('')}<p class="muted" style="margin:8px 0 0;font-size:12px">Yaklaşık görünüm; platform metni kısaltabilir.</p></section>` : ''}
-${panel}<section class="card"><h2>Görseller</h2>${p.media_ids?.length ? `<div class="thumbs">${p.media_ids.map((id, i) => `<div style="text-align:center"><a href="/medya/${id}" target="_blank"><img src="/medya/${id}" alt="Görsel ${i + 1}"></a>${edit ? `<form method="post" action="/gonderi/${p.id}/gorsel-cikar">${f}<input type="hidden" name="media_id" value="${id}"><button class="ghost" style="padding:2px 8px;font-size:12px">Çıkar</button></form>` : ''}</div>`).join('')}</div>` : '<p class="muted">Henüz görsel yok.</p>'}
+${panel}<section class="card"><h2>Görseller</h2>${p.media_ids?.length ? `<div class="thumbs">${p.media_ids.map((id, i) => `<div style="text-align:center"><a href="/medya/${id}" target="_blank"><img src="/medya/${id}" alt="Görsel ${i + 1}"></a>${qcs.has(id) ? `<span class="qc-badge" title="${esc((qcs.get(id)?.sorunlar || []).join(' · '))}">${badge(qcLabel(qcs.get(id)), qcTone(qcs.get(id)))}</span>` : ''}${edit ? `<form method="post" action="/gonderi/${p.id}/gorsel-cikar">${f}<input type="hidden" name="media_id" value="${id}"><button class="ghost" style="padding:2px 8px;font-size:12px">Çıkar</button></form>` : ''}</div>`).join('')}</div>` : '<p class="muted">Henüz görsel yok.</p>'}
 ${edit ? `<div class="row"><a class="btn" href="/gonderi/${p.id}/sablon">Şablondan görsel üret</a><a class="btn ghost" href="/gonderi/${p.id}/kutuphane">Kütüphaneden seç</a></div>
 <form class="row" method="post" action="/medya" enctype="multipart/form-data" data-jpeg>${f}<input type="hidden" name="back" value="/gonderi/${p.id}"><label>Fotoğraf yükle<input type="file" name="files" accept="image/*" multiple required></label><button class="ghost">Yükle</button></form>` : ''}</section>
 <section class="card"><h2>Notlar</h2><form class="stack" method="post" action="/gonderi/${p.id}/not">${f}<textarea name="body" rows="2" maxlength="2000" required placeholder="Ekibe not ya da düzeltme isteği"></textarea><div><button class="ghost">Not ekle</button></div></form>

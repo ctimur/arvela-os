@@ -78,7 +78,7 @@ console.log('social_llm: tamam');
   const f = async (url, o) => { call = { url, o }; return { ok: true, status: 200, json: async () => ok }; };
   const r = await imageCall({ prompt: 'p', size: '1024x1024', key: 'k', env: {}, refs: [{ buf: Buffer.from('jpgdata'), mime: 'image/jpeg' }], fetchImpl: f });
   assert.equal(r.buf.toString(), 'png'); assert.match(call.url, /\/images\/edits$/); assert.ok(call.o.body instanceof FormData);
-  assert.equal(call.o.body.get('model'), 'gpt-image-2.6-flare'); assert.equal(call.o.body.getAll('image[]').length, 1); assert.equal(call.o.headers['content-type'], undefined, 'çok parçalı sınırı fetch belirler');
+  assert.equal(call.o.body.get('model'), 'gpt-image-2.6-sunburst', 'referanslı üretimde hassas model önce'); assert.equal(call.o.body.getAll('image[]').length, 1); assert.equal(call.o.headers['content-type'], undefined, 'çok parçalı sınırı fetch belirler');
   await imageCall({ prompt: 'p', size: '1024x1024', key: 'k', env: {}, fetchImpl: f }); assert.match(call.url, /\/images\/generations$/);
   const pr = imagePrompt({ prompt: 'Masada ajanda [U459] ve kalem [U9], iletişim: a@b.com', sector: 'Mağaza', products: [{ id: 459, name: 'Organizer Ajanda' }], refs: 1 });
   assert.match(pr, /ajanda \(Organizer Ajanda\)/); assert.doesNotMatch(pr, /\[U\d+\]/); assert.match(pr, /birebir koru/); assert.match(pr, /\[e-posta\]/);
