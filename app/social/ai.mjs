@@ -145,16 +145,16 @@ export async function runImage(jobId) {
     const refImgs = [...lib, ...refs, ...(logo ? [logo] : [])];
     const tries = []; let fix = '';
     for (let i = 0; i < MAX_TRIES; i++) {
-      let buf, usedRefs = refs.length;
+      let buf, withRefs = refImgs.length > 0; // referanslı üretim (kütüphane, ürün ya da logo) düz üretime düşerse false
       try {
         try { buf = await openaiImage(make(refs.length, fix), size, refImgs, fallback); }
         catch (e) { // kütüphane seçildiyse uydurma ürünlü düz üretime düşülmez
           if (!refs.length || lib.length || logo || /kurallarına takıldı|anahtarı geçersiz/.test(e.message)) throw e;
-          console.error('referanslı görsel olmadı, düz üretime geçildi'); usedRefs = 0;
+          console.error('referanslı görsel olmadı, düz üretime geçildi'); withRefs = false;
           buf = await openaiImage(`${imagePrompt({ prompt: brief, sector: brand.sector, colors, products, refs: 0 })}\n${realismText({ format, look, fix })}`, size, [], fallback);
         }
       } catch (e) { if (tries.length) break; throw e; } // düzeltme denemesi olmazsa ilk görsel kullanılır
-      const qc = await checkImage({ buf, refImgs: usedRefs ? refImgs : [], brief, format, look, products, library: usedRefs ? lib.length : 0, refs: usedRefs, logo: usedRefs ? !!logo : false });
+      const qc = await checkImage({ buf, refImgs: withRefs ? refImgs : [], brief, format, look, products, library: withRefs ? lib.length : 0, refs: withRefs ? refs.length : 0, logo: withRefs && !!logo });
       tries.push({ buf, qc });
       if (!qc || qc.gecti) break; // kontrol yapılamadıysa ya da geçtiyse yeniden üretilmez
       fix = [qc.duzeltme, ...qc.sorunlar].filter(Boolean).join('; ');
