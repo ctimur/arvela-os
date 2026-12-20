@@ -15,7 +15,7 @@ const keys = { '/': 'bugun', '/ajans': 'ajans', '/ajans/kurulum': 'kurulum', '/a
   '/gonderi/9/paylas': 'paylas', '/gonderi/9/sablon': 'sablon', '/markalar': 'markalar', '/markalar/3': 'marka', '/yonetim/5': 'yonetim', '/yapay-zeka': 'yapay-zeka', '/takvim/': 'takvim' };
 for (const [p, k] of Object.entries(keys)) assert.equal(guideKey(p), k, p);
 for (const p of ['/medya/3', '/gonderi/9/sablon.svg', '/belge/4/indir', '/urun-gorsel/2', '/bilinmeyen']) assert.equal(guideKey(p), null, p);
-for (const p of ['/', '/dna', '/strateji', '/moodboard', '/istem', '/urunler', '/ajanlar', '/takvim', '/gonderiler', '/kanallar', '/medya', '/analitik', '/rapor', '/entegrasyonlar', '/ekip', '/paket', '/baglantilar', '/hesabim', '/planla', '/gelistirici', '/baslangic', '/marka-kurulum', '/sozluk'])
+for (const p of ['/', '/dna', '/strateji', '/moodboard', '/istem', '/urunler', '/ajanlar', '/takvim', '/gonderiler', '/kanallar', '/medya', '/analitik', '/rapor', '/entegrasyonlar', '/ekip', '/paket', '/baglantilar', '/hesabim', '/planla', '/gelistirici', '/baslangic', '/marka-kurulum', '/sozluk', '/ayarlar'])
   assert.ok(GUIDES[guideKey(p)], `${p} rehberi var`);
 
 // Sıradaki adım: yönetici (ajans süreci)
@@ -55,3 +55,14 @@ const ps = { dna: 'tamam', rapor: { status: 'onaylandi' }, strateji: { status: '
 assert.match(pipeline({ ...ps, drafts: 5 }).next.text, /5 taslak/);
 assert.equal(pipeline({ ...ps, drafts: 0 }).next.stage, 'yayin');
 console.log('social_guide: tamam');
+
+// 0.13: Ayarlar merkezi — role göre kartlar; menüden çıkan sayfalar merkezde
+{
+  const { settingsFor, SETTINGS_PATHS } = await import('../app/social/guide.mjs');
+  const flat = (o) => settingsFor(o).flatMap(([, i]) => i.map(x => x[0]));
+  assert.ok(flat({ admin: true, owner: true }).includes('/ajanlar') && flat({ admin: true, owner: true }).includes('/paket'));
+  assert.ok(!flat({}).includes('/ajanlar') && !flat({}).includes('/paket') && flat({}).includes('/yapay-zeka'), 'müşteri: ajans ve sahip sayfaları yok');
+  for (const p of ['/markalar', '/strateji', '/moodboard', '/rapor', '/yapay-zeka', '/ajanlar', '/baglantilar', '/entegrasyonlar', '/ekip', '/paket', '/sozluk']) assert.ok(SETTINGS_PATHS.has(p), p);
+  assert.equal(GUIDES.istem.t, 'Görsel stüdyosu');
+  console.log('social_guide ayarlar: tamam');
+}

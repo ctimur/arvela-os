@@ -98,10 +98,10 @@ const HELP = `<details class="card help-card"><summary><b>🧭 Ürün görseller
 <li><b>Mağaza verisi (en güvenilir).</b> WooCommerce sitelerde herkese açık <code>/wp-json/wc/store/v1/products</code>, Shopify'da <code>/products.json</code> okunur: ürün adı, kategori, fiyat, bağlantı ve ürünün <b>tüm orijinal fotoğrafları</b> buradan gelir.</li>
 <li><b>Site haritası.</b> Mağaza verisi yoksa <code>robots.txt</code> → <code>sitemap.xml</code> → ürün sayfaları gezilir; her sayfadaki <code>JSON-LD Product</code> görselleri, yoksa <code>og:image</code> alınır.</li>
 <li><b>Ana sayfa bağlantıları.</b> Site haritası da yoksa ana sayfadaki ürün bağlantıları izlenir.</li>
-<li><b>Elle ekleme.</b> Sitede bulunmayan ürünler için fotoğrafları Medya'dan ya da İstem stüdyosundaki zip yüklemesiyle ekleyin.</li>
+<li><b>Elle ekleme.</b> Sitede bulunmayan ürünler için fotoğrafları Medya'dan ya da Görsel stüdyosundaki zip yüklemesiyle ekleyin.</li>
 </ol>
 <p class="muted">Kurallar: yalnız herkese açık sayfalar okunur, <code>robots.txt</code> yasakları uygulanır, istek sayısı ve boyutu sınırlıdır. Ürün fotoğrafı değiştirilmez, yeniden çizilmez; görsellerde gerçek ürün kullanılır. Logo yapay zekâ ile üretilmez. Katalog haftada bir kendiliğinden yenilenir.</p>
-<p class="muted">Plan yazan ajan ürünleri <code>[U12]</code> gibi etiketlerle anar; İstem stüdyosu bu etiketli gönderilere ürünün gerçek fotoğraf adresini referans olarak ekler.</p></details>`;
+<p class="muted">Plan yazan ajan ürünleri <code>[U12]</code> gibi etiketlerle anar; Görsel stüdyosu bu etiketli gönderilerde ürünün gerçek fotoğrafını referans alır ve ürünün değişmediğini kontrol eder.</p></details>`;
 
 const fullBrand = (ctx) => ctx.brand ? one('SELECT * FROM brands WHERE id=$1 AND workspace_id=$2', [ctx.brand.id, ctx.ws.id]) : null;
 export function register() {

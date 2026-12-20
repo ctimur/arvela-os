@@ -10,6 +10,7 @@ import { PLATFORMS, FORMATS, POST_ST } from './plans.mjs';
 import { saveImage } from './media.mjs';
 import { agencyContext } from './agency-data.mjs';
 import { claudeCall, claudeJson, imageCall, IMAGE_MODEL } from './llm.mjs';
+import { sizeFor, lookOf, realismText, qcPrompt, normalizeQc, pickBest, MAX_TRIES, QC_MAX_BYTES } from './image-core.mjs';
 
 export const MODEL = () => process.env.SOCIAL_AI_MODEL || 'claude-sonnet-5-5';
 const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
@@ -30,19 +31,31 @@ function mockClaude(prompt) {
 }
 
 // effort: low|medium|high; think=false → Sonnet 5.5'te düşünme kapalı (kısa, biçimli işler için)
-export async function claude({ system, prompt, maxTokens = 4000, model = MODEL(), effort = 'medium', think = false }) {
+export async function claude({ system, prompt, maxTokens = 4000, model = MODEL(), effort = 'medium', think = false, images = [] }) {
   if (MOCK()) return { text: mockClaude(prompt), stop: 'end_turn', in: 0, out: 0, model: 'mock' };
   const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new HttpError(503, 'Yapay zekâ henüz etkin değil.');
-  return claudeCall({ system, prompt, maxTokens, model, effort, think, key });
+  return claudeCall({ system, prompt, maxTokens, model, effort, think, images, key });
 }
 // JSON bekleyen çağrı: yarım/bozuk yanıtta bir kez daha dener, anlaşılır hata verir
 export const claudeJsonAsk = (opts) => claudeJson(claude, opts);
 
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8+P9/PQAJYwPXNyBStAAAAABJRU5ErkJggg==';
-export async function openaiImage(prompt, size, refs = []) {
+export async function openaiImage(prompt, size, refs = [], fallbackSize = null) {
   if (MOCK()) return Buffer.from(PNG_1PX, 'base64');
   const key = process.env.OPENAI_API_KEY; if (!key) throw new HttpError(503, 'Görsel üretimi henüz etkin değil.');
-  return (await imageCall({ prompt, size, key, refs })).buf;
+  return (await imageCall({ prompt, size, fallbackSize, key, refs })).buf;
+}
+
+// Üretilen görseli Claude inceler (gerçekçilik, ürün sadakati, istenmeyen yazı/logo, brife uyum). Kontrol yapılamazsa null döner, üretim durmaz.
+export async function checkImage({ buf, refImgs = [], brief, format, look, products = [], library = 0, refs = 0, logo = false }) {
+  if (MOCK()) return normalizeQc({ gercekcilik: 9, urun: refs || library ? 9 : null, temizlik: 10, uyum: 8, sorunlar: [], duzeltme: '' });
+  if (!aiReady()) return null;
+  const mime = imageType(buf); if (!mime || mime === 'image/gif' || buf.length > QC_MAX_BYTES) return null;
+  const images = [{ buf, mime }, ...refImgs.filter(x => x.buf.length <= QC_MAX_BYTES && /^image\/(png|jpeg|webp)$/.test(x.mime)).slice(0, 4)];
+  const n = images.length - 1; // büyük referans atlandıysa istemdeki sayılar da ona göre
+  const pr = qcPrompt({ brief, format, look, products, library: Math.min(library, n), refs: Math.max(0, Math.min(refs, n - Math.min(library, n))), logo: logo && n >= library + refs + 1 });
+  try { const { json } = await claudeJsonAsk({ ...pr, images, maxTokens: 1500, effort: 'low' }); return normalizeQc(json); }
+  catch (e) { console.error('görsel kontrolü yapılamadı', String(e.message || e).slice(0, 120)); return null; }
 }
 
 // İstemde [U<id>] ile anılan ürünlerin gerçek fotoğrafları (en çok 3): önce büyük ürün görseli, olmazsa saklı küçük görsel
@@ -114,27 +127,64 @@ export async function runPlan(jobId) {
   } catch (e) { await finish(jobId, 'hata', null, String(e.message || e).slice(0, 300)); }
 }
 
+// Gönderi görseli: gerçekçi istem → üretim → kalite kontrolü → gerekirse düzeltmeyle bir kez daha → en iyisi kaydedilir
 export async function runImage(jobId) {
   const job = await one('SELECT * FROM ai_jobs WHERE id=$1', [jobId]); const inp = job.input;
   try {
     const brand = await one('SELECT * FROM brands WHERE id=$1', [job.brand_id]);
     const colors = Object.values(brand.colors || {}).filter(Boolean).join(', ');
-    const { products, refs } = await productRefs(job.brand_id, inp.prompt).catch(() => ({ products: [], refs: [] }));
+    const post = job.post_id ? await one('SELECT caption, visual_brief FROM posts WHERE id=$1', [job.post_id]) : null;
+    // Ürün etiketleri istemde ya da gönderinin görsel notunda olabilir (istem paketi, toplu üretim)
+    const { products, refs } = await productRefs(job.brand_id, `${inp.prompt} ${post?.visual_brief || ''}`).catch(() => ({ products: [], refs: [] }));
     const { lib, logo } = await libraryRefs(job.workspace_id, job.brand_id, inp.refs || [], !!inp.logo);
     if ((inp.refs || []).length && !lib.length) throw new Error('Seçilen kütüphane görselleri okunamadı (PNG, JPG ya da WEBP olmalı).');
-    const size = inp.format === 'kare' ? '1024x1024' : '1024x1536'; const make = (n) => imagePrompt({ prompt: inp.prompt, sector: brand.sector, colors, products, refs: n, library: lib.length, logo: !!logo });
+    const format = FORMATS[inp.format] ? inp.format : 'kare'; const { size, fallback } = sizeFor(format);
+    const look = lookOf(await one('SELECT body, theme FROM brand_dna WHERE brand_id=$1', [job.brand_id]).catch(() => null));
+    const brief = inp.negatif ? `${inp.prompt}\nKaçınılacaklar: ${inp.negatif}` : inp.prompt;
+    const make = (n, fix) => `${imagePrompt({ prompt: brief, sector: brand.sector, colors, products, refs: n, library: lib.length, logo: !!logo })}\n${realismText({ format, look, fix })}`;
     const refImgs = [...lib, ...refs, ...(logo ? [logo] : [])];
-    let buf;
-    try { buf = await openaiImage(make(refs.length), size, refImgs); }
-    catch (e) { // kütüphane seçildiyse uydurma ürünlü düz üretime düşülmez
-      if (!refs.length || lib.length || logo || /kurallarına takıldı|anahtarı geçersiz/.test(e.message)) throw e;
-      console.error('referanslı görsel olmadı, düz üretime geçildi'); buf = await openaiImage(imagePrompt({ prompt: inp.prompt, sector: brand.sector, colors, products, refs: 0 }), size);
+    const tries = []; let fix = '';
+    for (let i = 0; i < MAX_TRIES; i++) {
+      let buf, withRefs = refImgs.length > 0; // referanslı üretim (kütüphane, ürün ya da logo) düz üretime düşerse false
+      try {
+        try { buf = await openaiImage(make(refs.length, fix), size, refImgs, fallback); }
+        catch (e) { // kütüphane seçildiyse uydurma ürünlü düz üretime düşülmez
+          if (!refs.length || lib.length || logo || /kurallarına takıldı|anahtarı geçersiz/.test(e.message)) throw e;
+          console.error('referanslı görsel olmadı, düz üretime geçildi'); withRefs = false;
+          buf = await openaiImage(`${imagePrompt({ prompt: brief, sector: brand.sector, colors, products, refs: 0 })}\n${realismText({ format, look, fix })}`, size, [], fallback);
+        }
+      } catch (e) { if (tries.length) break; throw e; } // düzeltme denemesi olmazsa ilk görsel kullanılır
+      const qc = await checkImage({ buf, refImgs: withRefs ? refImgs : [], brief, format, look, products, library: withRefs ? lib.length : 0, refs: withRefs ? refs.length : 0, logo: withRefs && !!logo });
+      tries.push({ buf, qc });
+      if (!qc || qc.gecti) break; // kontrol yapılamadıysa ya da geçtiyse yeniden üretilmez
+      fix = [qc.duzeltme, ...qc.sorunlar].filter(Boolean).join('; ');
     }
+    const best = pickBest(tries); const qc = best.qc ? { ...best.qc, deneme: tries.length } : null;
     const ctx = { ws: { id: job.workspace_id }, user: { id: job.created_by } };
-    const m = await saveImage(ctx, buf, `yz-${job.post_id || 'gorsel'}.png`, 'ai', job.brand_id);
+    const m = await saveImage(ctx, best.buf, `yz-${job.post_id || 'gorsel'}.${imageType(best.buf) === 'image/jpeg' ? 'jpg' : 'png'}`, 'ai', job.brand_id);
+    if (qc) await q('UPDATE media SET qc=$1 WHERE id=$2', [JSON.stringify(qc), m.id]);
     if (job.post_id) await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, job.post_id]);
-    await finish(jobId, 'bitti', { media: m.id }, null, { model: IMAGE_MODEL() });
+    await finish(jobId, 'bitti', { media: m.id, qc }, null, { model: IMAGE_MODEL() });
   } catch (e) { await finish(jobId, 'hata', null, String(e.message || e).slice(0, 300)); }
+}
+
+// Toplu görsel: işler sırayla koşar (aynı anda tek görsel; servis ve kota dostu)
+export async function runImages(ids) { for (const id of ids) await runImage(id); }
+
+// Görsel işi kuyruğa ekle (Görsel stüdyosu ve istem paketi). items: [{ post, prompt, negatif? }]
+export async function queueImages(ctx, items) {
+  await guard(ctx, 'gorsel');
+  if (await one(`SELECT 1 FROM ai_jobs WHERE workspace_id=$1 AND kind='gorsel' AND status='calisiyor'`, [ctx.ws.id])) throw new HttpError(409, 'Görseller zaten üretiliyor; bitince yeniden deneyin.');
+  const left = ctx.lim.aiImagesPerMonth - (await usage(ctx.ws.id)).img;
+  if (items.length > left) throw new HttpError(402, `Bu ay ${left} görsel hakkınız kaldı; ${items.length} görsel seçildi.`);
+  const ids = [];
+  for (const it of items) {
+    const refs = (await all(`SELECT id FROM media WHERE workspace_id=$1 AND brand_id=$2 AND kind='upload' AND id = ANY($3::int[]) AND mime IN ('image/png','image/jpeg','image/webp')`, [ctx.ws.id, it.post.brand_id, it.post.media_ids || []])).map(m => m.id).slice(0, MAX_LIB_REFS);
+    const j = await one(`INSERT INTO ai_jobs (workspace_id, brand_id, post_id, kind, input, model, created_by) VALUES ($1,$2,$3,'gorsel',$4,$5,$6) RETURNING id`,
+      [ctx.ws.id, it.post.brand_id, it.post.id, JSON.stringify({ prompt: clip(it.prompt, 3000), negatif: clip(nn(it.negatif), 600), format: FORMATS[it.post.format] ? it.post.format : 'kare', refs }), IMAGE_MODEL(), ctx.user.id]);
+    ids.push(j.id);
+  }
+  await audit(ctx, 'ai.image.batch', { jobs: ids.length }); runImages(ids); return ids;
 }
 
 // Görsel üretiminde referans verilecek kütüphane görselleri: gönderiye eklenmiş yüklemeler önceden seçili gelir
@@ -158,7 +208,7 @@ export async function aiPanel(ctx, p, jobId) {
   const optsHtml = job?.status === 'bitti' ? (job.output?.secenekler || []).map((o, i) => `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:#FBF9F4">
 <p style="margin:0 0 6px;white-space:pre-wrap">${esc(o.metin)}</p>${o.etiketler ? `<p class="muted" style="margin:0 0 8px">${esc(o.etiketler)}</p>` : ''}
 <form method="post" action="/gonderi/${p.id}/yz/${job.id}">${f}<input type="hidden" name="i" value="${i}"><button class="ghost">Bunu kullan</button></form></div>`).join('') : job?.status === 'hata' ? `<div class="err">${esc(job.error)}</div>` : '';
-  const img = ctx.lim.aiImages && imageReady() ? `<form class="stack" method="post" action="/gonderi/${p.id}/yz-gorsel" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${f}<label>Yapay zekâ görseli (Agency)<textarea name="prompt" rows="2" maxlength="600" required placeholder="Örn. ürünün doğal ışıkta, sade zeminde yakın çekimi">${esc(p.visual_brief || '')}</textarea></label>${await refPicker(ctx, p)}<div><button class="ghost">Görsel üret</button></div></form>` : '';
+  const img = ctx.lim.aiImages && imageReady() ? `<form class="stack" method="post" action="/gonderi/${p.id}/yz-gorsel" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${f}<label>Gerçekçi yapay zekâ görseli <small class="muted">· üretilen görsel otomatik kalite kontrolünden geçer, sorun varsa düzeltilerek yeniden üretilir</small><textarea name="prompt" rows="2" maxlength="600" required placeholder="Örn. ürünün doğal ışıkta, sade zeminde yakın çekimi">${esc(p.visual_brief || '')}</textarea></label>${await refPicker(ctx, p)}<div><button class="ghost">Görsel üret</button></div></form>` : '';
   return `<section class="card" id="yz"><h2>Yapay zekâ</h2><form class="stack" method="post" action="/gonderi/${p.id}/yz">${f}<div class="row"><label>İşlem<select name="islem">${Object.entries(OPS).map(([k, v]) => `<option value="${k}"${(!p.caption && k === 'yaz') ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
 <label>Ek istek (isteğe bağlı)<input name="not" maxlength="300" placeholder="Hafta sonu kampanyasını vurgula"></label><div><button class="gold">3 seçenek üret</button></div><p class="muted" style="margin:0">Kişisel veri (müşteri adı, telefon) yazmayın. Öneriler kaydedilmeden önce gösterilir.</p></form>${optsHtml}${img}</section>`;
 }
@@ -229,7 +279,7 @@ ${accounts.length ? '' : `<div class="note">Önce <a href="/markalar/${ctx.brand
     const posts = j.status === 'bitti' && j.kind === 'plan' ? await all('SELECT id, title, caption, scheduled_at, status FROM posts WHERE id = ANY($1::int[]) AND workspace_id=$2 ORDER BY scheduled_at', [j.output?.posts || [], ctx.ws.id]) : [];
     const head = j.status === 'calisiyor' ? '<meta http-equiv="refresh" content="4">' : '';
     send(res, 200, layout(ctx, 'Yapay zekâ işi', `${head}<div class="page-head"><div><p class="muted" style="margin:0"><a href="/yapay-zeka">Yapay zekâ</a></p><h1>${{ plan: 'Aylık plan', metin: 'Metin seçenekleri', gorsel: 'Görsel' }[j.kind]} #${j.id}</h1></div></div>
-${j.status === 'calisiyor' ? `<section class="card"><h2>Hazırlanıyor…</h2><p class="muted">${j.kind === 'plan' ? 'Claude markanızı okuyup takvimi yazıyor. Bu 1–3 dakika sürebilir;' : 'Görsel üretiliyor. Bu 1 dakika kadar sürebilir;'} sayfa kendiliğinden yenilenir. Bu sayfadan ayrılabilirsiniz, iş arka planda sürer.</p></section>` : ''}
+${j.status === 'calisiyor' ? `<section class="card"><h2>Hazırlanıyor…</h2><p class="muted">${j.kind === 'plan' ? 'Claude markanızı okuyup takvimi yazıyor. Bu 1–3 dakika sürebilir;' : 'Görsel üretiliyor ve yapay zekâ editörü tarafından kontrol ediliyor. Bu 1–3 dakika sürebilir;'} sayfa kendiliğinden yenilenir. Bu sayfadan ayrılabilirsiniz, iş arka planda sürer.</p></section>` : ''}
 ${j.status === 'hata' ? `<div class="err">${esc(j.error || 'Bir sorun oluştu.')}</div><p><a class="btn ghost" href="${j.kind === 'plan' ? '/planla' : j.post_id ? `/gonderi/${j.post_id}` : '/yapay-zeka'}">Tekrar dene</a></p>` : ''}
 ${posts.length ? `<section class="card"><h2>${posts.length} gönderi hazır</h2><p class="muted">Hepsi ${POST_ST[posts[0].status].toLowerCase()} durumunda. Her birini açıp düzenleyin, şablon görsel ekleyin ve onaya gönderin.</p>${posts.map(p => `<div class="row" style="align-items:center;padding:8px 0;border-bottom:1px solid #ECE6DA"><div style="flex:1;min-width:200px"><a href="/gonderi/${p.id}"><strong>${esc(p.title || String(p.caption || '').slice(0, 60))}</strong></a><br><span class="muted">${fmtDateTime(p.scheduled_at)}</span></div></div>`).join('')}<p style="margin-top:14px"><a class="btn gold" href="/takvim?ay=${esc(j.input.month)}">Takvimde gör</a></p></section>` : ''}`, '/yapay-zeka'));
   });

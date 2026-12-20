@@ -9,7 +9,7 @@ import { limits } from './plans.mjs';
 import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;

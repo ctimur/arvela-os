@@ -9,6 +9,7 @@ import { saveImage } from './media.mjs';
 import { saveLogo } from './brands.mjs';
 import { setupFor, flowFor } from './agency-data.mjs';
 import { SETUP_STEPS, MIN_VISUALS, TONE_CARDS, SECTORS, journey, GLOSSARY } from './setup-core.mjs';
+import { settingsFor } from './guide.mjs';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const STEP_KEYS = [...SETUP_STEPS.map(s => s.k), 'ozet'];
@@ -131,5 +132,11 @@ ${stepBody(ctx, k, b, st, extra)}
   route('GET', '/sozluk', async (ctx, res) => {
     send(res, 200, layout(ctx, 'Sözlük', `<div class="page-head"><div><h1>Sözlük</h1><p>Ekranlarda geçen kelimelerin sade açıklamaları.</p></div></div>
 <dl class="gloss card">${GLOSSARY.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>`, '/sozluk'));
+  });
+  // 0.13: Ayarlar merkezi — menüden çıkan seyrek sayfalar kartlarla
+  route('GET', '/ayarlar', async (ctx, res) => {
+    need(ctx); const groups = settingsFor({ admin: ctx.admin && ctx.user.role !== 'approver', owner: ctx.user.role === 'owner' });
+    send(res, 200, layout(ctx, 'Ayarlar', `<div class="page-head"><div><h1>Ayarlar</h1><p>Her gün kullanmadığınız sayfalar burada. Günlük işler soldaki menüde.</p></div></div>
+${groups.map(([g, items]) => `<section class="set-g"><h2>${esc(g)}</h2><div class="set-grid">${items.map(([href, e, t, d]) => `<a class="set-c" href="${href}"><span class="set-e" aria-hidden="true">${e}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></a>`).join('')}</div></section>`).join('')}`, '/ayarlar'));
   });
 }

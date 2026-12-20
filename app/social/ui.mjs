@@ -1,7 +1,7 @@
 // Arvela Social — sayfa iskeleti ve stiller (Arvela marka kılavuzu: Night/Paper, şampanya altını, Poppins/Inter).
 import { esc } from './lib.mjs';
 import { LANDING_CSS } from './landing-css.mjs';
-import { GUIDES, FLOW, guideKey, flowNext } from './guide.mjs';
+import { GUIDES, FLOW, guideKey, flowNext, SETTINGS_PATHS } from './guide.mjs';
 
 export const badge = (t, tone = '') => `<span class="badge ${tone}">${esc(t)}</span>`;
 export const csrf = (ctx) => `<input type="hidden" name="csrf" value="${esc(ctx.session?.csrf || '')}">`;
@@ -33,6 +33,7 @@ const ICON = {
   istem: '<path d="M6 21l15 -15l-3 -3l-15 15l3 3"/><path d="M15 6l3 3"/><path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/><path d="M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/>',
   ajan: '<path d="M6 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -4"/><path d="M12 2v2"/><path d="M9 12v9"/><path d="M15 12v9"/><path d="M5 16l4 -2"/><path d="M15 14l4 2"/><path d="M9 18h6"/><path d="M10 8v.01"/><path d="M14 8v.01"/>',
   bulut: '<path d="M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.465 3.487h-11.878"/>',
+  ayar: '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/>',
   yz: '<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6"/>',
 };
 export const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ''}</svg>`;
@@ -129,6 +130,13 @@ const AGENCY_CSS = `.side{overflow-y:auto}.side .nav-h{font-size:10.5px;letter-s
 .type-spec{border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:4px}.ts-h{font-family:Poppins,sans-serif;font-size:28px;font-weight:600;line-height:1.1}.chips{display:flex;flex-wrap:wrap;gap:6px}
 .prompt{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.prompt code,.prompt-t{flex:1;display:block;white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px;font-size:13px;word-break:break-word}
 .prompt-card{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.set-g{margin-bottom:18px}.set-g h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--stone);margin:0 0 8px}.set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.set-c{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff;text-decoration:none;color:var(--ink);min-width:0;transition:border-color .15s,transform .15s}.set-c:hover{border-color:var(--gold);transform:translateY(-1px)}.set-c b{display:block}.set-c small{display:block;color:var(--stone);font-size:12.5px;margin-top:2px}.set-e{font-size:24px;line-height:1}
+.steps3{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.steps3 li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#FBF9F4}.steps3 b{display:block;font-size:14px}.steps3 small{color:var(--stone);font-size:12.5px}
+.qc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.qc-card{margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column;min-width:0}.qc-card img,.qc-ph{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:#F3EFE6}.qc-ph{display:grid;place-items:center;font-size:32px}
+.qc-card figcaption{padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}.qc-card figcaption small{color:var(--stone);font-size:12px}.qc-card .btn{align-self:flex-start;margin-top:2px}
+details.card>summary{cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}details.card>summary::before{content:'▸ ';color:var(--gold)}details.card[open]>summary::before{content:'▾ '}
+.qc-badge{display:block;font-size:11px;margin-top:4px}
 .pick{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}.pick-i{border:1px solid var(--line);border-radius:8px;padding:10px 12px;align-items:flex-start;background:#fff}.pick-i small{display:block;color:var(--stone);font-weight:400}.pick-i:has(input:checked){border-color:var(--gold);background:#FBF6EA}
 .stars{display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}.stars input{position:absolute;opacity:0;width:1px;height:1px}.stars label{font-size:30px;color:#D9D2C3;cursor:pointer;line-height:1;padding:2px}.stars input:checked~label,.stars label:hover,.stars label:hover~label{color:var(--gold)}.stars input:focus-visible+label{outline:2px solid var(--gold)}
 @media (max-width:900px){.pipe{grid-template-columns:repeat(8,minmax(150px,1fr));overflow-x:auto;scroll-snap-type:x mandatory}}
@@ -344,15 +352,14 @@ ${LANDING_CSS}`;
 
 export function layout(ctx, title, body, active = '') {
   const u = ctx.user; const ws = ctx.ws;
-  // 0.11: yeni başlayan için sade, gruplu menü (her eski sayfa yerinde; yalnız adlar sadeleşti)
-  const ag = ctx.admin && u.role !== 'approver'; const own = u.role === 'owner';
+  // 0.13: menü sadeleşti (24 → en çok 15 öğe); seyrek kullanılan sayfalar "Ayarlar" merkezinde (her sayfa yerinde, adresler değişmedi)
+  const ag = ctx.admin && u.role !== 'approver';
   const nav = [['/baslangic', 'yol', 'Yol haritası'], ['/', 'bugun', 'Bugün'],
-    [null, 'Markam'], ...(u.role !== 'approver' ? [['/marka-kurulum', 'kur', 'Marka kurulumu']] : []), ['/markalar', 'marka', 'Marka bilgileri'], ...(ag ? [['/dna', 'dna', 'Marka DNA']] : []), ['/medya', 'medya', 'Logo ve görseller'], ...(ag ? [['/urunler', 'urun', 'Ürünler']] : []),
-    ...(ag ? [[null, 'Plan ve strateji'], ['/ajans', 'ajans', 'Ajans merkezi'], ['/strateji', 'hedef', 'Rapor ve strateji'], ['/moodboard', 'palet', 'Görsel tarz'], ['/istem', 'istem', 'Görsel üretimi']] : []),
-    [null, 'Paylaşımlar'], ['/takvim', 'takvim', 'Takvim'], ['/gonderiler', 'gonderi', 'Gönderiler'], ...(!ag && u.role !== 'approver' ? [['/planla', 'yz', 'Aylık plan']] : []),
-    [null, 'Yayın ve sonuçlar'], ['/kanallar', 'kanal', 'Sosyal hesaplar'], ['/analitik', 'analitik', 'Sonuçlar'], ['/rapor', 'rapor', 'Aylık rapor'],
-    [null, 'Ayarlar'], ['/yapay-zeka', 'yz', 'Yapay zekâ'], ...(ag ? [['/ajanlar', 'ajan', 'Ajanlar'], ['/baglantilar', 'bulut', 'Canva ve Drive']] : []), ['/entegrasyonlar', 'entegre', 'Entegrasyonlar'],
-    ...(own ? [['/ekip', 'ekip', 'Ekip'], ['/paket', 'paket', 'Paket']] : []), ...(ctx.admin ? [['/yonetim', 'yonetim', 'Yönetim']] : []), ['/sozluk', 'sozluk', 'Sözlük']];
+    [null, 'Markam'], ...(u.role !== 'approver' ? [['/marka-kurulum', 'kur', 'Marka kurulumu']] : []), ...(ag ? [['/dna', 'dna', 'Marka DNA']] : []), ['/medya', 'medya', 'Logo ve görseller'], ...(ag ? [['/urunler', 'urun', 'Ürünler']] : []),
+    [null, 'İçerik'], ...(ag ? [['/ajans', 'ajans', 'Ajans merkezi']] : []), ['/takvim', 'takvim', 'Takvim'], ['/gonderiler', 'gonderi', 'Gönderiler'], ...(ag ? [['/istem', 'istem', 'Görsel stüdyosu']] : []), ...(!ag && u.role !== 'approver' ? [['/planla', 'yz', 'Aylık plan']] : []),
+    [null, 'Yayın ve sonuçlar'], ['/kanallar', 'kanal', 'Sosyal hesaplar'], ['/analitik', 'analitik', 'Sonuçlar'],
+    [null, 'Diğer'], ['/ayarlar', 'ayar', 'Ayarlar'], ...(ctx.admin ? [['/yonetim', 'yonetim', 'Yönetim']] : [])];
+  const on = SETTINGS_PATHS.has(active) ? '/ayarlar' : active;
   const brands = ctx.brands || [];
   const sw = brands.length > 1 ? `<form method="post" action="/marka-sec" class="row" style="align-items:center">${csrf(ctx)}<select name="brand_id" aria-label="Marka" data-autosubmit>${brands.map(b => `<option value="${b.id}"${b.id === ctx.brand?.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select><noscript><button class="ghost">Seç</button></noscript></form>`
     : ctx.brand ? `<strong>${esc(ctx.brand.name)}</strong>` : '';
@@ -362,7 +369,7 @@ export function layout(ctx, title, body, active = '') {
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Arvela Social</title>
 <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script></head><body>
 <div class="app"><nav class="side" id="side" aria-label="Ana menü"><a class="logo" href="/">Arvela <span>SOCIAL</span></a>
-${nav.map(([href, ic, label]) => href === null ? `<div class="nav-h">${esc(ic)}</div>` : `<a class="nav${active === href ? ' on' : ''}" href="${href}">${icon(ic)}${label}</a>`).join('')}
+${nav.map(([href, ic, label]) => href === null ? `<div class="nav-h">${esc(ic)}</div>` : `<a class="nav${on === href ? ' on' : ''}" href="${href}">${icon(ic)}${label}</a>`).join('')}
 <div class="grow"></div><div class="me"><a href="/hesabim" style="color:inherit">${esc(u.name)}</a><br>${esc(ws?.name || '')} · <form method="post" action="/cikis">${csrf(ctx)}<button>Çıkış</button></form></div></nav>
 <div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Menüyü aç">${icon('menu')}</button>${sw}<span class="grow"></span>
 ${guideBtn(ctx)}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Gönderi</span></a>' : ''}</header><main class="wrap">${banner}${nextBar(ctx)}${body}</main></div></div>${guideDialog(ctx)}</body></html>`;
