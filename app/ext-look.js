@@ -211,5 +211,12 @@ sortSel.addEventListener('change',function(){if(!sortSel.value)return;var p=sort
 if(q)q.addEventListener('input',apply);sels.forEach(function(s){s.addEventListener('change',apply);});wrap.parentElement.insertBefore(bar,wrap);apply();});
 document.querySelectorAll('.fseg[data-target]').forEach(function(g){var list=document.querySelector(g.getAttribute('data-target'));if(!list)return;[].forEach.call(g.querySelectorAll('button'),function(b){b.addEventListener('click',function(){[].forEach.call(g.querySelectorAll('button'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});var f=b.getAttribute('data-f');[].forEach.call(list.querySelectorAll('[data-cat]'),function(r){r.hidden=!!f&&r.getAttribute('data-cat')!==f;});});});});
 document.addEventListener('click',function(e){[].forEach.call(document.querySelectorAll('details.tb-new[open]'),function(d){if(!d.contains(e.target))d.open=false;});});
+// Ufuk: yeni kayıt formu sağ panelde açılır; Esc, dışına tıklama ve × kapatır
+var pans=[].slice.call(document.querySelectorAll('details.card[id^=yeni-]'));function panel(d){return d.open&&getComputedStyle(d).position==='fixed';}
+function kapat(d){d.open=false;if(location.hash==='#'+d.id)history.replaceState(null,'',location.pathname+location.search);}
+pans.forEach(function(d){d.addEventListener('toggle',function(){if(panel(d)){body.style.overflow='hidden';var i=d.querySelector('input:not([type=hidden]),select');if(i)i.focus({preventScroll:true});}else{body.style.overflow='';if(!d.open&&location.hash==='#'+d.id)kapat(d);}});});
+document.addEventListener('click',function(e){pans.forEach(function(d){if(panel(d)&&!d.contains(e.target)&&!(e.target.closest&&e.target.closest('[data-open]'))){e.preventDefault();kapat(d);}});},true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')pans.forEach(function(d){if(panel(d)){kapat(d);d.querySelector('summary').focus();}});});
+var adim=document.querySelector('.u-rota [aria-current]');if(adim){var rota=adim.closest('.u-rota');rota.scrollLeft=Math.max(0,adim.offsetLeft-rota.clientWidth/2+60);}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')[].forEach.call(document.querySelectorAll('details.tb-new[open]'),function(d){d.open=false;});});
 })();`;

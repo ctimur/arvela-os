@@ -12,6 +12,7 @@
   "<label>Not<input name=\"notes\" value=\"${h(s.notes)}\" placeholder=\"Paket ayrıntısı, kapsam\"></label><p class=\"muted\" style=\"margin:0\">Aylık faturada adet × anlaşılan fiyat kullanılır; boşsa katalog fiyatı.</p><div class=\"row\"><button>Kaydet</button></div></form>",
   "  send(res, 200, layout(ctx, c.name, `<nav class=\"crumb\"><a href=\"/musteriler\">Müşteriler</a></nav><div class=\"rec\"><aside class=\"rec-side\">${SIDE}</aside><div class=\"rec-main\"><section class=\"summary\"><h2>Özet</h2>${sum.map(x => `<p>${h(x)}</p>`).join('')}</section>${REST}</div></div>`, '/musteriler'));",
   "    await q('INSERT INTO users (agency_id, email, name, role, client_id, pass_hash) VALUES ($1,lower($2),$3,$4,$5,$6)', [ctx.user.agency_id, b.email.trim(), b.name.trim(), b.role, clientId, hashPassword(b.password)]);",
+  "${todo}",
   "      // karar bağlantısı sayfaları oturumsuzdur: köken denetlenir, karar için doğrulanmış karar çerezi gerekir (SameSite=Lax)",
   "const playbooks = registerPlaybooks({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate });"
  ],

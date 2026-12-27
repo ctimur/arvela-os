@@ -1,6 +1,7 @@
 // Arvela OS — freelancer iş paketleri, süre kaydı ve ödeme takibi (sabit ücret + saatlik).
 // Tutarlar yalnız Yöneticiye ve paketin freelancer'ına görünür; Çalışan işi yönetir, parayı görmez.
 import { t } from './i18n.js';
+import { themeOpts } from './ext-settings.js';
 
 export const PK_ST = { teklif: 'Teklif edildi', kabul: 'Kabul edildi', surecte: 'Sürüyor', teslim: 'Teslim edildi', onaylandi: 'Onaylandı', iptal: 'İptal' };
 export const PAY = { sabit: 'Sabit ücret', saatlik: 'Saatlik' };
@@ -110,13 +111,14 @@ export function registerFreelance(d) {
     const table = `<div class="tbl"><table><tr><th>İş paketi</th>${fl ? '' : '<th>Freelancer</th>'}<th>Proje</th><th>Ücret</th><th>Süre</th><th>Teslim</th><th>Durum</th></tr>
 ${rows.map(w => `<tr${late(w) ? ' class="is-late"' : ''}><td><a href="/paketler/${w.id}"><strong>${h(w.title)}</strong></a></td>${fl ? '' : `<td>${h(w.freelancer)}</td>`}<td>${w.project ? `${h(w.client)} · ${h(w.project)}` : '—'}</td>
 <td>${h(payTxt(ctx, w))}</td><td>${w.minutes ? h(hm(w.minutes)) : '—'}</td><td>${w.due_date ? h(fmtDate(w.due_date)) : '—'}</td><td>${badge(PK_ST[w.status], PK_TONE[w.status])}</td></tr>`).join('') || `<tr><td colspan="${fl ? 6 : 7}" class="muted">Bu filtreye uyan iş paketi yok.</td></tr>`}</table></div>`;
-    const form = fl ? '' : `<section class="card" id="yeni-paket"><h2>Yeni iş paketi</h2>${people.length ? `<form class="stack" method="post" action="/paketler">${csrfField(ctx)}
+    const ufuk = themeOpts(ctx).id === 'ufuk';
+    const form = fl ? '' : `${ufuk ? '<details class="card" id="yeni-paket"><summary>Yeni iş paketi</summary>' : '<section class="card" id="yeni-paket"><h2>Yeni iş paketi</h2>'}${people.length ? `<form class="stack" method="post" action="/paketler">${csrfField(ctx)}
 <div class="row"><label class="wide">Başlık<input name="title" required placeholder="Ör. 5 ürün sayfası tasarımı"></label><label>Freelancer<select name="freelancer_id" required>${userOpts(people)}</select></label></div>
 <div class="row"><label class="wide">Proje<select name="project_id">${projOpts(projs)}</select></label><label>Teslim<input type="date" name="due_date"></label></div>
 ${admin ? moneyFields() : '<p class="muted">Ücreti Yönetici belirler.</p>'}<label>Kapsam ve kabul ölçütü<textarea name="description" rows="3"></textarea></label><div><button class="gold">Paketi teklif et</button></div></form>`
-      : '<p class="muted">Önce Ekip sayfasından Freelancer rolünde bir kullanıcı ekleyin.</p>'}</section>`;
+      : '<p class="muted">Önce Ekip sayfasından Freelancer rolünde bir kullanıcı ekleyin.</p>'}${ufuk ? '</details>' : '</section>'}`;
     send(res, 200, layout(ctx, fl ? 'İş paketlerim' : 'İş paketleri', `<div class="page-head"><div><h1>${fl ? 'İş paketlerim' : 'İş paketleri'}</h1><p class="muted lead">${fl ? 'Teklifleri kabul edin, sürenizi kaydedin, bitince teslim edin. Onaylanan işler hak edişinize yazılır.' : 'Freelancerlara iş verin; teslimleri onaylayın. Onaylanan paket hak edişe yazılır.'}</p></div>
-<div class="act-btns">${admin ? '<a class="btn ghost" href="/odemeler">Ödemeler</a>' : ''}${fl ? '' : '<a class="btn gold" href="#yeni-paket">+ İş paketi</a>'}</div></div>${summary}${filters}${table}${form}`, '/paketler'));
+<div class="act-btns">${admin ? '<a class="btn ghost" href="/odemeler">Ödemeler</a>' : ''}${fl ? '' : '<a class="btn gold" href="#yeni-paket" data-open="yeni-paket">+ İş paketi</a>'}</div></div>${summary}${filters}${table}${form}`, '/paketler'));
   });
 
   route('POST', '/paketler', async (ctx, res) => {

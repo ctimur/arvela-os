@@ -70,7 +70,7 @@ export function registerSites({ route, all, one, q, need, layout, h, badge, fmtD
     send(ctx, res, layout(ctx, 'Siteler', `<h1>Siteler</h1><p class="muted">${rows.length} site · ${last ? `Hostinger'dan son eşitleme: ${new Date(last.at).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Istanbul' })}` : 'İlk Hostinger denetimi: 7 Kasım 2026'} · Güncel WordPress: ${LATEST_WP}. Durum her sabah kendiliğinden yenilenir.</p>
 <div class="grid">${stat(counts.bad, 'Acil')}${stat(counts.warn, 'Güncelleme bekliyor')}${stat(counts.ok, 'Sağlıklı')}${stat(counts[''], 'Kontrol edilmedi')}</div>
 <div class="tbl"><table>${head(true)}${rows.map(s => row(s, true)).join('') || '<tr><td colspan="7" class="muted">Site yok.</td></tr>'}</table></div>
-<details class="card"><summary>Site ekle</summary><form class="row" method="post" action="/siteler">${csrfField(ctx)}
+<details class="card" id="yeni-site"><summary>Site ekle</summary><form class="row" method="post" action="/siteler">${csrfField(ctx)}
 <label>Alan adı<input name="domain" required placeholder="ornek.com"></label><label>Platform<input name="platform" placeholder="WordPress"></label>
 <label>Müşteri<select name="client_id"><option value="">—</option>${(await all('SELECT id, name FROM clients WHERE agency_id=$1 ORDER BY name', [ctx.user.agency_id])).map(c => `<option value="${c.id}">${h(c.name)}</option>`).join('')}</select></label>
 <button class="gold">Ekle</button></form></details>`, '/siteler'));

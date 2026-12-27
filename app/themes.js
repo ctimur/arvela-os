@@ -2,6 +2,8 @@
 // Yeni tema eklemek: THEMES'e bir kayıt ekleyin (ad, açıklama, örnek renkler, ayarlar, css(ayarlar)).
 // Ayar türleri: 'select' (seçenekler) ve 'color' (seçenekler + renk değeri). Değerler kayıtlı seçeneklerin dışına çıkamaz.
 
+import { UFUK_CSS, UFUK_AZALT } from './ufuk-css.js';
+
 const ACCENTS = {
   altin: { label: 'Altın', fill: '#B08433', text: '#7A5A1E', soft: '#FBF6EA', line: '#E9D9B4' },
   murekkep: { label: 'Mürekkep', fill: '#141A22', text: '#141A22', soft: '#F1F2F4', line: '#D5D9DF' },
@@ -26,6 +28,16 @@ const KAYAN_CSS = `.topbar{position:static}.insp{top:0}`;
 const AZALT_CSS = `*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}`;
 
 export const THEMES = {
+  ufuk: {
+    name: 'Ufuk',
+    desc: 'Koyu ve sinematik: Boğaz fotoğrafı, yelkenliye dönüşen işler, grafikler ve altı başlıklı üst menü. Müşteri portalı ve giriş sayfası da aynı dili konuşur.',
+    swatch: ['#0B0D12', '#141A22', '#E2BE7A', '#F3F1EC'], dark: 'hep',
+    options: {
+      yazi: sel('Yazı boyutu', { normal: 'Normal', buyuk: 'Büyük' }, 'normal'),
+      hareket: sel('Animasyonlar', { normal: 'Normal', azalt: 'Azaltılmış' }, 'normal'),
+    },
+    css: (o) => UFUK_CSS + (o.yazi === 'buyuk' ? 'body{font-size:17px}.muted,.u-is span.m{font-size:15.5px}' : '') + (o.hareket === 'azalt' ? UFUK_AZALT : ''),
+  },
   atlas: {
     name: 'Atlas',
     desc: 'Varsayılan: sakin açık zemin, koyu ve gruplu (akordiyon) menü, üstte arama çubuğu. Açık ve koyu mod; mobilde soldan açılan menü.',
