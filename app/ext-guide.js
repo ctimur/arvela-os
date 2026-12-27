@@ -2,6 +2,8 @@
 // Sistemi ilk kez kullanan kişi hangi düğmeye bastığında ne olacağını buradan anlar. Rehber kişi başına gizlenebilir.
 // Metinler [Türkçe, İngilizce] çiftidir; sayfa diline göre seçilir.
 
+import { yapilacaklar, neyAnahtar } from './ext-rehber.js';
+
 const P = (m, ne, sonra) => ({ m, ne, sonra });
 export const PAGES = [
   // ----- ekip -----
@@ -33,7 +35,14 @@ export const PAGES = [
   P(/^\/gorev\/\d+$/, ['Bir görevin ayrıntısı: ne yapılacak, kim yapacak, ne zamana, notlar.', 'One task in detail: what, who, by when, and notes.'],
     ['Durumu "Bitti" yaptığınızda görev hizmet kitabının bir aşamasıysa sıradaki aşama açılır ve sorumlusuna haber gider. Sorumluyu değiştirirseniz yeni kişiye bildirim gider. Notlar müşteriye görünmez.', 'Setting the status to "Done" opens the next stage if this task is a playbook stage, and notifies its owner. Changing the owner notifies the new person. Notes are not visible to the client.']),
   P(/^\/gorevler$/, ['Size (ya da seçtiğiniz kişiye) atanan görevler. "Sırada" rozeti, önceki aşaması bitmiş ve şimdi sizi bekleyen işleri gösterir.', 'Tasks assigned to you (or the person you pick). The "Up next" badge marks work whose previous stage is done and is now waiting for you.'],
-    ['Durumu listeden değiştirebilirsiniz; "Bitti" dediğinizde akış sıradaki aşamaya geçer.', 'Change the status right in the list; "Done" moves the flow to the next stage.']),
+    ['Geciken iş için size bir kez haber verilir. İsterseniz sabah özetini sayfanın altından açabilirsiniz.', 'You are told once when a task runs late. You can turn on a morning summary at the bottom of the page.']),
+  P(/^\/gorevler\/yeni$/, ['Yeni görev formu. Aynı form Ctrl + G ile her sayfada pencere olarak açılır.', 'The new-task form. Ctrl + G opens the same form as a window on any page.'],
+    ['Kaydedince sorumlulara bildirim gider ve görev onların listesine düşer.', 'Once saved, the owners are notified and it lands in their list.']),
+  P(/^\/randevular$/, ['Siteden alınan görüşmeler: kim, ne zaman, hangi konu için.', 'Calls booked on the website: who, when and about what.'], ['Görüşme günü Bugün\'ün akışında saatiyle görünür; sonrasında adayın kaydına not düşün.', 'On the day it shows on Today with its time; afterwards add a note to the lead.']),
+  P(/^\/bildirimler$/, ['Sizi ilgilendiren gelişmeler: atanan görev, sıra size gelen iş, not ve müşteri kararı.', 'What concerns you: assigned tasks, work that is now yours, notes and client decisions.'], ['Bildirimler 90 gün saklanır.', 'Notifications are kept for 90 days.']),
+  P(/^\/ayarlar\/randevu$/, ['Sitedeki görüşme takviminin Arvela OS bağlantısı.', 'The link between the website\'s booking calendar and Arvela OS.'], ['Bağlantı çalıştığında yeni görüşmeler Görüşmeler sayfasına kendiliğinden gelir.', 'While it works, new calls appear on the Calls page by themselves.']),
+  P(/^\/ayarlar\/demo$/, ['Sistemi tanıtmak ve denemek için örnek kayıtlar.', 'Sample records for showing and trying the system.'], ['Demoyu sildiğinizde yalnız örnek kayıtlar gider, gerçek kayıtlarınız kalır.', 'Deleting the demo removes only the sample records; your real data stays.']),
+  P(/^\/portal\/onaylar$/, ['Sizden beklediğimiz kararlar ve daha önce verdikleriniz.', 'Decisions we need from you and the ones you already made.'], ['Kararınız kaydedilir ve ekibimize hemen haber gider.', 'Your decision is saved and our team is told right away.']),
   P(/^\/onaylar$/, ['Müşteriden beklenen tüm kararlar. Akıştaki müşteri kararı aşamaları buraya kendiliğinden düşer.', 'Every decision expected from clients. Client-decision stages from the flow arrive here automatically.'],
     ['Müşteri portaldan karar verir. Kararı telefonda ya da WhatsApp\'ta aldıysanız onayı açıp "Müşteri onayladı" ya da "Düzeltme istedi" ile işleyin; bağlı aşama buna göre ilerler.', 'Clients decide in the portal. If you got the decision by phone or WhatsApp, open the approval and record it; the linked stage moves on accordingly.']),
   P(/^\/onaylar\/\d+$/, ['Bir onay isteğinin içeriği ve kararı.', 'One approval request and its decision.'],
@@ -140,31 +149,30 @@ export const findPage = (path) => PAGES.find(g => g.m.test(path)) || null;
 // Başlık metninden anahtar: sayaç, işaret ve "·" sonrası atılır.
 export const sectionKey = (label) => String(label).replace(/[\u0001\u0002]/g, '').split(/\s\(|\s·|<|\u0001/)[0].replace(/\s+/g, ' ').trim();
 
-// page-head bloğunun bittiği yeri bul (iç içe div sayılır).
-function afterHead(html) {
-  const i = html.indexOf('<div class="page-head">'); if (i < 0) return -1;
-  let depth = 0; const re = /<div\b|<\/div>/g; re.lastIndex = i; let m;
-  while ((m = re.exec(html))) { depth += m[0] === '</div>' ? -1 : 1; if (depth === 0) return m.index + 6; }
-  return -1;
+// Sayfa başlığının hemen arkasına ek yerleştirir (ilk öğe ve varsa altındaki açıklama satırı).
+export function basliktanSonra(body, band) {
+  if (!band) return body;
+  const s = /^\s*(?:<nav\b[\s\S]*?<\/nav>\s*)?/.exec(body)[0].length; let i = -1;
+  if (body.startsWith('<h1', s)) i = body.indexOf('</h1>', s) + 5;
+  else if (body.startsWith('<div', s)) { const re = /<div\b|<\/div>/g; re.lastIndex = s; let n = 0, m; while ((m = re.exec(body))) { n += m[0] === '</div>' ? -1 : 1; if (!n) { i = re.lastIndex; break; } } }
+  if (i < 5) return band + body;
+  const p = /^\s*<p class="muted"[^>]*>[\s\S]*?<\/p>/.exec(body.slice(i)); if (p) i += p[0].length;
+  const g = /^\s*<details class="ney"[\s\S]*?<\/details>/.exec(body.slice(i)); if (g) i += g[0].length; // rehber başlığın hemen altında kalır
+  return body.slice(0, i) + band + body.slice(i);
 }
 
-// Sayfa gövdesine "Ayrıntılar" düğmesini ve bilgi katmanını yerleştirir. Bilgi katmanı (sayfa rehberi, bölüm açıklamaları)
-// her zaman HTML'de vardır; görünürlüğü <body class="info-on"> belirler (düğme anında açar/kapatır, tercih çerezde kalır).
-export function applyGuide(html, { path, lang = 'tr', M1 = '', M2 = '', btn: withBtn = true }) {
+// "Bu sayfada ne yapabilirsin?" bölümünü başlığın altına (Ufuk ana ekranlarında görselin altına), bölüm açıklamalarını
+// başlıklarının yanına koyar. Bölüm kişi başına kapatılabilir; açıklamalar "Ayrıntılar" düğmesiyle görünür.
+export function applyGuide(html, { path, lang = 'tr', M1 = '', M2 = '', rol = 'admin', kapali = false }) {
   const mark = (s) => M1 + esc(s) + M2;
   const g = findPage(path);
   if (!g) return html;
-  const en = lang === 'en';
-  const btn = `<button type="button" class="info-btn" data-info aria-pressed="false" aria-controls="sayfa-bilgi"><span aria-hidden="true">i</span>${mark(en ? 'Details' : 'Ayrıntılar')}</button>`;
-  const box = `<section class="guide" id="sayfa-bilgi" aria-label="${en ? 'Page guide' : 'Sayfa rehberi'}"><div><p class="eyebrow">${mark(en ? 'What this page is for' : 'Bu sayfa ne işe yarar')}</p><p>${mark(pick(g.ne, lang))}</p></div><div><p class="eyebrow">${mark(en ? 'What happens next' : 'Sonra ne olur')}</p><p>${mark(pick(g.sonra, lang))}</p></div></section>`;
-  const at = afterHead(html);
-  let out;
-  if (!withBtn) out = at < 0 ? box + html : html.slice(0, at) + box + html.slice(at);
-  else if (at < 0) out = `<div class="info-bar">${btn}</div>` + box + html;
-  else {
-    const head = html.slice(0, at - 6); // page-head'in kapanış </div>'inden önce: düğme sağ üstte
-    out = head + btn + '</div>' + box + html.slice(at);
-  }
+  const L = (tr, en) => lang === 'en' ? en : tr;
+  const liste = yapilacaklar(path, rol).map(x => `<li><i aria-hidden="true">${x.e}</i><div><b>${mark(pick(x.b, lang))}</b><span>${mark(pick(x.a, lang))}</span></div></li>`).join('');
+  const box = `<details class="ney" id="sayfa-rehberi" data-ney="${neyAnahtar(path)}"${kapali ? '' : ' open'}><summary><span aria-hidden="true">💡</span>${mark(L('Bu sayfada ne yapabilirsin?', 'What can you do on this page?'))}</summary><p>${mark(pick(g.ne, lang))}</p>${liste ? `<ul tabindex="0" aria-label="${L('Yapabilecekleriniz', 'What you can do')}">${liste}</ul>` : ''}
+<div class="ney-alt"><p><b>➡️ ${mark(L('Sonra ne olur?', 'What happens next?'))}</b> ${mark(pick(g.sonra, lang))}</p><button type="button" data-ney-hep data-kapa="${L('Her sayfada kapalı tut', 'Keep closed on every page')}" data-ac="${L('Her sayfada yeniden aç', 'Open again on every page')}">${mark(L('Her sayfada kapalı tut', 'Keep closed on every page'))}</button></div></details>`;
+  const izgara = html.indexOf('<div class="u-grid">');
+  let out = izgara > 0 ? html.slice(0, izgara) + box + html.slice(izgara) : basliktanSonra(html, box);
   const hint = (label) => { const k = sectionKey(label); return SECTIONS[k] ? `<p class="g-hint">${mark(pick(SECTIONS[k], lang))}</p>` : ''; };
   out = out.replace(/(<h2(?:\s[^>]*)?>)([^<]*)((?:<span[^>]*>[^<]*<\/span>)?)(<\/h2>)/g, (m, a, label, span, end) => m + hint(label));
   out = out.replace(/(<summary>)([^<]+)(<\/summary>)/g, (m, a, label) => m + hint(label));
