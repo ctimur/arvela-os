@@ -28,7 +28,7 @@ const LOGO = '<img src="/ufuk/logo.svg" width="112" height="29" alt="Arvela">';
 // ---------- menü ----------
 const BASLIK = [
   { key: 'bugun', ad: 'Bugün', foto: 'ufuk', alt: [['/panel', 'Bugün'], ['/gorevler', 'Görevler'], ['/onaylar', 'Kararlar']] },
-  { key: 'musteriler', ad: 'Müşteriler', foto: 'vapur', alt: [['/musteriler', 'Müşteriler']] },
+  { key: 'musteriler', ad: 'Müşteriler', foto: 'vapur', alt: [['/musteriler', 'Müşteriler'], ['/ozetler', 'Aylık özetler']] },
   { key: 'satis', ad: 'Satış', foto: 'galata', alt: [['/satis', 'Satış hattı'], ['/randevular', 'Görüşmeler'], ['/teklifler', 'Teklifler']] },
   { key: 'isler', ad: 'İşler', foto: 'bogaz', alt: [['/projeler', 'Projeler'], ['/paketler', 'İş paketleri'], ['/siteler', 'Siteler']] },
   { key: 'para', ad: 'Para', foto: 'gunbatimi', alt: [['/faturalar', 'Faturalar'], ['/odemeler', 'Freelancer ödemeleri'], ['/karlilik', 'Kârlılık']] },

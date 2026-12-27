@@ -146,7 +146,7 @@ export function mailHtml(title, lines, cta) {
 }
 
 export function registerDecisions(d) {
-  const { route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, sendMail, APP_URL, cookie, parseCookies, puan } = d;
+  const { route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, sendMail, APP_URL, cookie, parseCookies, puan, ozet } = d;
   const BASE = (APP_URL || 'https://os.arveladigital.com').replace(/\/$/, '');
   const setting = async (a, k) => (await one('SELECT value FROM settings WHERE agency_id=$1 AND key=$2', [a, k]))?.value;
   const shown = new Map();
@@ -195,6 +195,7 @@ ${sent ? `<form class="stack" method="post" action="${base}/dogrula"><label>6 ha
     page(res, 'Kararlarınız', `<p class="eyebrow">${h(l.client)}</p><h1>Kararlarınız</h1>${flash}
 ${pending.length ? `<p class="muted">Kararınız kaydedildiğinde ekibimiz bir sonraki aşamaya geçer ve size haber verir. Düzeltme isterseniz notunuz ilgili ekibe gider; düzeltme bitince yeniden onayınıza gelir.</p>${pending.map(a => decisionForm(a, `${base}/onay/${a.id}`, '', h)).join('')}` : '<p>Şu an sizden beklenen bir karar yok.</p>'}
 ${await puan.form(l.client_id, `${base}/puan`, '')}
+${await ozet().kutu(l.client_id)}
 ${done.length ? `<h2>Verdiğiniz son kararlar</h2>${done.map(a => `<p style="margin:0">${badge(AP_ST[a.status], a.status === 'onaylandi' ? 'ok' : 'bad')} ${h(a.title)}${a.choice ? ` · ${h(a.choice)}` : ''} <span class="muted">· ${fmtDate(a.decided_at)}</span></p>`).join('')}` : ''}`);
   });
 
@@ -246,6 +247,8 @@ ${done.length ? `<h2>Verdiğiniz son kararlar</h2>${done.map(a => `<p style="mar
     // Bekleyen karar yok ama teslim edilen iş puan bekliyorsa e-posta onu anlatır.
     if (!count && await puan.bekleyen(c.id)) return sendMail(agencyId, { to: email, subject: 'Arvela · işiniz nasıldı?', kind: 'baglanti',
       html: mailHtml(`Merhaba ${c.contact_name || c.name},`, ['İşinizi teslim ettik. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan 1 ile 5 arasında puan verebilirsiniz.', `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Puan ver', url]) }).catch(() => false);
+    if (!count && await ozet().yeni(c.id)) return sendMail(agencyId, { to: email, subject: 'Arvela · aylık özetiniz hazır', kind: 'baglanti',
+      html: mailHtml(`Merhaba ${c.contact_name || c.name},`, ['Bu ay neler yaptığımızı ve sırada ne olduğunu kısaca yazdık. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan okuyabilirsiniz.', `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Özeti aç', url]) }).catch(() => false);
     return sendMail(agencyId, { to: email, subject: `Arvela · kararınız bekleniyor${count ? ` (${count})` : ''}`, kind: 'baglanti',
       html: mailHtml(`Merhaba ${c.contact_name || c.name},`, [`Arvela ile yürüttüğünüz işlerde sizden ${count || 'bazı'} karar bekleniyor. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan karar verebilirsiniz.`, `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Kararlarımı gör', url]) }).catch(() => false);
   }

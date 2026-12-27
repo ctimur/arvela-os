@@ -16,6 +16,7 @@ export const METIN = {
   fatura: (x, kok) => `Merhaba, ${x.title} numaralı faturanın vadesi geçti. ${x.portal ? `Ödeme bilgileri portalınızda: ${kok}/portal/faturalar` : 'Müsait olduğunuzda bakabilir misiniz?'}`,
   gorev: (x, kok) => `Merhaba ${String(x.ad || '').split(' ')[0]}, "${x.title}" ${x.gecti ? 'görevinin teslim tarihi geçti. Bakabilir misin?' : 'görevini hatırlatmak istedim.'} ${kok}/gorev/${x.id}`,
   puan: (x, kok) => `Merhaba, "${x.title}" işinizi teslim ettik. Nasıl bulduğunuzu 1 ile 5 arasında puanlar mısınız? ${x.portal ? `${kok}/portal` : 'Puanınızı bu mesaja yanıt olarak yazabilirsiniz.'}`,
+  ozet: (x, kok) => `Merhaba, aylık özetiniz hazır. Neler yaptığımızı ve sırada ne olduğunu portalınızda görebilirsiniz: ${kok}/portal/ozet/${x.id}`,
 };
 
 export function registerHatirlat(d) {
@@ -26,6 +27,7 @@ export function registerHatirlat(d) {
     onay: `SELECT a.id, a.title, c.phone, ${PORTAL} FROM approvals a JOIN clients c ON c.id=a.client_id WHERE a.id=$1 AND a.agency_id=$2 AND a.status='bekliyor'`,
     fatura: `SELECT i.id, i.number title, c.phone, ${PORTAL} FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.id=$1 AND i.agency_id=$2 AND i.status='gonderildi'`,
     puan: `SELECT p.id, p.name title, c.phone, ${PORTAL} FROM project_ratings r JOIN projects p ON p.id=r.project_id JOIN clients c ON c.id=p.client_id WHERE p.id=$1 AND p.agency_id=$2 AND r.puan IS NULL AND r.kapandi IS NULL`,
+    ozet: `SELECT r.id, c.phone FROM client_reports r JOIN clients c ON c.id=r.client_id WHERE r.id=$1 AND r.agency_id=$2 AND r.yayin_at IS NOT NULL`,
   };
   const son = async (tur, id) => (await one('SELECT max(created_at) z FROM wa_hatirlatma WHERE tur=$1 AND kayit_id=$2', [tur, id]))?.z || null;
   async function ac(ctx, res, tur, x) {
@@ -47,9 +49,9 @@ export function registerHatirlat(d) {
   const sonYaz = (z) => z ? `<span class="muted">${h(t`Son hatırlatma ${fmtDate(z)}`)}</span>` : '';
 
   // Müşteriye hatırlatma düğmesi (karar ve puan sayfaları).
-  async function musteriye(ctx, tur, id) {
+  async function musteriye(ctx, tur, id, ad = "WhatsApp'tan hatırlat") {
     const x = await one(SORGU[tur], [id, ctx.user.agency_id]);
-    return x && waNumber(x.phone) ? `${baglanti(`${tur}/${id}`, "WhatsApp'tan hatırlat")} ${sonYaz(await son(tur, id))}` : '';
+    return x && waNumber(x.phone) ? `${baglanti(`${tur}/${id}`, ad)} ${sonYaz(await son(tur, id))}` : '';
   }
   // Görev sayfasında sorumlu başına bir düğme (kendine değil).
   async function goreve(ctx, x) {
