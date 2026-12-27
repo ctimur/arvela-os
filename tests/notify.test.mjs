@@ -33,5 +33,7 @@ assert.equal(n[0].kind, 'yz');
 assert.equal((await plan('settings.update', {}, 1, 1, db({}))).length, 0, 'ilgisiz işlem');
 n = await plan('task_template.apply', { ad: 'Karşılama', ilk: 9, kisiler: { 7: 3, 1: 2 } }, 1, 1, db({}));
 assert.deepEqual(n.map(x => x.to), [[7]], 'şablonda kişi başına tek bildirim; ekleyene gitmez'); assert.match(n[0].title, /3 görev/);
+n = await plan('meeting.apply', { ad: 'Toplantı notu', ilk: 101, kisiler: { 7: 1, 8: 1 }, ilkler: { 7: 101, 8: 102 } }, 1, 1, db({}));
+assert.deepEqual(n.map(x => x.href), ['/gorev/101', '/gorev/102'], 'herkes kendi görevine gider');
 for (const x of ['gorev', 'sira', 'not', 'karar', 'para', 'satis', 'yz']) assert.ok(KINDS[x]);
 console.log('notify: ok');
