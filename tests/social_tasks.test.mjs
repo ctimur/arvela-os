@@ -33,3 +33,5 @@ const html = V.rows(ctx, [t], '/gorevler') + V.board(ctx, [t]) + V.detail(ctx, t
 for (const bad of ['<img src=x', '<b>x</b>', '<i>Ece', '<u>adım', '<script>', '<q>', '<s>', '<x>']) assert.ok(!html.includes(bad), bad);
 assert.ok(!V.rows({ ...ctx, user: u(3) }, [t], '/').includes('<form'), 'izleyen satırda işlem görmez');
 console.log('social_tasks tamam');
+// görev paneli yenilenince kaydedilmemiş alanların hepsi (yorum, dosya, atananlar) korunur; yalnız belirli adlar değil
+{ const { CLIENT_JS } = await import('../app/social/client.mjs'); assert.match(CLIENT_JS, /x\.form!==f&&x\.type!=='hidden'/); assert.match(CLIENT_JS, /i\.files=x\.files/); }
