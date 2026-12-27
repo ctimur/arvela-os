@@ -51,12 +51,12 @@ export function registerOzet(d) {
   async function veri(a, cid, ay) {
     const IST = (s) => `to_char(${s} AT TIME ZONE 'Europe/Istanbul','YYYY-MM')=$3`; const GOREV = `FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.agency_id=$1 AND COALESCE(p.client_id, t.client_id)=$2 AND t.parent_id IS NULL AND NOT t.sistem`;
     const [biten, acik, karar, isler] = await Promise.all([
-      all(`SELECT t.title ${GOREV} AND t.status='bitti' AND ${IST('t.done_at')} ORDER BY t.done_at LIMIT 80`, [a, cid, ay]),
+      all(`SELECT t.title, count(*) OVER ()::int n ${GOREV} AND t.status='bitti' AND ${IST('t.done_at')} ORDER BY t.done_at LIMIT 80`, [a, cid, ay]),
       all(`SELECT t.title ${GOREV} AND t.status<>'bitti' AND (t.due_date IS NULL OR to_char(t.due_date,'YYYY-MM')<=$3) ORDER BY t.due_date NULLS LAST, t.id LIMIT 30`, [a, cid, ayEkle(ay, 1)]),
-      all(`SELECT title FROM approvals WHERE agency_id=$1 AND client_id=$2 AND status='onaylandi' AND ${IST('decided_at')} ORDER BY decided_at LIMIT 30`, [a, cid, ay]),
+      all(`SELECT title, count(*) OVER ()::int n FROM approvals WHERE agency_id=$1 AND client_id=$2 AND status='onaylandi' AND ${IST('decided_at')} ORDER BY decided_at LIMIT 30`, [a, cid, ay]),
       all(`SELECT p.name ad, count(t.id)::int total, count(t.id) FILTER (WHERE t.status='bitti')::int done FROM projects p JOIN tasks t ON t.project_id=p.id WHERE p.agency_id=$1 AND p.client_id=$2 AND p.status<>'tamamlandi' GROUP BY p.id ORDER BY p.id LIMIT 6`, [a, cid])]);
     const ad = (l) => [...new Set(l.map(x => x.title.replace(/^(?:Yapay zekâ|Müşteri onayı|Müşteri seçimi): /, '')))]; // akış aşamasının iç etiketi
-    return { biten: ad(biten), acik: ad(acik), karar: ad(karar), rakam: { biten: biten.length, karar: karar.length, isler } };
+    return { biten: ad(biten), acik: ad(acik), karar: ad(karar), rakam: { biten: biten[0]?.n || 0, karar: karar[0]?.n || 0, isler } };
   }
 
   // Taslağı yazar. Kayıt önce görev adlarıyla açılır; yapay zekâ yazamazsa o hâliyle kalır.

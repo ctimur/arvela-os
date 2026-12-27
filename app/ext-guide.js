@@ -41,6 +41,8 @@ export const PAGES = [
     ['Kaydedince sorumlulara bildirim gider ve görev onların listesine düşer.', 'Once saved, the owners are notified and it lands in their list.']),
   P(/^\/toplanti(?:\/\d+)?$/, ['Görüşme notunu yapıştırın; yapay zekâ özetini, kararları ve yapılacak işleri çıkarır.', 'Paste a meeting note; AI pulls out the summary, decisions and tasks.'],
     ['Önerilen görevleri siz düzeltip eklersiniz; onaylamadan görev açılmaz. Eklenince herkese tek bildirim gider.', 'You edit and add the suggested tasks; none is created without your approval. Once added, each person gets one notification.']),
+  P(/^\/takvim$/, ['Size verilen tarihli görevleri Google Takviminizde gösteren bağlantı.', 'The link that shows your dated tasks in your Google Calendar.'],
+    ['Beş dakikada bir eşitlenir. Google’daki “Arvela OS” takvimi dışında hiçbir takviminizi görmeyiz.', 'It syncs every five minutes. We see none of your calendars except the “Arvela OS” one.']),
   P(/^\/ozetler(?:\/\d+)?$/, ['Müşteriye her ay giden kısa özet: ne yapıldı, sonuçlar, sırada ne var.', 'The short monthly summary for each client: what was done, results, what is next.'],
     ['Taslak ayın ilk günlerinde kendiliğinden gelir. Siz düzeltip portala koyunca müşteri görür; mesajı siz gönderirsiniz.', 'Drafts arrive by themselves in the first days of the month. The client sees one once you edit it and put it on the portal; you send the message yourself.']),
   P(/^\/portal\/ozet\/\d+$/, ['Bu ay sizin için neler yaptık ve sırada ne var.', 'What we did for you this month and what comes next.'],

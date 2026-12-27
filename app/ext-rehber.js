@@ -41,6 +41,10 @@ export const YAP = [
     S('🔍', 'Özeti okuyun', 'Yanlış anlaşılan varsa görevi düzeltin.', 'Read the summary', 'Fix a task if something was misread.'),
     S('👤', 'Kişi ve tarihi tamamlayın', 'Notta yazmayanlar boş gelir.', 'Fill in people and dates', 'What the note did not say is left empty.'),
     S('✅', 'İşaretli görevleri ekleyin', 'İstemediğinizin işaretini kaldırın.', 'Add the ticked tasks', 'Untick the ones you do not want.')]],
+  [/^\/takvim$/, [
+    S('🔗', 'Google hesabınızı bağlayın', 'Açılan Google ekranında takvim iznini işaretleyin.', 'Connect your Google account', 'Tick the calendar permission on the Google screen.'),
+    S('📱', 'Telefonunuzda bakın', 'Google Takvim uygulamasında “Arvela OS” takvimi görünür olmalı.', 'Check on your phone', 'Make sure the “Arvela OS” calendar is visible in the Google Calendar app.'),
+    S('🔄', 'Hemen görmek isterseniz', '“Şimdi eşitle” beş dakikayı beklemeden günceller.', 'To see it right away', '“Sync now” updates without waiting five minutes.')]],
   [/^\/ozetler$/, [
     S('🗓️', 'Ayı seçin', 'Geçen ayın taslakları ayın ilk günlerinde kendiliğinden gelir.', 'Pick the month', 'Drafts for last month arrive in the first days of the month.'),
     S('✍️', 'Eksik olanı hazırlayın', 'Müşterinin yanındaki “Taslak hazırla” o ayın biten işlerinden taslak yapar.', 'Prepare a missing one', '“Prepare draft” next to a client builds a draft from that month’s finished work.'),
