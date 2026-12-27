@@ -43,5 +43,11 @@ hazirla(Object.assign(new Error('x'), { name: 'TimeoutError' }), oai()); await k
 // ret ve yarım yanıt: hata, ücret yazılır, başka motora gönderilmez
 for (const st of ['refusal', 'max_tokens']) { hazirla(sse('yarım', st)); await assert.rejects(kur().calistir(7, calis)); assert.equal(istekler.length, 1); assert.equal(db.kayit.status, 'hata'); assert.ok(db.kayit.cost > 0); }
 hazirla(new Response('{}', { status: 500 }), oai({ status: 'incomplete' })); await assert.rejects(kur().calistir(7, calis), /yarım/);
+// yedek de ayrılır: zaman aşımı + yedek, ayrılan tutarı aşmaz
+sifirla(); await kur().ayir(is); const ayrilan = db.harcanan; hazirla(Object.assign(new Error('x'), { name: 'TimeoutError' }), oai({ usage: { input_tokens: 400, output_tokens: 22000 } }));
+await kur().calistir(7, { ...calis, system: '', prompt: is.metin, yedekPrompt: is.metin }); assert.ok(db.kayit.cost <= ayrilan, `${db.kayit.cost} > ${ayrilan}`);
+sifirla(); await kur({ ANTHROPIC_API_KEY: 'a' }).ayir(is); assert.ok(db.harcanan < ayrilan);
+// son bilgisi gelmeden kopan akış yarım sayılır, ücreti ihtiyatlı yazılır
+hazirla(new Response('data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"yarım"}}\n\n')); await assert.rejects(kur().calistir(7, calis), /yarıda/); assert.equal(db.kayit.status, 'hata'); assert.ok(db.kayit.cost > 0.2);
 assert.equal(kur({}).hazir(), false);
 console.log('yz-motor: ok');

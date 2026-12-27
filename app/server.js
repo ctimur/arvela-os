@@ -28,14 +28,14 @@ import { migrateGorevPlan } from './ext-gorev-plan.js';
 import { GOREV_CSS } from './gorev-ui.js';
 import { registerPuan, migratePuan, PUAN_CSS } from './ext-puan.js';
 import { registerHatirlat, migrateHatirlat } from './ext-hatirlat.js';
-import { registerSure, migrateSure, SURE_CSS } from './ext-sure.js';
+import { registerSure, migrateSure, SURE_CSS, MALIYET_YAZ } from './ext-sure.js';
 import { registerUygulama, migrateUygulama } from './ext-uygulama.js';
 import { registerMarka, migrateMarka, MARKA_CSS } from './ext-marka.js';
 import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.49.0';
+const VERSION = '0.49.1';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -745,6 +745,7 @@ route('POST', '/ekip/:id/telefon', async (ctx, res, p) => {
   const ucret = nn(ctx.body.saat_ucreti) ? int(ctx.body.saat_ucreti) : null; if (ucret != null && !(ucret >= 0 && ucret <= 100000)) throw new HttpError(400, 'Saat maliyeti 0 ile 100.000 TL arasında olmalı.');
   const u = await one(`UPDATE users SET telefon=$1, saat_ucreti=$4 WHERE id=$2 AND agency_id=$3 AND role<>'client' RETURNING id`, [tel, int(p.id), ctx.user.agency_id, ucret]);
   if (!u) throw new HttpError(404, 'Kullanıcı bulunamadı.');
+  if (ucret != null) await q(MALIYET_YAZ);
   await audit(ctx, 'user.phone', { id: u.id }); redirect(res, '/ekip');
 });
 route('POST', '/ekip/:id/durum', async (ctx, res, p) => {

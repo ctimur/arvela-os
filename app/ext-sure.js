@@ -7,6 +7,9 @@ const GUN = `(now() AT TIME ZONE 'Europe/Istanbul')::date`;
 export const EN_UZUN = 720; // unutulan sayaç en çok 12 saat yazar
 export const bitisDakika = (basla, simdi = Date.now()) => Math.min(EN_UZUN, Math.max(1, Math.round((simdi - new Date(basla)) / 60000)));
 
+// Saat maliyeti girilmeden yazılan sürelere, maliyet ilk girildiğinde o günkü değer bir kez yazılır; sonraki değişiklik eski ayları oynatmaz.
+export const MALIYET_YAZ = 'UPDATE task_time e SET ucret=u.saat_ucreti FROM users u WHERE u.id=e.user_id AND e.ucret IS NULL AND e.dakika IS NOT NULL AND u.saat_ucreti IS NOT NULL';
+
 export async function migrateSure({ q }) {
   await q('ALTER TABLE users ADD COLUMN IF NOT EXISTS saat_ucreti INT CHECK (saat_ucreti >= 0)');
   // Görev silinse de süre ve maliyet müşteride kalır; bu yüzden müşteri kayda yazılır.
@@ -14,6 +17,7 @@ export async function migrateSure({ q }) {
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, gun DATE NOT NULL, basla TIMESTAMPTZ, dakika INT CHECK (dakika BETWEEN 1 AND 1440), ucret INT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await q('CREATE UNIQUE INDEX IF NOT EXISTS task_time_acik ON task_time(user_id) WHERE dakika IS NULL'); // kişi başına tek açık sayaç
   await q('CREATE INDEX IF NOT EXISTS task_time_gorev ON task_time(task_id)'); await q('CREATE INDEX IF NOT EXISTS task_time_ay ON task_time(agency_id, gun)');
+  await q(MALIYET_YAZ);
 }
 
 // Müşteri başına satırlar. sureler: {cid, ad, dakika, maliyet, eksik}, paketler: {cid, ad, ...paket}, faturalar: {cid, ad, tutar}
@@ -32,6 +36,8 @@ export const SURE_CSS = `.sayac{white-space:nowrap}.sayac::before{content:"";wid
 export function registerSure(d) {
   const { route, all, one, q, need, layout, h, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate, fmtMoney, gorevBul } = d; const tl = (n) => `${fmtMoney(n)} TL`;
   const kapat = async (kosul, deger) => { for (const x of await all(`SELECT id, basla FROM task_time WHERE dakika IS NULL AND ${kosul}`, deger)) await q('UPDATE task_time e SET dakika=$1, ucret=(SELECT saat_ucreti FROM users WHERE id=e.user_id) WHERE id=$2 AND dakika IS NULL', [bitisDakika(x.basla), x.id]); };
+  const unutulan = () => kapat(`basla < now() - make_interval(mins => $1)`, [EN_UZUN]); // durdurulmayan sayaç 12 saatte yazılıp kapanır
+  if (!d.noTimer) setInterval(() => unutulan().catch((e) => console.error('sayaç:', e.message)), 5 * 60e3).unref?.();
   const don = (res, x) => redirect(res, `/gorev/${x.id}#sure`);
 
   route('POST', '/gorev/:id/sayac', async (ctx, res, p) => {
@@ -72,7 +78,7 @@ ${l.map(e => `<div class="line"><span class="grow"><strong>${e.dakika == null ? 
     const FAT = `FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.agency_id=$1 AND i.status IN ('gonderildi','odendi') AND COALESCE(i.period, to_char(i.issue_date,'YYYY-MM'))=$2`;
     const [faturalar, avro, sureler, paketler] = await Promise.all([
       all(`SELECT c.id cid, c.name ad, (SELECT COALESCE(sum(qty*unit_price),0) FROM invoice_items WHERE invoice_id=i.id)::float8 tutar ${FAT} AND i.currency='TRY'`, [a, ay]), one(`SELECT count(*)::int n ${FAT} AND i.currency<>'TRY'`, [a, ay]),
-      all(`SELECT e.client_id cid, c.name ad, sum(e.dakika)::int dakika, sum(e.dakika/60.0*COALESCE(e.ucret, u.saat_ucreti, 0))::float8 maliyet, bool_or(COALESCE(e.ucret, u.saat_ucreti) IS NULL) eksik FROM task_time e JOIN users u ON u.id=e.user_id LEFT JOIN clients c ON c.id=e.client_id WHERE e.agency_id=$1 AND e.dakika IS NOT NULL AND to_char(e.gun,'YYYY-MM')=$2 GROUP BY 1,2`, [a, ay]),
+      all(`SELECT e.client_id cid, c.name ad, sum(e.dakika)::int dakika, sum(e.dakika/60.0*COALESCE(e.ucret, 0))::float8 maliyet, bool_or(e.ucret IS NULL) eksik FROM task_time e LEFT JOIN clients c ON c.id=e.client_id WHERE e.agency_id=$1 AND e.dakika IS NOT NULL AND to_char(e.gun,'YYYY-MM')=$2 GROUP BY 1,2`, [a, ay]),
       all(`SELECT p.client_id cid, c.name ad, w.pay_type, w.amount, w.hourly_rate, w.hour_cap, COALESCE((SELECT sum(minutes) FROM time_entries WHERE package_id=w.id),0)::int minutes FROM work_packages w LEFT JOIN projects p ON p.id=w.project_id LEFT JOIN clients c ON c.id=p.client_id WHERE w.agency_id=$1 AND w.status='onaylandi' AND to_char(w.approved_at AT TIME ZONE 'Europe/Istanbul','YYYY-MM')=$2`, [a, ay])]);
     const l = karlilik({ faturalar, sureler, paketler }); const T = l.reduce((s, x) => ({ gelir: s.gelir + x.gelir, mal: s.mal + x.ekip + x.freelancer, kar: s.kar + x.kar, dk: s.dk + x.dakika }), { gelir: 0, mal: 0, kar: 0, dk: 0 });
     const ust = Math.max(1, ...l.map(x => Math.abs(x.kar))); const kutu = (ad, v, ton = '') => `<div class="card"><span class="muted">${ad}</span><span class="stat"${ton ? ` style="color:${ton}"` : ''}>${v}</span></div>`;
@@ -82,5 +88,5 @@ ${l.some(x => x.eksik) ? '<p class="flash">Süre yazan ama saat maliyeti girilme
 ${l.length ? `<div class="tbl"><table><tr><th>Müşteri</th><th>Gelir</th><th>Süre</th><th>Ekip maliyeti</th><th>Freelancer</th><th>Kazanç</th><th>Marj</th></tr>${l.map(x => `<tr><td>${x.cid ? `<a href="/musteriler/${x.cid}"><strong>${h(x.ad)}</strong></a>` : '<strong>Ajans içi</strong>'}</td><td>${tl(x.gelir)}</td><td>${hm(x.dakika)}</td><td>${tl(x.ekip)}</td><td>${tl(x.freelancer)}</td><td><strong>${tl(x.kar)}</strong><span class="kr-cubuk${x.kar < 0 ? ' eksi' : ''}" aria-hidden="true"><i style="width:${Math.round(Math.abs(x.kar) / ust * 100)}%"></i></span></td><td>${x.marj == null ? '—' : `%${x.marj}`}</td></tr>`).join('')}</table></div>` : '<div class="card"><p class="muted">Bu ayda fatura, süre ya da onaylanan iş paketi yok.</p></div>'}
 <p class="muted">Gelir: gönderilen ve ödenen TL faturalar. Freelancer: o ay onaylanan iş paketleri. Kira, reklam ve yazılım giderleri dahil değildir.</p>`, '/karlilik'));
   });
-  return { kart, rozet, onAudit };
+  return { unutulan, kart, rozet, onAudit };
 }
