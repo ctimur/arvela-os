@@ -26,14 +26,14 @@ async function brandOf(ctx, id) { const b = await one('SELECT * FROM brands WHER
 const accCount = async (ws) => (await one('SELECT count(*)::int n FROM accounts a JOIN brands b ON b.id=a.brand_id WHERE b.workspace_id=$1', [ws])).n;
 
 export function register() {
-  // ---------- Kanallar sayfası ----------
+  // ---------- Sosyal hesaplar sayfası ----------
   route('GET', '/kanallar', async (ctx, res) => {
     const b = ctx.brand; if (!b) return redirect(res, '/baslangic');
     const rows = await all('SELECT * FROM accounts WHERE brand_id=$1 ORDER BY (kind IS NULL), platform, id', [b.id]);
     const owner = ctx.user.role !== 'approver'; const f = csrf(ctx); const used = await accCount(ctx.ws.id);
     const err = ctx.url.searchParams.get('hata'); const ok = ctx.url.searchParams.get('eklendi');
     const btn = (k) => PROVIDERS[k].ready() && vaultReady() ? `<form method="post" action="/kanallar/${k}/baglan">${f}<button class="gold">${esc(PROVIDERS[k].name)} bağla</button></form>` : `<button class="ghost" disabled title="Yönetici uygulama anahtarlarını ekleyince açılır">${esc(PROVIDERS[k].name)} (yakında)</button>`;
-    send(res, 200, layout(ctx, 'Kanallar', `<div class="page-head"><div><h1>Kanallar</h1><p>${esc(b.name)} · ${used} / ${ctx.lim.accounts} hesap kullanılıyor</p></div>${owner && ctx.lim.usable ? `<div class="row">${Object.keys(PROVIDERS).map(btn).join('')}</div>` : ''}</div>
+    send(res, 200, layout(ctx, 'Sosyal hesaplar', `<div class="page-head"><div><h1>Sosyal hesaplar</h1><p>${esc(b.name)} · ${used} / ${ctx.lim.accounts} hesap kullanılıyor</p></div>${owner && ctx.lim.usable ? `<div class="row">${Object.keys(PROVIDERS).map(btn).join('')}</div>` : ''}</div>
 ${err ? `<div class="err">${esc(err)}</div>` : ''}${ok ? `<div class="flash">${int(ok)} hesap bağlandı. Gönderilerde bu hesapları seçip "Zamanı gelince otomatik paylaş" diyebilirsiniz.</div>` : ''}
 ${ctx.admin && Object.values(PROVIDERS).some(x => !x.ready()) ? '<p class="muted" style="margin:0">🛠️ “Yakında” görünen kanalların açılması için gerekenler: <a href="/ajans/kurulum">Kurulum durumu</a></p>' : ''}<div class="note">Bağlı hesaplara gönderiler zamanı gelince otomatik paylaşılır. Instagram için hesabın <strong>işletme ya da içerik üretici</strong> hesabı olması ve bir Facebook sayfasına bağlı olması gerekir. Bağlantıyı yalnız sayfa yöneticisi kurabilir.</div>
 <div class="chan-grid">${rows.map(a => `<section class="card chan">${avatar(a, 44)}<div class="chan-b"><strong>${esc(a.name || a.handle)}</strong><span class="muted">${esc(a.kind ? KIND_NAME[a.kind] : PLATFORMS[a.platform]?.name || a.platform)}${a.handle && a.name && a.handle !== a.name ? ' · ' + esc(a.handle) : ''}</span>
@@ -56,7 +56,7 @@ ${owner ? `<div class="row">${a.kind && PROVIDERS[KIND_PROV[a.kind]]?.ready() ? 
   route('GET', '/kanallar/:prov/donus', async (ctx, res, p) => {
     const sp = ctx.url.searchParams; const t = sp.get('state') || '';
     const st = t ? await one(`SELECT * FROM oauth_states WHERE token_hash=$1 AND provider=$2 AND used_at IS NULL AND created_at > now() - interval '30 minutes'`, [sha(t), p.prov]) : null;
-    if (!st || st.user_id !== ctx.user.id || st.workspace_id !== ctx.ws.id) throw new HttpError(400, 'Bağlantı isteği geçersiz ya da süresi dolmuş. Kanallar sayfasından tekrar deneyin.');
+    if (!st || st.user_id !== ctx.user.id || st.workspace_id !== ctx.ws.id) throw new HttpError(400, 'Bağlantı isteği geçersiz ya da süresi dolmuş. Sosyal hesaplar sayfasından tekrar deneyin.');
     await q('UPDATE oauth_states SET used_at=now() WHERE id=$1', [st.id]);
     if (sp.get('error')) return redirect(res, '/kanallar?hata=' + encodeURIComponent(sp.get('error') === 'access_denied' || sp.get('error') === 'user_cancelled_authorize' ? 'Bağlantı iptal edildi.' : 'Platform bağlantıyı reddetti.'));
     let found; try { found = await P[p.prov].connect(sp.get('code') || ''); } catch (e) { console.error('kanal bağlama', p.prov, e.message); return redirect(res, '/kanallar?hata=' + encodeURIComponent('Bağlanamadı: ' + e.message.slice(0, 160))); }

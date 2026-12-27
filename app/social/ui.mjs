@@ -1,7 +1,13 @@
 // Arvela Social — sayfa iskeleti ve stiller (Arvela marka kılavuzu: Night/Paper, şampanya altını, Poppins/Inter).
+import { createHash } from 'node:crypto';
 import { esc } from './lib.mjs';
+import { CLIENT_JS } from './client.mjs';
 import { LANDING_CSS } from './landing-css.mjs';
-import { GUIDES, FLOW, guideKey, flowNext, SETTINGS_PATHS } from './guide.mjs';
+import { GALERI_CSS } from './galeri-css.mjs';
+import { GUIDES, FLOW, guideKey, flowNext } from './guide.mjs';
+import { menuFor, sectionOf } from './nav.mjs';
+import { wordmark, symbol, brandLine } from './brand-mark.mjs';
+import { doneToast } from './galeri.mjs';
 
 export const badge = (t, tone = '') => `<span class="badge ${tone}">${esc(t)}</span>`;
 export const csrf = (ctx) => `<input type="hidden" name="csrf" value="${esc(ctx.session?.csrf || '')}">`;
@@ -9,6 +15,8 @@ export const opts = (map, sel) => Object.entries(map).map(([k, v]) => `<option v
 
 // İkonlar: Tabler Icons (outline), MIT, Copyright (c) 2020-2026 Paweł Kuna — https://tabler.io/icons
 const ICON = {
+  studyo: '<path d="M6 21l15 -15l-3 -3l-15 15l3 3"/><path d="M15 6l3 3"/><path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/>',
+  onay: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/>',
   yol: '<path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/>',
   kur: '<path d="M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1"/>',
   sozluk: '<path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/>',
@@ -41,7 +49,6 @@ export const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stro
 // Tabler katmanı (Arvela OS "Tabler" temasıyla aynı dil; tabler.io, MIT). Yalnız uygulama, onay ve giriş ekranlarını etkiler; tanıtım sayfası (LANDING_CSS) ayrı.
 const TABLER_CSS = `.app,.pub,.auth .form{--line:#E6E1D6;--soft:#FBF9F5;--tb-acc:#7A5A1E;--tb-ring:#E9D9B4;font-size:14px}
 .app h1,.pub h1{font-size:24px;line-height:1.25;font-weight:600}.app h2,.pub h2{font-size:16px;font-weight:600}.app h3{font-size:15px;font-weight:600}
-.side{background:#141A22;padding:16px 12px}.side a.nav{border-radius:4px;padding:9px 12px;font-size:14px}.side a.nav.on{background:rgba(255,255,255,.08);box-shadow:inset 2px 0 0 var(--gold)}.side a.nav:hover{background:rgba(255,255,255,.05)}
 .top{background:#fff;padding:10px 28px;min-height:56px}
 .app .card,.pub .card,.tbl,.kpi>div,.cal,.wk,.media-grid figure,.pv,.chan-pick,.tpl-grid label{border-radius:6px;border-color:var(--line);box-shadow:0 1px 2px rgba(20,26,34,.04)}
 .app .card>h2:first-child,.app .card>h3:first-child{margin:-20px -20px 4px;padding:14px 20px;border-bottom:1px solid var(--line)}
@@ -58,8 +65,7 @@ const TABLER_CSS = `.app,.pub,.auth .form{--line:#E6E1D6;--soft:#FBF9F5;--tb-acc
 @media (max-width:900px){.top{padding:10px 16px}.app h1{font-size:22px}}`;
 
 // Ajans katmanı (0.5): Türev Performans panel dilinden esinli koyu gradyan kahraman kartlar, süreç hattı, ajan kartları, DNA görüşmesi, moodboard. Yalnız Arvela marka renkleri.
-const AGENCY_CSS = `.side{overflow-y:auto}.side .nav-h{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#8A93A3;padding:14px 12px 4px;font-weight:600}
-.hero{background:radial-gradient(120% 140% at 100% 0%,#3A2E17 0%,rgba(58,46,23,0) 45%),linear-gradient(135deg,#0B0D12 0%,#141A22 55%,#1C2130 100%);color:#fff;border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px -12px rgba(11,13,18,.45)}
+const AGENCY_CSS = `.hero{background:radial-gradient(120% 140% at 100% 0%,#3A2E17 0%,rgba(58,46,23,0) 45%),linear-gradient(135deg,#0B0D12 0%,#141A22 55%,#1C2130 100%);color:#fff;border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px -12px rgba(11,13,18,.45)}
 .app .hero h1{color:#fff;font-size:26px}.hero .sub{color:#C9CED8;margin:0;max-width:760px}.hero .eyebrow{margin:0;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--champ);font-weight:600}.hero b.on{color:#9BD3A6}
 .hero-top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}.hero a{color:var(--champ)}
 .hero-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.hero-kpi>div{background:rgba(255,255,255,.06);border:1px solid rgba(226,190,122,.18);border-radius:8px;padding:12px 14px}
@@ -158,20 +164,6 @@ const TUREV_CSS = `.prod-grid{display:grid;grid-template-columns:repeat(auto-fil
 .help-card summary{cursor:pointer;list-style:none}.help-card summary::-webkit-details-marker{display:none}.help-steps{margin:12px 0;padding-left:20px;display:grid;gap:8px}.help-steps li{line-height:1.5}.help-card code{overflow-wrap:anywhere}
 .guide-box textarea{min-height:180px;font-size:13px}
 @media (max-width:600px){.scan-form{grid-template-columns:1fr}.scan-form button{width:100%}.cat-form{grid-template-columns:1fr auto}.cat-form input{grid-column:1/-1}.cat-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cat-chips a{flex:none}.prod-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.prod-b{padding:8px}}
-.app{--paper:#F7F7F5;--line:#ECEAE4;--soft:#FAFAF8;--stone:#6B6B6B;--ink:#1F1F1F;background:linear-gradient(90deg,#fff 247px,#F0F0ED 247px,#F0F0ED 248px,#F7F7F5 248px)}
-@media (max-width:900px){.app{background:#F7F7F5}}
-body:has(.app){background:#F7F7F5}
-.side{background:#fff;color:#1F1F1F;border-right:1px solid #F0F0ED;padding:0 12px 12px;gap:2px}
-.side .logo{color:#1F1F1F;margin:0 -12px 8px;padding:18px 22px 16px;border-bottom:1px solid #F0F0ED;font-size:19px}.side .logo span{color:var(--gold);font-weight:600}
-.side .nav-h{color:#A3A39E;font-size:10px;letter-spacing:.1em;padding:14px 12px 4px;font-weight:600}
-.side a.nav{color:#6B6B6B;border-radius:8px;padding:9px 12px;font-size:14px;font-weight:500;gap:12px;box-shadow:none}
-.side a.nav .ic{width:18px;height:18px;color:#8F8F8A}.side a.nav:hover{background:#F7F7F5;color:#1F1F1F}
-.side a.nav.on{background:rgba(176,132,51,.1);color:#6B4E12;box-shadow:none}.side a.nav.on .ic{color:var(--gold)}
-.side .me{border-top:1px solid #F0F0ED;color:#6B6B6B;margin:6px -12px -12px;padding:12px 22px}.side .me a{font-weight:600;color:#1F1F1F!important}.side .me button{color:var(--gold)}
-.top{background:rgba(255,255,255,.85);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid #F0F0ED;min-height:56px;padding:8px 32px}
-.wrap{padding:24px 32px 56px;gap:20px;margin:0 auto}
-.app h1{font-size:24px;font-weight:600;letter-spacing:-.4px;line-height:1.25}.app h2{font-size:16px;font-weight:600}
-.page-head{align-items:flex-start;padding-bottom:16px;border-bottom:1px solid var(--line)}.page-head>div:first-child{min-width:0;flex:1 1 320px}.page-head p{font-size:14px}
 .app .card,.app .tbl,.app .kpi>div,.app .cal,.app .media-grid figure{border:1px solid #EFEDE8;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
 .app .card{padding:20px}.app .card>h2:first-child,.app .card>h3:first-child{margin:-20px -20px 4px;padding:14px 20px;border-bottom:1px solid #F0F0ED;font-size:15px}
 .app :where(button:not(.pv-tab):not(.menu-btn):not(.linkbtn),.btn){border-radius:10px;font-weight:600;padding:9px 16px;min-height:40px}
@@ -195,7 +187,7 @@ body:has(.app){background:#F7F7F5}
 .goal-v{grid-column:2;display:block;font-size:13.5px!important;line-height:1.45;font-weight:600;color:#6B4E12;background:#FBF6EA;border-radius:8px;padding:6px 8px;margin-top:6px}
 .pillar b,.kpi-c b,.pc-b strong{line-height:1.35}.kpi-ft b{font-size:18px}
 .swot ul,.doc ul{padding-left:18px}.timeline li>div{flex:1}
-@media (max-width:900px){.top{padding:8px 16px}.wrap{padding:16px 16px 40px}.side.open{box-shadow:0 0 0 100vmax rgba(20,20,20,.35)}}
+@media (max-width:900px){.top{padding:8px 16px}.wrap{padding:16px 16px 40px}}
 @media (max-width:600px){.hero{border-radius:22px;padding:20px}.app .hero h1{font-size:22px}.goals{grid-template-columns:minmax(0,1fr)}.app .card{padding:16px}.app .card>h2:first-child{margin:-16px -16px 4px;padding:12px 16px}.page-head{padding-bottom:12px}.seg{display:flex;width:100%;overflow-x:auto}.seg a{flex:1 0 auto;text-align:center}}`;
 
 
@@ -263,13 +255,6 @@ body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--paper);col
 a{color:#7A5A1E}h1,h2,h3{font-family:Poppins,Inter,sans-serif;font-weight:500;margin:0;letter-spacing:-.2px}h1{font-size:30px;line-height:1.15}h2{font-size:20px}h3{font-size:16px}
 .ic{width:20px;height:20px;flex:none}
 .app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
-.side{background:var(--night);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
-.side .logo{display:flex;align-items:baseline;gap:8px;padding:6px 10px 18px;color:#fff;text-decoration:none;font-family:Poppins,sans-serif;font-size:21px;font-weight:500}
-.side .logo span{font-size:11px;letter-spacing:2px;color:var(--champ)}
-.side a.nav{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:#D8DCE3;text-decoration:none;font-weight:500}
-.side a.nav:hover{background:#1A1E26;color:#fff}.side a.nav.on{background:var(--graphite);color:#fff;box-shadow:inset 3px 0 0 var(--champ)}
-.side .grow{flex:1}.side .me{font-size:13px;color:var(--muted-d);padding:10px 12px;border-top:1px solid #20242C}
-.side .me form{display:inline}.side .me button{background:none;border:0;color:var(--champ);padding:0;cursor:pointer;font:inherit}
 .main{min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:12px;padding:14px 28px;border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:5}
 .top .grow{flex:1}.top select{min-width:200px}
@@ -315,7 +300,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12p
 .preview{background:#E9E4D8;border-radius:16px;padding:16px;display:flex;justify-content:center}.preview img{max-width:100%;max-height:560px}.preview svg{height:auto;max-width:100%}.preview img,.preview svg{border-radius:8px;box-shadow:0 1px 0 #0001}
 .count{font-size:12px;color:var(--stone)}.count.over{color:var(--bad);font-weight:600}
 .swatch{display:inline-block;width:18px;height:18px;border-radius:5px;border:1px solid #0002;vertical-align:middle}
-@media print{.side,.top,.no-print,.menu-btn{display:none!important}.app{display:block}.wrap{padding:0}.card{break-inside:avoid;box-shadow:none}body{background:#fff}}
+@media print{.top,.no-print,.menu-btn{display:none!important}.app{display:block}.wrap{padding:0}.card{break-inside:avoid;box-shadow:none}body{background:#fff}}
 .av{border-radius:50%;object-fit:cover;flex:none;display:inline-grid;place-items:center;background:var(--graphite);color:#fff;font-size:11px;font-weight:600;vertical-align:middle}
 .av-instagram{background:#C13584}.av-facebook{background:#1877F2}.av-linkedin{background:#0A66C2}.av-tiktok{background:#111}.av-x{background:#111}.av-youtube{background:#E00}.av-gbp{background:#34A853}.av-pinterest{background:#BD081C}
 .chan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}.chan{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.chan-b{display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px}
@@ -340,39 +325,42 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 12p
 .steps{display:flex;flex-direction:column;gap:10px;counter-reset:s}.steps>div{display:flex;gap:12px;align-items:flex-start}
 .steps>div::before{counter-increment:s;content:counter(s);flex:none;width:26px;height:26px;border-radius:999px;background:var(--champ-l);color:#6B4A0F;font-weight:700;font-size:13px;display:grid;place-items:center}
 .steps>div.done::before{content:'✓';background:var(--ok-bg);color:var(--ok)}
-@media (max-width:900px){.app{grid-template-columns:1fr}.side{position:fixed;inset:0 auto 0 0;width:270px;transform:translateX(-100%);transition:transform .2s;z-index:30}
-.side.open{transform:none}.menu-btn{display:inline-flex}.wrap{padding:18px}.top{padding:12px 16px}.auth{grid-template-columns:1fr}.auth .art{padding:32px}.auth .art h1{font-size:32px}
+@media (max-width:900px){.menu-btn{display:inline-flex}.wrap{padding:18px}.top{padding:12px 16px}.auth{grid-template-columns:1fr}.auth .art{padding:32px}.auth .art h1{font-size:32px}
 .cal{display:flex;flex-direction:column}.cal .dow{display:none}.cal .day{min-height:0;border-right:0}.cal .day.out{display:none}.cal .day:not(:has(.chipp)) .add{display:none}.cal .day:not(:has(.chipp)):not(.today){display:none}}
 ${TABLER_CSS}
 ${AGENCY_CSS}
 ${TUREV_CSS}
 ${GUIDE_CSS}
 ${SETUP_CSS}
-${LANDING_CSS}`;
+${LANDING_CSS}
+${GALERI_CSS}`;
+
+// Stil ve betik adresi içerikle değişir: yeni sürümde tarayıcı eski dosyayı önbellekten kullanmaz
+const REV = createHash('sha1').update(CSS + CLIENT_JS).digest('hex').slice(0, 8);
+export const ASSETS = `<link rel="stylesheet" href="/app.css?v=${REV}"><script src="/app.js?v=${REV}" defer></script>`;
+const HEAD = (title, extra = '') => `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${extra}<title>${esc(title)} · Arvela Social</title>
+<link rel="icon" href="/favicon.svg">${ASSETS}</head>`;
 
 export function layout(ctx, title, body, active = '') {
   const u = ctx.user; const ws = ctx.ws;
-  // 0.13: menü sadeleşti (24 → en çok 15 öğe); seyrek kullanılan sayfalar "Ayarlar" merkezinde (her sayfa yerinde, adresler değişmedi)
-  const ag = ctx.admin && u.role !== 'approver';
-  const nav = [['/baslangic', 'yol', 'Yol haritası'], ['/', 'bugun', 'Bugün'],
-    [null, 'Markam'], ...(u.role !== 'approver' ? [['/marka-kurulum', 'kur', 'Marka kurulumu']] : []), ...(ag ? [['/dna', 'dna', 'Marka DNA']] : []), ['/medya', 'medya', 'Logo ve görseller'], ...(ag ? [['/urunler', 'urun', 'Ürünler']] : []),
-    [null, 'İçerik'], ...(ag ? [['/ajans', 'ajans', 'Ajans merkezi']] : []), ['/takvim', 'takvim', 'Takvim'], ['/gonderiler', 'gonderi', 'Gönderiler'], ...(ag ? [['/istem', 'istem', 'Görsel stüdyosu']] : []), ...(!ag && u.role !== 'approver' ? [['/planla', 'yz', 'Aylık plan']] : []),
-    [null, 'Yayın ve sonuçlar'], ['/kanallar', 'kanal', 'Sosyal hesaplar'], ['/analitik', 'analitik', 'Sonuçlar'],
-    [null, 'Diğer'], ['/ayarlar', 'ayar', 'Ayarlar'], ...(ctx.admin ? [['/yonetim', 'yonetim', 'Yönetim']] : [])];
-  const on = SETTINGS_PATHS.has(active) ? '/ayarlar' : active;
+  // 0.14 "Galeri": 6 ana başlık (nav.mjs); alt sayfalar başlığın içinde sekme, seyrek sayfalar Ayarlar merkezinde
+  const sec = sectionOf(active); const menu = menuFor({ admin: ctx.admin, role: u.role }); const here = pathOf(ctx);
+  const wait = Number(ctx.flow?.approvedWaiting || 0);
+  const item = (k, href, ic, label, n = 0) => `<a class="rail-n${sec === k ? ' on' : ''}" href="${href}"${sec === k ? ' aria-current="true"' : ''}>${icon(ic)}<span>${label}</span>${n ? `<b class="rail-c" aria-label="${n} gönderi bekliyor">${n}</b>` : ''}</a>`;
+  const tabs = menu.find(m => m.k === sec)?.tabs || []; const showTabs = tabs.length > 1 && tabs.some(t => t[0] === here);
   const brands = ctx.brands || [];
-  const sw = brands.length > 1 ? `<form method="post" action="/marka-sec" class="row" style="align-items:center">${csrf(ctx)}<select name="brand_id" aria-label="Marka" data-autosubmit>${brands.map(b => `<option value="${b.id}"${b.id === ctx.brand?.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select><noscript><button class="ghost">Seç</button></noscript></form>`
+  const sw = brands.length > 1 ? `<form method="post" action="/marka-sec">${csrf(ctx)}<select name="brand_id" aria-label="Marka" data-autosubmit>${brands.map(b => `<option value="${b.id}"${b.id === ctx.brand?.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select><noscript><button class="ghost">Seç</button></noscript></form>`
     : ctx.brand ? `<strong>${esc(ctx.brand.name)}</strong>` : '';
   const banner = ctx.home ? `<div class="note as-admin"><span>🔁 <strong>${esc(ws.name)}</strong> çalışma alanını yönetici olarak yönetiyorsunuz. Yaptığınız her değişiklik bu müşterinin hesabına işlenir.</span><form method="post" action="/yonetim/don">${csrf(ctx)}<button class="ghost">Kendi alanıma dön</button></form></div>`
     : ctx.admin ? '' : ws && !ctx.lim?.usable ? `<div class="err">Hesabınız salt okunur durumda (${ws.status === 'askida' ? 'askıya alındı' : 'deneme süresi bitti'}). Devam etmek için <a href="/paket">paketinizi seçin</a>.</div>`
     : ws?.status === 'deneme' ? `<div class="note">Deneme sürümü: ${esc(String(Math.max(0, Math.ceil((new Date(ws.trial_ends) - new Date()) / 864e5) + 1)))} gün kaldı. <a href="/paket">Paket seç</a></div>` : '';
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Arvela Social</title>
-<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script></head><body>
-<div class="app"><nav class="side" id="side" aria-label="Ana menü"><a class="logo" href="/">Arvela <span>SOCIAL</span></a>
-${nav.map(([href, ic, label]) => href === null ? `<div class="nav-h">${esc(ic)}</div>` : `<a class="nav${on === href ? ' on' : ''}" href="${href}">${icon(ic)}${label}</a>`).join('')}
-<div class="grow"></div><div class="me"><a href="/hesabim" style="color:inherit">${esc(u.name)}</a><br>${esc(ws?.name || '')} · <form method="post" action="/cikis">${csrf(ctx)}<button>Çıkış</button></form></div></nav>
-<div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Menüyü aç">${icon('menu')}</button>${sw}<span class="grow"></span>
-${guideBtn(ctx)}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Gönderi</span></a>' : ''}</header><main class="wrap">${banner}${nextBar(ctx)}${body}</main></div></div>${guideDialog(ctx)}</body></html>`;
+  const nb = nextBar(ctx); const ini = String(u.name || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR');
+  return `${HEAD(title)}<body>
+<div class="app"><aside class="rail" id="side"><a class="rail-l" href="/" aria-label="Arvela Social, ana sayfa">${symbol('light', 46)}</a><a class="rail-h" href="/">${brandLine('light', 104)}</a>
+<nav aria-label="Ana menü" style="display:contents">${menu.map(m => item(m.k, m.href, { sonuc: 'analitik' }[m.k] || m.k, m.t, m.k === 'onay' ? wait : 0)).join('')}</nav>
+<div class="rail-f">${item('ayar', '/ayarlar', 'ayar', 'Ayarlar')}<a class="me-av" href="/hesabim" title="${esc(u.name)} · ${esc(ws?.name || '')}" aria-label="Hesabım: ${esc(u.name)}">${esc(ini)}</a><form method="post" action="/cikis">${csrf(ctx)}<button class="out">Çıkış</button></form></div></aside>
+<div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Menüyü aç" aria-controls="side" aria-expanded="false">${icon('menu')}</button><a class="lg" href="/">${brandLine('light', 92)}</a><div class="sw">${sw}</div><span class="grow"></span>${nb}
+${guideBtn(ctx)}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Yeni gönderi</span></a>' : ''}</header><main class="wrap">${sw && brands.length > 1 ? `<div class="sw-m">${sw}</div>` : ''}${banner}${showTabs ? `<nav class="tabs" aria-label="${esc(menu.find(m => m.k === sec).t)} sayfaları">${tabs.map(([h, t]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>` : ''}${nb ? `<div class="nb-m">${nb}</div>` : ''}${body}</main></div></div>${doneToast(ctx)}${guideDialog(ctx)}</body></html>`;
 }
 
 // ---------- Sayfa rehberi (0.9) ----------
@@ -380,11 +368,11 @@ const pathOf = (ctx) => ctx.url?.pathname || '/';
 const guideOf = (ctx) => { const k = guideKey(pathOf(ctx)); const g = k && GUIDES[k]; return g && (!g.agency || ctx.admin) ? { k, g } : null; };
 const guideBtn = (ctx) => guideOf(ctx) ? '<button type="button" class="help-btn" data-guide-open aria-haspopup="dialog" aria-controls="guide" title="Bu sayfa nasıl kullanılır"><span aria-hidden="true">?</span><span class="help-t">Nasıl kullanılır</span></button>' : '';
 const samePage = (ctx, href) => { const [p, qs] = String(href).split('#')[0].split('?'); return p === pathOf(ctx) && (!qs || (ctx.url?.search || '').includes(qs)); };
-// Sürekli yönlendirme: seçili markanın sıradaki işi (marka durumu ctx.flow'da; sunucu GET sayfalarında doldurur)
+// Sürekli yönlendirme tek yerdedir: üst çubuktaki hap. Bugün ve Yol haritası aynı işi kendi içinde büyük gösterir.
 function nextBar(ctx) {
-  if (!ctx.flow || ctx.user?.role === 'approver' || pathOf(ctx) === '/marka-kurulum') return ''; // kurulum kendi adımlarıyla yönlendirir
-  const n = flowNext(ctx.flow, { admin: ctx.admin }); if (samePage(ctx, n.href) && !n.done) return `<div class="nextbar here"><span class="nb-e" aria-hidden="true">${n.e}</span><span class="nb-t"><b>Şu an buradasınız</b> ${esc(n.text)}</span></div>`;
-  return `<div class="nextbar${n.done ? ' done' : ''}"><span class="nb-e" aria-hidden="true">${n.e}</span><span class="nb-t"><b>Sıradaki adım</b> ${esc(n.text)}</span><a class="btn gold sm" href="${esc(n.href)}">${esc(n.label)} →</a></div>`;
+  if (!ctx.flow || ctx.user?.role === 'approver' || ['/', '/marka-kurulum', '/baslangic'].includes(pathOf(ctx))) return '';
+  const n = flowNext(ctx.flow, { admin: ctx.admin }); if (n.done || samePage(ctx, n.href)) return '';
+  return `<a class="nb" href="${esc(n.href)}" title="${esc(n.text)}"><span aria-hidden="true">${n.e}</span><span>Sırada: ${esc(n.short || n.text)}</span></a>`;
 }
 function guideDialog(ctx) {
   const x = guideOf(ctx); if (!x) return ''; const { k, g } = x;
@@ -400,14 +388,13 @@ ${nx ? `<div class="g-next"><small>Sıradaki adım</small>${nx[2] ? `<p>${esc(nx
 
 // Oturumsuz geniş sayfa (müşteri onay bağlantısı)
 export function publicPage(title, body) {
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Arvela Social</title>
-<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script></head><body><header class="pub-top"><span>Arvela <small>SOCIAL</small></span></header><main class="pub stack">${body}</main>
-<p class="muted" style="text-align:center;font-size:12px;padding:24px">Arvela Digital &amp; AI · Ek. Büyüt. Yelken aç.</p></body></html>`;
+  return `${HEAD(title, '<meta name="robots" content="noindex">')}<body><header class="pub-top">${brandLine('light', 104)}</header><main class="pub stack">${body}</main>
+<p class="muted" style="text-align:center;font-size:13px;padding:24px">Arvela Digital &amp; AI · Ek. Büyüt. Yelken aç.</p></body></html>`;
 }
+const WALL = ['firin', 'cekim', 'corek', 'cay', 'davet', 'kutu', 'mum'];
 export function authPage(title, body, side = '') {
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Arvela Social</title>
-<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script></head><body><div class="auth">
-<div class="art"><a href="/" style="color:#fff;text-decoration:none;font-family:Poppins,sans-serif;font-size:24px">Arvela <span style="font-size:12px;letter-spacing:2px;color:#E2BE7A">SOCIAL</span></a>
-${side || `<div><h1>Sosyal medyanız, <span class="gold">markanızın sesiyle</span> kendiliğinden planlansın.</h1><p style="margin-top:16px">Yapay zekâ aylık takviminizi ve metinlerinizi hazırlar, marka şablonlarınızla görselleri üretir; siz onaylar, paylaşırsınız.</p></div>`}
-<p style="font-size:13px">Arvela Digital &amp; AI · Ek. Büyüt. Yelken aç.</p></div><div class="form"><div>${body}</div></div></div></body></html>`;
+  const im = (n) => `<div><img src="/gorsel/${n}.webp" alt=""></div>`;
+  return `${HEAD(title)}<body><div class="auth">
+<div class="art"><a href="/" aria-label="Arvela Social, ana sayfa">${brandLine('light', 116)}</a>
+${side || `<div class="awall">${WALL.slice(0, 3).map(im).join('')}<div class="q">Gönderileriniz hazır, son söz sizde.</div>${WALL.slice(3).map(im).join('')}</div>`}</div><div class="form"><div>${body}</div></div></div></body></html>`;
 }
