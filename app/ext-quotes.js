@@ -1,5 +1,6 @@
 // Arvela OS — teklif modülü: katalogdan kalem, TL/EUR, indirim, toplamlar, müşteri onayı.
 import { translateHtml } from './i18n.js';
+import { themeOpts } from './ext-settings.js';
 // Teklifte anlaşılan (indirimli) birim fiyat; aylık faturada da bu kullanılır.
 export const agreedPrice = (unit, disc, itemPct = 0) => Math.round(Number(unit || 0) * (1 - Number(disc || 0) / 100) * (1 - Number(itemPct || 0) / 100) * 100) / 100;
 const ST = { taslak: 'Taslak', gonderildi: 'Onay bekliyor', onaylandi: 'Onaylandı', reddedildi: 'Reddedildi' };
@@ -74,7 +75,7 @@ ${editable ? `<td><form class="inline" method="post" action="/teklifler/${x.id}/
     const clients = await all(`SELECT id, name FROM clients WHERE agency_id=$1 ORDER BY name`, [ctx.user.agency_id]);
     const pre = int(ctx.url?.searchParams.get('musteri')) || null;
     send(res, layout(ctx, 'Teklifler', `<h1>Teklifler</h1>
-<details class="card" id="yeni-teklif"${rows.length && !pre ? '' : ' open'}><summary>Yeni teklif</summary><form class="row" method="post" action="/teklifler">${csrfField(ctx)}
+<details class="card" id="yeni-teklif"${(rows.length || themeOpts(ctx).id === 'ufuk') && !pre ? '' : ' open'}><summary>Yeni teklif</summary><form class="row" method="post" action="/teklifler">${csrfField(ctx)}
 <label>Müşteri<select name="client_id" required>${clients.map(c => `<option value="${c.id}"${c.id === pre ? ' selected' : ''}>${h(c.name)}</option>`).join('')}</select></label>
 <label style="flex:1;min-width:220px">Başlık<input name="title" required placeholder="Web sitesi ve bakım"></label>
 <label>Para birimi<select name="currency"><option value="TRY">TL</option><option value="EUR">EUR</option></select></label><button class="gold">Oluştur</button></form></details>

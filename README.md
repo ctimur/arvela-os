@@ -10,6 +10,7 @@ Canlı: https://os.arveladigital.com
 |---|---|
 | `app/server.js` | HTTP sunucusu, şema, giriş/oturum, panel, müşteriler, projeler, görevler, onaylar, katalog, ekip, portal |
 | `app/ext-sites.js` | Siteler modülü (hosting / SSL / WordPress durumu) ve ilk içe aktarım |
+| `app/ext-ufuk.js`, `app/ufuk-css.js`, `app/ufuk/` | Ufuk teması (0.41): altı başlıklı menü, Bugün, iş rotası, bölüm grafikleri, müşteri portalı; Pexels lisanslı fotoğraflar. Ayarlar → Tema’dan seçilir |
 | `app/seed-catalog.json` | Hizmet kataloğu: 8 kategori, 104 modül (ilk açılışta yüklenir) |
 | `app/import-sites.json` | Hostinger'dan aktarılan 25 müşteri, 29 site (ilk açılışta yüklenir) |
 | `deploy/docker-compose.yml` | KVM 1'deki üretim projesi (gizli değerler hariç) |

@@ -9,6 +9,7 @@ import { registerFreelance, migrateFreelance, packageActions } from './ext-freel
 import { registerRetention, migrateRetention } from './ext-retention.js';
 import { registerSettings, loadThemes, currentThemeCss, currentTheme, themeOpts } from './ext-settings.js';
 import { splitRecord } from './ext-settings.js';
+import { registerUfuk, ufukChrome, ufukBand, ufukGiris, ufukPortal, basliktanSonra } from './ext-ufuk.js';
 import { registerPlaybooks, migratePlaybooks } from './ext-playbooks.js';
 import { registerFlow, migrateFlow } from './ext-flow.js';
 import { applyGuide, findPage } from './ext-guide.js';
@@ -21,7 +22,7 @@ import { registerDecisions, migrateDecisions, parseMultipart, decisionForm, pars
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.40.3';
+const VERSION = '0.41.0';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -349,7 +350,7 @@ function layout(ctx, title, body, active = '') {
   const cookies = parseCookies(ctx.req || { headers: {} });
   const closed = new Set(String(cookies.menu || '').split('.').filter(Boolean));
   const themeId = pv0(ctx) || currentTheme(u?.agency_id).id; const darkOk = THEMES[themeId]?.dark !== false;
-  const mode = darkOk ? modeOf(cookies) : 'acik';
+  const hep = THEMES[themeId]?.dark === 'hep'; const mode = hep ? 'koyu' : darkOk ? modeOf(cookies) : 'acik';
   const out = u ? `<form class="inline" method="post" action="/cikis">${csrfField(ctx)}<button class="btn-out">Çıkış</button></form>` : '';
   const flash = ctx.flash ? `<div class="flash" role="status">${h(ctx.flash)}</div>` : '';
   const pv = u?.role === 'admin' ? ctx.url?.searchParams?.get('onizle') : null; const pvCss = pv && settingsApi ? settingsApi.previewCss(pv, u.agency_id) : null;
@@ -370,14 +371,16 @@ function layout(ctx, title, body, active = '') {
   const NEW = staffish ? [['/satis#yeni-aday', 'Aday'], ['/projeler#yeni-proje', 'Proje'], ['/paketler#yeni-paket', 'İş paketi'], ...(u.role === 'admin' ? [['/teklifler#yeni-teklif', 'Teklif'], ['/faturalar', 'Fatura']] : [])] : [];
   const newMenu = NEW.length ? `<details class="tb-new"><summary class="btn">+ <span>Yeni</span></summary><div class="tb-menu" role="menu">${NEW.map(([href, t]) => `<a role="menuitem" href="${href}">${t}</a>`).join('')}</div></details>` : '';
   const infoBtn = guided ? `<button type="button" class="info-btn" data-info aria-pressed="false" aria-controls="sayfa-bilgi"><span aria-hidden="true">i</span><b>Ayrıntılar</b></button>` : '';
-  const top = u ? `<header class="topbar"><button type="button" class="icon-btn menu-btn" data-menu aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">${svg('menu')}</button><a class="brand tb-brand" href="/">Arvela<span>OS</span></a>
+  let top = u ? `<header class="topbar"><button type="button" class="icon-btn menu-btn" data-menu aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">${svg('menu')}</button><a class="brand tb-brand" href="/">Arvela<span>OS</span></a>
 <nav class="tb-crumb" aria-label="Sayfa yolu">${crumbHtml}</nav><span class="tb-sp"></span>${staffish ? `<a class="tb-search" href="/ara" data-cmdk>${svg('search')}<span>Ara ya da komut yaz…</span><kbd>⌘K</kbd></a><a class="icon-btn tb-s2" href="/ara" data-cmdk aria-label="Ara">${svg('search')}</a>` : ''}${u.role !== 'client' ? `<a class="icon-btn bell" href="/bildirimler" aria-label="Bildirimler${ctx.unread ? ` (${ctx.unread} okunmamış)` : ''}">${svg('bell')}${ctx.unread ? `<span class="bdg">${ctx.unread > 99 ? '99+' : ctx.unread}</span>` : ''}</a>` : ''}${infoBtn}${darkOk ? modeBtn : ''}${newMenu}</header>` : '';
-  const side = u ? `<aside class="side" id="menu" aria-label="Ana menü"><div class="side-top"><a class="brand" href="/">Arvela<span>OS</span></a><button type="button" class="icon-btn side-x" data-menu-close aria-label="Menüyü kapat">${svg('close')}</button></div>
+  let side = u ? `<aside class="side" id="menu" aria-label="Ana menü"><div class="side-top"><a class="brand" href="/">Arvela<span>OS</span></a><button type="button" class="icon-btn side-x" data-menu-close aria-label="Menüyü kapat">${svg('close')}</button></div>
 <nav aria-label="Ana menü" class="side-nav">${renderNav(u, active, closed)}</nav><div class="who"><span><strong>${h(u.name)}</strong><br>${h(ROLE[u.role])}</span><div class="who-row">${out}${langSwitch(ctx, 'dark')}${darkOk ? modeBtn : ''}</div></div></aside><div class="scrim" data-menu-close aria-hidden="true"></div>` : '';
+  let sky = '';
+  if (u && themeId === 'ufuk') { const c = ufukChrome({ ctx, active, svg, out, langSwitch: langSwitch(ctx, 'dark'), newMenu, infoBtn, crumb: crumbM?.[1], rol: h(ROLE[u.role]) }); top = c.top; side = c.side; sky = c.sky; main = c.pre + basliktanSonra(main, ctx.band); }
   return `<!doctype html><html lang="tr" data-mode="${mode}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
 <title>${h(title)} · Arvela OS</title>${ICON_LINKS}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${pageTheme.css}${darkOk ? DARK_CSS : ''}</style></head><body${cookies.ayrinti === '1' ? ' class="info-on"' : ''}><a class="skip" href="#icerik">İçeriğe geç</a>${pageTheme.banner}
-${side}<div class="shell${u ? '' : ' bare'}">${top}
+${side}<div class="shell${u ? '' : ' bare'}">${sky}${top}
 <main id="icerik" class="${insp ? 'has-insp' : ''}"><div class="page-main">${flash}${main}</div>${insp}</main></div>${staffish ? cmdk(u) : ''}<script src="/app.js?v=${VERSION}" defer></script></body></html>`;
 }
 const cmdk = (u) => {
@@ -393,9 +396,10 @@ const langSwitch = (ctx, cls = '') => {
 const csrfField = (ctx) => ctx.session ? `<input type="hidden" name="csrf" value="${h(ctx.session.csrf)}">` : '';
 
 function authPage(title, body) {
-  return `<!doctype html><html lang="tr" data-mode="sistem"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0B0D12"><title>${h(title)} · Arvela OS</title>${ICON_LINKS}
+  const uf = currentTheme(1).id === 'ufuk'; const dil = langSwitch({ url: { pathname: '/giris', search: '' } });
+  return `<!doctype html><html lang="tr" data-mode="${uf ? 'koyu' : 'sistem'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0B0D12"><title>${h(title)} · Arvela OS</title>${ICON_LINKS}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${currentThemeCss(1)}${DARK_CSS}</style></head>
-<body><div class="auth"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><p class="brand" style="color:var(--ink);margin:0">Arvela<span>OS</span></p>${langSwitch({ url: { pathname: '/giris', search: '' } })}</div>${body}</div></div></body></html>`;
+<body>${uf ? ufukGiris(body, dil) : `<div class="auth"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><p class="brand" style="color:var(--ink);margin:0">Arvela<span>OS</span></p>${dil}</div>${body}</div></div>`}</body></html>`;
 }
 
 // ---------- istek altyapısı ----------
@@ -559,7 +563,7 @@ route('GET', '/musteriler', async (ctx, res) => {
   const sq = ctx.url.searchParams.get('q') || ''; const sd = ctx.url.searchParams.get('durum') || '';
   const tone = { active: 'ok', lead: 'warn', paused: '', churned: 'bad' };
   send(res, 200, layout(ctx, 'Müşteriler', `<div class="page-head"><h1>Müşteriler</h1></div>
-<details class="card"><summary>Yeni müşteri ekle</summary><form class="stack" method="post" action="/musteriler">${csrfField(ctx)}
+<details class="card" id="yeni-musteri"><summary>Yeni müşteri ekle</summary><form class="stack" method="post" action="/musteriler">${csrfField(ctx)}
 <div class="row"><label>Firma adı<input name="name" required></label><label>Sektör<input name="sector" placeholder="Emlak, e-ticaret…"></label><label>Durum<select name="status">${opts(CLIENT_ST, 'lead')}</select></label></div>
 <div class="row"><label>Yetkili<input name="contact_name"></label><label>Telefon<input name="phone"></label><label>E-posta<input type="email" name="email"></label></div>
 <label>Not<textarea name="notes" rows="2"></textarea></label><div><button class="gold">Kaydet</button></div></form></details>
@@ -635,7 +639,7 @@ ${ctx.user.role === 'admin' ? `<details class="add"${cu.length ? '' : ' open'}><
   const SIDE_HEAD = `<div class="page-head"><div><h1>${h(c.name)}</h1></div><nav class="jump" aria-label="Sayfa içi"><a href="#hizmetler">Hizmetler</a><a href="#projeler">Projeler</a><a href="#onaylar">Kararlar</a><a href="/musteriler/${c.id}/siteler">Siteler</a><a href="/satis/${c.id}">Satış geçmişi</a><a href="/musteriler/${c.id}/karar">Karar bağlantısı</a></nav></div>`;
   const SIDE_INFO = `<dl class="kv rec-kv">${kv.map(([k, v]) => `<dt class="muted">${k}</dt><dd>${v}</dd>`).join('')}</dl>${DET}`;
   const SIDE = SIDE_HEAD + '\n' + SIDE_INFO;
-  if (themeOpts(ctx).id === 'atlas') return send(res, 200, layout(ctx, c.name, `<nav class="crumb"><a href="/musteriler">Müşteriler</a></nav>${SIDE_HEAD}<section class="summary"><h2>Özet</h2>${sum.map(x => `<p>${h(x)}</p>`).join('')}</section>${REST}<aside class="insp"><section><h2>Müşteri bilgileri</h2>${SIDE_INFO}</section></aside>`, '/musteriler'));
+  if (['atlas', 'ufuk'].includes(themeOpts(ctx).id)) return send(res, 200, layout(ctx, c.name, `<nav class="crumb"><a href="/musteriler">Müşteriler</a></nav>${SIDE_HEAD}<section class="summary"><h2>Özet</h2>${sum.map(x => `<p>${h(x)}</p>`).join('')}</section>${REST}<aside class="insp"><section><h2>Müşteri bilgileri</h2>${SIDE_INFO}</section></aside>`, '/musteriler'));
   send(res, 200, layout(ctx, c.name, `<nav class="crumb"><a href="/musteriler">Müşteriler</a></nav><div class="rec"><aside class="rec-side">${SIDE}</aside><div class="rec-main"><section class="summary"><h2>Özet</h2>${sum.map(x => `<p>${h(x)}</p>`).join('')}</section>${REST}</div></div>`, '/musteriler'));
 });
 route('POST', '/musteriler/:id', async (ctx, res, p) => {
@@ -745,13 +749,25 @@ route('GET', '/portal', async (ctx, res) => {
   const aps = await all(`SELECT * FROM approvals WHERE client_id=$1 ORDER BY (status<>'bekliyor'), created_at DESC LIMIT 30`, [cid]);
   const prjs = await all(`SELECT p.*, (SELECT count(*) FROM tasks t WHERE t.project_id=p.id)::int total, (SELECT count(*) FROM tasks t WHERE t.project_id=p.id AND t.status='bitti')::int done FROM projects p WHERE p.client_id=$1 ORDER BY (p.status='tamamlandi'), p.created_at DESC`, [cid]);
   const f = csrfField(ctx); const pending = aps.filter(a => a.status === 'bekliyor');
-  const todo = await portalActions({ all, cid, h, fmtMoney }) + (flow ? await flow.portalFlow(cid).catch(() => '') : '');
+  const todo = await portalActions({ all, cid, h, fmtMoney }) + (flow && themeOpts(ctx).id !== 'ufuk' ? await flow.portalFlow(cid).catch(() => '') : '');
+  if (themeOpts(ctx).id === 'ufuk') return send(res, 200, layout(ctx, 'Portalım', await ufukPortal(ctx, { client: c, svcs, aps, todo, CS_ST, AP_ST, karar: (a) => decisionForm(a, `/portal/onay/${a.id}`, f, h) }), '/portal'));
   send(res, 200, layout(ctx, 'Portalım', `<div><p class="eyebrow">Müşteri portalı</p><h1>${h(c?.name || 'Portal')}</h1></div>
 ${todo}
 ${pending.length ? `<section class="card" style="border-color:var(--champ)"><h2>Onayınızı bekleyenler (${pending.length})</h2>${pending.map(a => decisionForm(a, `/portal/onay/${a.id}`, f, h)).join('')}</section>` : ''}
 <section><h2 style="margin-bottom:12px">Hizmetleriniz</h2><div class="grid">${svcs.map(s => `<div class="card"><span class="muted">${h(s.cat)}</span><h3>${h(s.name)}</h3><div>${badge(CS_ST[s.status], s.status === 'aktif' ? 'ok' : 'warn')}</div></div>`).join('') || '<p class="muted">Hizmet kaydı yok.</p>'}</div></section>
 <section class="card"><h2>Projeleriniz</h2>${prjs.length ? `<div class="tbl"><table><tr><th>Proje</th><th>Durum</th><th>İlerleme</th><th>Teslim</th></tr>${prjs.map(p => `<tr><td>${h(p.name)}</td><td>${badge(PR_ST[p.status])}</td><td>${p.total ? Math.round(100 * p.done / p.total) : 0}%</td><td>${fmtDate(p.due_date)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Proje yok.</p>'}</section>
 <section class="card"><h2>Geçmiş onaylar</h2>${aps.filter(a => a.status !== 'bekliyor').map(a => `<p style="margin:0">${badge(AP_ST[a.status], a.status === 'onaylandi' ? 'ok' : 'bad')} ${h(a.title)}${a.choice ? ` · ${h(a.choice)}` : ''} <span class="muted">· ${fmtDate(a.decided_at)}</span></p>`).join('') || '<p class="muted">Henüz yok.</p>'}</section>`, '/portal'));
+});
+// Müşterinin bütün kararları tek sayfada (Ufuk menüsündeki "Onaylar").
+route('GET', '/portal/onaylar', async (ctx, res) => {
+  need(ctx, 'client'); const cid = ctx.user.client_id; const f = csrfField(ctx);
+  const [aps, quotes] = await Promise.all([all(`SELECT * FROM approvals WHERE client_id=$1 ORDER BY (status<>'bekliyor'), COALESCE(decided_at, created_at) DESC LIMIT 100`, [cid]),
+    all(`SELECT id, title, status, sent_at FROM quotes WHERE client_id=$1 AND status<>'taslak' ORDER BY sent_at DESC LIMIT 50`, [cid])]);
+  const pending = aps.filter(a => a.status === 'bekliyor'), done = aps.filter(a => a.status !== 'bekliyor'); const QT = { gonderildi: 'Kararınızı bekliyor', onaylandi: 'Onaylandı', reddedildi: 'Değişiklik istendi' };
+  send(res, 200, layout(ctx, 'Onaylar', `<div class="page-head"><div><h1>Onaylar</h1><p class="muted lead">${pending.length ? 'Sizden karar bekleyenler üstte.' : 'Sizden beklediğimiz bir karar yok.'}</p></div></div>
+${pending.map(a => `<section class="card">${decisionForm(a, `/portal/onay/${a.id}`, f, h)}</section>`).join('')}
+${quotes.length ? `<section class="card"><h2>Teklifler</h2>${quotes.map(x => `<a class="line" href="/portal/teklifler/${x.id}"><span class="grow"><strong>${h(x.title)}</strong><span class="muted">${fmtDate(x.sent_at)}</span></span>${badge(QT[x.status] || x.status, x.status === 'onaylandi' ? 'ok' : 'warn')}</a>`).join('')}</section>` : ''}
+<section class="card"><h2>Verdiğiniz kararlar</h2>${done.map(a => `<div class="line"><span class="grow"><strong>${h(a.title)}</strong><span class="muted">${h([a.choice, a.comment].filter(Boolean).join(' · '))}</span></span>${badge(AP_ST[a.status], a.status === 'onaylandi' ? 'ok' : 'bad')}<span class="muted">${fmtDate(a.decided_at)}</span></div>`).join('') || '<p class="muted">Henüz yok.</p>'}</section>`, '/portal'));
 });
 route('POST', '/portal/onay/:id', async (ctx, res, p) => {
   need(ctx, 'client');
@@ -783,6 +799,7 @@ const server = http.createServer(async (req, res) => {
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = url.pathname.match(r.re); if (!m) continue;
+      if (req.method === 'GET' && ctx.user && themeOpts(ctx).id === 'ufuk') ctx.band = await ufukBand(ctx).catch((e) => { console.error('ufuk bandı', e); return ''; });
       const params = Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]]));
       return await r.fn(ctx, res, params);
     }
@@ -837,6 +854,7 @@ ai = registerAi({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField
 suggest = registerSuggest({ route, all, one, q, need, h, badge, fmtDate, csrfField, HttpError, int, redirect, STAFF, audit, aiDraft: (...a) => ai.draft(...a) });
 flow = registerFlow({ route, all, one, q, need, h, badge, fmtDate, csrfField, HttpError, int, redirect, STAFF, audit, TK_ST });
 registerIcons({ route });
+registerUfuk({ route, all, h, fmtMoney });
 const playbooks = registerPlaybooks({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate });
 registerWork({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra: async (ctx, pr) => (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
   taskExtra: async (ctx, tk) => (await flow.taskCard(ctx, tk)) + (await ai.taskCard(ctx, tk)) + (await suggest.taskCards(ctx, tk)), decisions });

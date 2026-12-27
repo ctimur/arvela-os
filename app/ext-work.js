@@ -3,6 +3,7 @@ import { LOOK_JS } from './ext-look.js';
 import { parseRequest, decisionForm, KINDS } from './ext-decisions.js';
 import { locale, t, t as tr } from './i18n.js';
 import { themeOpts } from './ext-settings.js';
+import { ufukProje } from './ext-ufuk.js';
 // Yönetici ve çalışan tüm iş ayrıntılarını görüp düzenler; freelancer yalnız kendine atanan görevi görür,
 // durumunu değiştirir ve not yazar.
 
@@ -54,7 +55,7 @@ document.addEventListener('keydown',function(e){var t=e.target,typing=t&&(t.tagN
 if((e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K')){e.preventDefault();open();}else if(e.key==='/'&&!typing){e.preventDefault();open();}});}
 function openD(id){var d=document.getElementById(id);if(d&&d.tagName==='DETAILS'){d.open=true;}var p=d&&d.parentElement&&d.parentElement.closest('details');if(p)p.open=true;}
 document.querySelectorAll('[data-open]').forEach(function(a){a.addEventListener('click',function(){openD(a.getAttribute('data-open'));});});
-if(location.hash)openD(location.hash.slice(1));
+function openH(){if(location.hash)openD(location.hash.slice(1));}openH();window.addEventListener('hashchange',openH);
 document.querySelectorAll('select[data-kind]').forEach(function(sel){var f=sel.form;function up(){f.querySelectorAll('[data-for]').forEach(function(el){el.hidden=el.getAttribute('data-for')!==sel.value;});}sel.addEventListener('change',up);up();});
 document.querySelectorAll('[data-info]').forEach(function(b){var on=document.body.classList.contains('info-on');b.setAttribute('aria-pressed',on?'true':'false');b.addEventListener('click',function(){var v=document.body.classList.toggle('info-on');document.querySelectorAll('[data-info]').forEach(function(x){x.setAttribute('aria-pressed',v?'true':'false');});document.cookie='ayrinti='+(v?'1':'0')+';path=/;max-age=31536000;samesite=lax';});});
 document.querySelectorAll('form[data-confirm]').forEach(function(f){f.addEventListener('submit',function(e){if(!window.confirm(f.getAttribute('data-confirm')))e.preventDefault();});});
@@ -103,7 +104,7 @@ export function registerWork(d) {
     const clients = await all(`SELECT id, name FROM clients WHERE agency_id=$1 AND status<>'churned' ORDER BY name`, [a]);
     const f = csrfField(ctx);
     send(res, 200, layout(ctx, 'Projeler', `<div class="page-head"><h1>Projeler</h1></div>
-<details class="card" id="yeni-proje"${clients.length && !rows.length ? ' open' : ''}><summary>Yeni proje</summary><form class="stack" method="post" action="/projeler/yeni">${f}
+<details class="card" id="yeni-proje"${clients.length && !rows.length && themeOpts(ctx).id !== 'ufuk' ? ' open' : ''}><summary>Yeni proje</summary><form class="stack" method="post" action="/projeler/yeni">${f}
 <div class="row"><label class="wide">Proje adı<input name="name" required></label><label>Müşteri<select name="client_id" required>${clients.map(c => `<option value="${c.id}">${h(c.name)}</option>`).join('')}</select></label><label>Teslim<input type="date" name="due_date"></label></div>
 <label>Açıklama<textarea name="description" rows="2" placeholder="Kapsam, hedef, bağlantılar"></textarea></label><div><button class="gold">Proje aç</button></div></form></details>
 <form class="filters" method="get" action="/projeler"><input type="search" name="q" value="${h(s)}" placeholder="Proje ya da müşteri ara" aria-label="Ara">
@@ -151,18 +152,20 @@ ${list.map(t => `<article class="kcard${isLate(t) ? ' is-late' : ''}"><a class="
     const tableView = `<div class="tbl"><table><tr><th>Görev</th><th>Aşama</th><th>Sorumlu</th><th>Teslim</th><th>Durum</th><th>Öncelik</th><th>Not</th></tr>
 ${tasks.map(t => `<tr${isLate(t) ? ' class="is-late"' : ''}><td><a href="/gorev/${t.id}">${t.parent_id ? '↳ ' : ''}${h(t.title)}</a></td><td data-sort="${t.stage_no ?? ''}">${t.stage_no != null ? t.stage_no : '—'}</td><td>${h(t.assignee || 'Atanmadı')}</td><td data-sort="${t.due_date ? new Date(t.due_date).toISOString().slice(0, 10) : ''}">${dueTxt(t)}</td><td>${badge(TK_ST[t.status], tkTone[t.status])}</td><td>${t.priority === 'yuksek' ? 'Öncelikli' : 'Normal'}</td><td>${t.notes || 0}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Henüz görev yok.</td></tr>'}</table></div>`;
     const vlink = (k, n) => `<a href="/projeler/${p.id}?gorunum=${k}"${view === k ? ' class="on" aria-current="page"' : ''}>${n}</a>`;
+    const uf = themeOpts(ctx).id === 'ufuk' ? await ufukProje(ctx, p, tasks) : null;
     const crew = [...new Set(tasks.map(t => t.assignee).filter(Boolean))];
     send(res, 200, layout(ctx, p.name, `<nav class="crumb"><a href="/projeler">Projeler</a> › <a href="/musteriler/${p.client_id}">${h(p.client)}</a></nav>
 <div class="page-head"><div><h1>${h(p.name)}</h1><p class="ph-meta">${badge(PR_ST[p.status], prTone[p.status])}${curStage ? `<span>${tr`Aşama ${curStage.stage_no}/${stages.length}`}</span>` : ''}<span>Teslim ${fmtDate(p.due_date)}</span><span>${done}/${tasks.length} görev tamam</span></p></div>
 <div class="act-btns"><nav class="viewseg" aria-label="Görünüm">${vlink('liste', 'Liste')}${vlink('pano', 'Pano')}${vlink('tablo', 'Tablo')}</nav><a class="btn gold" href="#yeni-gorev" data-open="yeni-gorev">+ Görev</a></div></div>
-${stepper || `<div class="prog big" role="img" aria-label="${done}/${tasks.length} görev tamam"><span style="width:${tasks.length ? Math.round(100 * done / tasks.length) : 0}%"></span></div>`}
+${uf?.rota || stepper || `<div class="prog big" role="img" aria-label="${done}/${tasks.length} görev tamam"><span style="width:${tasks.length ? Math.round(100 * done / tasks.length) : 0}%"></span></div>`}
 ${view === 'pano' ? `<div class="kanban">${Object.keys(TK_ST).map(col).join('')}</div>` : view === 'tablo' ? tableView : listView}
+${uf ? uf.takvim : ''}
 <details class="card add" id="yeni-gorev"><summary>Yeni görev ekle</summary><form class="stack" method="post" action="/projeler/${p.id}/gorev">${f}
 <div class="row"><label class="wide">Görev<input name="title" required></label><label>Sorumlu<select name="assignee_id">${peopleOpts(team, null)}</select></label><label>Teslim<input type="date" name="due_date"></label><label>Öncelik<select name="priority">${opts(PRIO, 'normal')}</select></label></div>
 <label>Açıklama<textarea name="description" rows="2"></textarea></label><div><button class="gold">Görevi ekle</button></div></form></details>
 ${projectExtra ? await projectExtra(ctx, p).catch(() => '') : ''}
 <aside class="insp">${flowBanner ? flowBanner(ctx, p, tasks) : ''}
-<section id="proje-bilgileri"><h2>Proje bilgileri</h2><dl class="kv"><dt>Müşteri</dt><dd><a href="/musteriler/${p.client_id}">${h(p.client)}</a></dd><dt>Durum</dt><dd>${badge(PR_ST[p.status], prTone[p.status])}</dd><dt>İlerleme</dt><dd>${done}/${tasks.length} görev${tasks.length ? ` · %${Math.round(100 * done / tasks.length)}` : ''}</dd><dt>Teslim</dt><dd>${fmtDate(p.due_date)}</dd>${crew.length ? `<dt>Ekip</dt><dd>${crew.map(x => h(x)).join(', ')}</dd>` : ''}</dl>
+${uf ? uf.kadran : ''}<section id="proje-bilgileri"><h2>Proje bilgileri</h2><dl class="kv"><dt>Müşteri</dt><dd><a href="/musteriler/${p.client_id}">${h(p.client)}</a></dd><dt>Durum</dt><dd>${badge(PR_ST[p.status], prTone[p.status])}</dd><dt>İlerleme</dt><dd>${done}/${tasks.length} görev${tasks.length ? ` · %${Math.round(100 * done / tasks.length)}` : ''}</dd><dt>Teslim</dt><dd>${fmtDate(p.due_date)}</dd>${crew.length ? `<dt>Ekip</dt><dd>${crew.map(x => h(x)).join(', ')}</dd>` : ''}</dl>
 ${p.description ? `<p class="desc">${h(p.description)}</p>` : ''}
 <details class="add" id="proje-duzenle"><summary>Düzenle</summary><form class="stack" method="post" action="/projeler/${p.id}">${f}
 <label>Proje adı<input name="name" value="${h(p.name)}" required></label>

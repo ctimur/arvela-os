@@ -85,7 +85,7 @@ export function registerCrm(d) {
     const kaynak = ctx.url.searchParams.get('kaynak') || ''; const kim = ctx.url.searchParams.get('kim') || ''; const liste = ctx.url.searchParams.get('gorunum') === 'liste';
     const rows = await all(`SELECT c.*, u.name owner FROM clients c LEFT JOIN users u ON u.id=c.owner_id WHERE c.agency_id=$1 AND (c.status='lead' OR c.stage IN ('kazanildi','kaybedildi'))
       AND ($2='' OR c.lead_source=$2) AND ($3::int IS NULL OR c.owner_id=$3) ORDER BY c.call_at NULLS LAST, c.lead_score DESC NULLS LAST, c.created_at DESC`, [a, SOURCES[kaynak] ? kaynak : '', int(kim)]);
-    const people = await team(a); const now = Date.now();
+    const people = await team(a); const now = Date.now(); const ufuk = themeOpts(ctx).id === 'ufuk';
     const won = rows.filter(r => r.stage === 'kazanildi' && r.won_at && now - new Date(r.won_at) < 30 * 864e5).length;
     const lost = rows.filter(r => r.stage === 'kaybedildi').length;
     const col = (st) => { const list = rows.filter(r => r.stage === st); const sum = list.reduce((s, r) => s + (r.value_estimate || 0), 0);
@@ -95,7 +95,7 @@ ${list.map(l => { const late = l.next_action_at && new Date(l.next_action_at) <=
 ${l.call_at ? `<div class="kmeta"><span>Ön görüşme: ${h(fmtDT(l.call_at))}</span></div>` : ''}${l.next_action ? `<div class="kmeta"><span class="${late ? 'late' : ''}">${h(l.next_action)}${l.next_action_at ? ' · ' + h(fmtDT(l.next_action_at)) : ''}</span></div>` : ''}
 ${admin && l.value_estimate ? `<div class="kmeta"><span>${money(l.value_estimate)}</span></div>` : ''}
 <form class="inline-status" method="post" action="/satis/${l.id}/asama">${f(ctx)}<select name="stage" data-auto aria-label="Aşama">${opts(STAGES, l.stage)}</select><button class="ghost">Kaydet</button></form></article>`; }).join('') || '<p class="muted kempty">Boş</p>'}</section>`; };
-    send(res, 200, layout(ctx, 'Satış hattı', `<div class="page-head"><div><h1>Satış hattı</h1><p class="muted lead">Her adayı 15 dakikalık ön görüşmeye taşıyın. Sıcak adaya mesai içinde 15 dakikada dönün.</p></div><a class="btn gold" href="#yeni-aday">+ Aday</a></div>
+    send(res, 200, layout(ctx, 'Satış hattı', `<div class="page-head"><div><h1>Satış hattı</h1><p class="muted lead">Her adayı 15 dakikalık ön görüşmeye taşıyın. Sıcak adaya mesai içinde 15 dakikada dönün.</p></div><a class="btn gold" href="#yeni-aday" data-open="yeni-aday">+ Aday</a></div>
 <div class="grid"><div class="card"><span class="muted">Açık aday</span><span class="stat">${rows.filter(r => OPEN_STAGES.includes(r.stage)).length}</span></div>
 <div class="card"><span class="muted">Planlı ön görüşme</span><span class="stat">${rows.filter(r => r.call_at && new Date(r.call_at) > now && OPEN_STAGES.includes(r.stage)).length}</span></div>
 <div class="card"><span class="muted">Son 30 günde kazanılan</span><span class="stat">${won}</span></div><div class="card"><span class="muted">Kaybedilen (toplam)</span><span class="stat">${lost}</span></div></div>
@@ -105,12 +105,12 @@ ${admin && l.value_estimate ? `<div class="kmeta"><span>${money(l.value_estimate
 ${liste ? `<div class="tbl"><table><tr><th>Firma</th><th>Yetkili</th><th>Aşama</th><th>Kaynak</th><th>İlgi</th><th>Puan</th><th>Sonraki adım</th></tr>
 ${rows.filter(r => OPEN_STAGES.includes(r.stage)).map(l => { const sc = l.lead_score ?? leadScore(l); const late = l.next_action_at && new Date(l.next_action_at) <= now;
   return `<tr${late ? ' class="is-late"' : ''}><td><a href="/satis/${l.id}"><strong>${h(l.name)}</strong></a></td><td>${h(l.contact_name || '—')}</td><td>${badge(STAGES[l.stage], STAGE_TONE[l.stage])}</td><td>${h(SOURCES[l.lead_source] || '—')}</td><td>${h(l.interest || '—')}</td><td>${badge(String(sc), scoreTone(sc))}</td><td>${l.call_at && OPEN_STAGES.includes(l.stage) ? h(t`Ön görüşme: ${fmtDT(l.call_at)}`) : l.next_action ? `<span class="${late ? 'late' : ''}">${h(l.next_action)}${l.next_action_at ? ' · ' + h(fmtDT(l.next_action_at)) : ''}</span>` : '<span class="muted">Sonraki adım yok</span>'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Açık aday yok.</td></tr>'}</table></div>` : `<div class="kanban">${OPEN_STAGES.map(col).join('')}</div>`}
-<section class="card" id="yeni-aday"><h2>Yeni aday</h2><form class="stack" method="post" action="/satis">${f(ctx)}
+${ufuk ? '<details class="card" id="yeni-aday"><summary>Yeni aday</summary>' : '<section class="card" id="yeni-aday"><h2>Yeni aday</h2>'}<form class="stack" method="post" action="/satis">${f(ctx)}
 <div class="row"><label class="wide">Firma<input name="name" required></label><label class="wide">Yetkili<input name="contact_name"></label></div>
 <div class="row"><label>Telefon<input name="phone" type="tel" inputmode="tel"></label><label>E-posta<input name="email" type="email"></label><label>Kaynak<select name="lead_source">${opts(SOURCES, 'web')}</select></label></div>
 <div class="row"><label class="wide">İlgilendiği hizmet<input name="interest" placeholder="Ör. e-ticaret sitesi, sosyal medya"></label><label>Sektör<input name="sector"></label>${admin ? '<label>Tahmini aylık değer (TL)<input name="value_estimate" inputmode="numeric"></label>' : ''}</div>
 <div class="row"><label>Ön görüşme<input type="datetime-local" name="call_at"></label><label>Sorumlu<select name="owner_id"><option value="">—</option>${people.map(p => `<option value="${p.id}"${p.id === ctx.user.id ? ' selected' : ''}>${h(p.name)}</option>`).join('')}</select></label></div>
-<label>Not<textarea name="note" rows="2"></textarea></label><div><button class="gold">Adayı ekle</button></div></form></section>
+<label>Not<textarea name="note" rows="2"></textarea></label><div><button class="gold">Adayı ekle</button></div></form>${ufuk ? '</details>' : '</section>'}
 ${rows.some(r => !OPEN_STAGES.includes(r.stage)) ? `<section class="card"><h2>Kapananlar</h2>${rows.filter(r => !OPEN_STAGES.includes(r.stage)).slice(0, 30).map(l => `<a class="line" href="/satis/${l.id}"><span class="grow"><strong>${h(l.name)}</strong><span class="muted">${h(l.lost_reason || l.interest || '')}</span></span>${badge(STAGES[l.stage], STAGE_TONE[l.stage])}</a>`).join('')}</section>` : ''}`, '/satis'));
   });
 
@@ -163,7 +163,7 @@ ${open && l.status === 'lead' ? `<div class="row"><form method="post" action="/s
 <details class="card"><summary>Bilgileri düzenle</summary>${INFO.replace('<section class="card"><h2>Aday bilgileri</h2>', '').replace(/<\/section>$/, '')}</details>`;
     const SUM = `<section class="summary"><h2>Özet</h2>${leadSummary(l, notes, new Date(), fmtDT).map(x => `<p>${h(x)}</p>`).join('')}</section>`;
     const CR = `<nav class="crumb"><a href="/satis">Satış hattı</a>${l.status !== 'lead' ? ` › <a href="/musteriler/${l.id}">Müşteri sayfası</a>` : ''}</nav>`;
-    if (themeOpts(ctx).id === 'atlas') { const cut = SIDE.indexOf('<dl class="kv rec-kv">'); return send(res, 200, layout(ctx, l.name, `${CR}${SIDE.slice(0, cut)}${SUM}${HIST}<aside class="insp"><section><h2>Aday bilgileri</h2>${SIDE.slice(cut)}</section></aside>`, '/satis')); }
+    if (['atlas', 'ufuk'].includes(themeOpts(ctx).id)) { const cut = SIDE.indexOf('<dl class="kv rec-kv">'); return send(res, 200, layout(ctx, l.name, `${CR}${SIDE.slice(0, cut)}${SUM}${HIST}<aside class="insp"><section><h2>Aday bilgileri</h2>${SIDE.slice(cut)}</section></aside>`, '/satis')); }
     send(res, 200, layout(ctx, l.name, `${CR}<div class="rec"><aside class="rec-side">${SIDE}</aside><div class="rec-main">${SUM}${HIST}</div></div>`, '/satis'));
   });
 

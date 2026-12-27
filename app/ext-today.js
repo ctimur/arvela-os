@@ -1,5 +1,6 @@
 // Arvela OS — "Bugün" akışı: ekibe ve müşteriye sıradaki işi öne çıkaran aksiyon listesi.
 import { themeOpts } from './ext-settings.js';
+import { ufukToday } from './ext-ufuk.js';
 import { siteHealth } from './ext-sites.js';
 import { t, lang, locale } from './i18n.js';
 
@@ -160,6 +161,7 @@ export function registerToday({ all, one, h, layout, need, STAFF, extraActions, 
     const head = !acts.length ? t`Günaydın ${first}, bugün her şey yolunda.` : lang() === 'en' ? `Good morning ${first}, ${acts.length} things are waiting for you` : `Günaydın ${first}, ${acts.length} iş seni bekliyor`;
     const cats = {}; for (const x of acts) { x.cat = catOf(x.tag); cats[x.cat] = (cats[x.cat] || 0) + 1; }
     const fseg = acts.length > 3 ? `<div class="fseg" role="group" aria-label="İşleri süz" data-target="#isler"><button type="button" aria-pressed="true" data-f="">Tümü ${acts.length}</button>${Object.entries(CATS).filter(([k]) => cats[k]).map(([k, v]) => `<button type="button" aria-pressed="false" data-f="${k}">${v} ${cats[k]}</button>`).join('')}</div>` : '';
+    if (o.id === 'ufuk') return send(res, 200, layout(ctx, 'Bugün', await ufukToday(ctx, { acts, pulse, flowItems, fseg, clientsN: clients.length }), '/panel'));
     const btn = (x, a, cls) => { const [tt, href, , ext, method] = a; return method === 'post' ? `<form class="inline" method="post" action="${h(href)}">${x.csrf || ''}<button class="btn ${cls}">${h(tt)}</button></form>` : `<a class="btn ${cls}" href="${h(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${h(tt)}</a>`; };
     const row = (x, i) => `<article class="r${i === 0 ? ' top' : ''}" data-cat="${x.cat}"><span class="dot ${x.tone}"></span><div class="rt"><b>${h(x.title)}</b><span class="rs">${h(x.tag)} · ${h(x.meta)}${x.body ? ' — ' + h(x.body) : ''}</span></div><div class="ra">${x.actions.slice(1, 2).map(a => btn(x, a, 'ghost')).join('')}${btn(x, x.actions[0], 'pri')}</div></article>`;
     const listView = acts.length ? `<section class="sechead"><h2>Sıradaki işler</h2>${fseg}</section><div class="rows" id="isler">${acts.map(row).join('')}</div>`
