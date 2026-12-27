@@ -1812,6 +1812,7 @@
 "Telefona anlık bildirim": "Push notifications",
 "Telefona kurun": "Install on your phone",
 "Bu cihazdaki abonelik başka bir kişiye ait.": "The subscription on this device belongs to someone else.",
+"Bu cihazda bildirim kapatılmış.": "Notifications were turned off for this device.",
 "Bildirim aboneliği geçersiz.": "The notification subscription is not valid.",
 "Biten görevde sayaç başlatılamaz.": "You cannot start a timer on a finished task.",
 "Süre anlaşılmadı. Örnek: 1:30, 1,5 ya da 90dk": "Could not read the time. Example: 1:30, 1.5 or 90m",
