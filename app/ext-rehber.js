@@ -41,6 +41,17 @@ export const YAP = [
     S('🔍', 'Özeti okuyun', 'Yanlış anlaşılan varsa görevi düzeltin.', 'Read the summary', 'Fix a task if something was misread.'),
     S('👤', 'Kişi ve tarihi tamamlayın', 'Notta yazmayanlar boş gelir.', 'Fill in people and dates', 'What the note did not say is left empty.'),
     S('✅', 'İşaretli görevleri ekleyin', 'İstemediğinizin işaretini kaldırın.', 'Add the ticked tasks', 'Untick the ones you do not want.')]],
+  [/^\/ozetler$/, [
+    S('🗓️', 'Ayı seçin', 'Geçen ayın taslakları ayın ilk günlerinde kendiliğinden gelir.', 'Pick the month', 'Drafts for last month arrive in the first days of the month.'),
+    S('✍️', 'Eksik olanı hazırlayın', 'Müşterinin yanındaki “Taslak hazırla” o ayın biten işlerinden taslak yapar.', 'Prepare a missing one', '“Prepare draft” next to a client builds a draft from that month’s finished work.'),
+    S('🔍', 'Kontrol bekleyeni açın', 'Portala koymadan müşteri hiçbir şey görmez.', 'Open one awaiting review', 'The client sees nothing until you put it on the portal.')]],
+  [/^\/ozetler\/\d+$/, [
+    S('🔍', 'Metni okuyun', 'İç işler ya da yanlış anlaşılan bir satır varsa silin.', 'Read the text', 'Delete any internal or misread line.'),
+    S('📈', 'Sonuçları ekleyin', 'Başvuru, satış, ziyaret gibi rakamları siz yazın.', 'Add the results', 'Type in figures such as leads, sales or visits yourself.'),
+    S('📬', 'Portala koyun ve haber verin', 'Hazır mesajı kendi WhatsApp’ınızdan tek dokunuşla gönderirsiniz.', 'Publish and let them know', 'Send the ready message from your own WhatsApp in one tap.')]],
+  [/^\/portal\/ozet\/\d+$/, [
+    S('📬', 'Bu ayı okuyun', 'Ne yaptık, ne sonuç aldık, sırada ne var.', 'Read this month', 'What we did, what came of it, what is next.'),
+    S('🗂️', 'Diğer aylara bakın', 'Eski özetler sayfanın altındadır.', 'See other months', 'Earlier summaries are at the bottom of the page.')]],
   [/^\/gorevler\/sablonlar$/, [
     S('📋', 'Hazır bir liste seçin', 'Yeni müşteri karşılama, site yayını, reklam açılışı gibi listeler hazır gelir.', 'Pick a ready-made list', 'Client onboarding, website launch, ad campaign and more are included.'),
     S('✍️', 'Kendi listenizi yapın', 'Sık yaptığınız işi alttaki “Yeni şablon” ile bir kez yazın.', 'Make your own', 'Write down work you repeat once, with “New template” below.')]],

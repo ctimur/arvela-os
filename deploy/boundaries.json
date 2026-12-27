@@ -75,7 +75,8 @@
   "\"Sırası gelmeyenler\": \"Not up yet\",",
   "\"Dosyayı yalnız ekleyen kişi ya da yönetici silebilir.\": \"Only the person who added the file or an admin can delete it.\",",
   "\"Şablonu kaydet\": \"Save template\",",
-  "\"Hatırlatılacak kayıt bulunamadı.\": \"Nothing to remind about here.\","
+  "\"Hatırlatılacak kayıt bulunamadı.\": \"Nothing to remind about here.\",",
+  "\"Gelir: gönderilen ve ödenen TL faturalar. Freelancer: o ay onaylanan iş paketleri. Kira, reklam ve yazılım giderleri dahil değildir.\": \"Income: sent and paid TL invoices. Freelancer: work packages approved that month. Rent, ads and software costs are not included.\","
  ],
  "ext-sync.js": [],
  "ext-automation.js": [

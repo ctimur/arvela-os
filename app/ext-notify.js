@@ -58,6 +58,7 @@ export async function plan(action, detail, actorId, agencyId, { one, all }) {
     const ap = await one(`SELECT ap.id, ap.title, ap.kind, ap.choice, ap.comment, ap.requested_by, c.name client FROM approvals ap JOIN clients c ON c.id=ap.client_id WHERE ap.id=$1 AND ap.agency_id=$2`, [id, agencyId]);
     if (ap) out.push({ to: [...new Set([ap.requested_by, ...(await admins())].filter(Boolean))], kind: 'karar', title: t`${ap.client} ${ap.kind === 'bilgi' ? 'yanıtladı' : DECIDED[d.decision] || 'karar verdi'}: ${ap.title}`, body: [action === 'approval.decide_for_client' ? 'Ekip müşteri adına işledi' : '', ap.choice, ap.comment].filter(Boolean).join(' · '), href: `/onaylar/${ap.id}`, ref: `decide:${ap.id}` });
   }
+  if (action === 'report.ready') out.push({ to: await admins(), kind: 'gorev', title: t`${d.n} müşterinin aylık özeti kontrol bekliyor`, body: 'Okuyup düzeltin, sonuçları ekleyin, portala koyun.', href: `/ozetler?ay=${d.ay}`, ref: `ozet:${d.ay}` });
   if (action === 'rating.give' && id) {
     const x = await one(`SELECT p.id, p.name, r.id puan_id, r.puan, r.yorum, c.name client, c.owner_id FROM project_ratings r JOIN projects p ON p.id=r.project_id JOIN clients c ON c.id=p.client_id WHERE p.id=$1 AND p.agency_id=$2`, [id, agencyId]);
     if (x) out.push({ to: [...new Set([x.owner_id, ...(await admins())].filter(Boolean))], kind: 'karar', title: t`${x.client} ${x.puan}/5 puan verdi: ${x.name}`, body: clip(x.yorum || ''), href: `/projeler/${x.id}#memnuniyet`, ref: `rating:${x.puan_id}` });
