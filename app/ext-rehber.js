@@ -132,6 +132,10 @@ export const YAP = [
   [/^\/uygulama$/, [
     S('📱', 'Ana ekrana ekleyin', 'Telefonunuzun adımları açık gelir; mağazadan indirme yok.', 'Add it to your home screen', 'The steps for your phone are already open; no app store needed.'),
     S('🔔', 'Bildirimi açın', 'Yeni görev ve müşteri kararı uygulama kapalıyken de gelir.', 'Turn on notifications', 'New tasks and client decisions reach you even when the app is closed.', 'ekip')]],
+  [/^\/karlilik$/, [
+    S('📅', 'Ayı seçin', 'Gelir ve maliyet o ayın kayıtlarından hesaplanır.', 'Pick a month', 'Income and cost come from that month\'s records.'),
+    S('👥', 'Saat maliyetini girin', 'Ekip sayfasında kişi başına bir kez yazılır; yalnız Yönetici görür.', 'Enter hourly costs', 'Set once per person on the Team page; only admins see it.'),
+    S('🔎', 'Düşük marjı inceleyin', 'Müşteriye dokunup işlerine ve süresine bakın.', 'Look into low margins', 'Open the client to see its work and time.')]],
   [/^\/bildirimler$/, [
     S('🔔', 'Size gelenleri okuyun', 'Satıra dokununca ilgili kayda gider ve okundu olur.', 'Read what came in', 'Open a row to go to the record; it is marked as read.'),
     S('🧹', 'Türüne göre süzün', 'Görev, karar, para ve satış ayrı ayrı görünür.', 'Filter by type', 'See tasks, decisions, money and sales separately.')]],
