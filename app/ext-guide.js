@@ -39,6 +39,8 @@ export const PAGES = [
     ['Geciken iş için size bir kez haber verilir. İsterseniz sabah özetini sayfanın altından açabilirsiniz.', 'You are told once when a task runs late. You can turn on a morning summary at the bottom of the page.']),
   P(/^\/gorevler\/yeni$/, ['Yeni görev formu. Aynı form Ctrl + G ile her sayfada pencere olarak açılır.', 'The new-task form. Ctrl + G opens the same form as a window on any page.'],
     ['Kaydedince sorumlulara bildirim gider ve görev onların listesine düşer.', 'Once saved, the owners are notified and it lands in their list.']),
+  P(/^\/toplanti(?:\/\d+)?$/, ['Görüşme notunu yapıştırın; yapay zekâ özetini, kararları ve yapılacak işleri çıkarır.', 'Paste a meeting note; AI pulls out the summary, decisions and tasks.'],
+    ['Önerilen görevleri siz düzeltip eklersiniz; onaylamadan görev açılmaz. Eklenince herkese tek bildirim gider.', 'You edit and add the suggested tasks; none is created without your approval. Once added, each person gets one notification.']),
   P(/^\/gorevler\/tekrar(?:\/\d+)?$/, ['Belirli aralıklarla kendiliğinden açılan görevler: aylık rapor, haftalık yedek kontrolü gibi.', 'Tasks that open by themselves at set intervals, such as a monthly report or a weekly backup check.'],
     ['Haftalık görev 2, aylık görev 7 gün önce açılır ve sorumlusuna bildirim gider. Günlük işte öncekisi bitmeden yenisi açılmaz.', 'Weekly tasks open 2 days ahead and monthly ones 7 days ahead, and the owner is notified. A daily task does not open until the previous one is done.']),
   P(/^\/gorevler\/sablonlar(?:\/\d+)?$/, ['Sık yapılan işlerin hazır görev listeleri. Bir kez yazılır, her müşteri ve projede kullanılır.', 'Ready-made task lists for work you do often. Write once, use for every client and project.'],

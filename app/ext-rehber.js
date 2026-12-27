@@ -33,6 +33,14 @@ export const YAP = [
     S('🗓️', 'Aralığı ya da günü değiştirin', 'Sayım yeni seçtiğiniz günden başlar.', 'Change the interval or day', 'Counting restarts from the day you pick.'),
     S('👤', 'Yapacak kişiyi değiştirin', 'Sıradaki görev yeni kişiye açılır, ona bildirim gider.', 'Change who does it', 'The next task goes to the new person, who is notified.'),
     S('🏁', 'Bitiş tarihi koyun', 'O günden sonra görev açılmaz.', 'Set an end date', 'No tasks are created after that day.')]],
+  [/^\/toplanti$/, [
+    S('🗒️', 'Notu yapıştırın', 'Düzgün cümle gerekmez; kim, ne, ne zaman yeter.', 'Paste the note', 'No tidy sentences needed; who, what and when are enough.'),
+    S('🔗', 'Müşteriyi ya da projeyi seçin', 'Görevler oraya bağlanır.', 'Pick the client or project', 'Tasks are linked there.'),
+    S('🛡️', 'Adları merak etmeyin', 'Müşteri ve ekip adları gizlenip gönderilir, cevapta yerine konur.', 'Names are protected', 'Client and team names are hidden when sent and restored in the answer.')]],
+  [/^\/toplanti\/\d+$/, [
+    S('🔍', 'Özeti okuyun', 'Yanlış anlaşılan varsa görevi düzeltin.', 'Read the summary', 'Fix a task if something was misread.'),
+    S('👤', 'Kişi ve tarihi tamamlayın', 'Notta yazmayanlar boş gelir.', 'Fill in people and dates', 'What the note did not say is left empty.'),
+    S('✅', 'İşaretli görevleri ekleyin', 'İstemediğinizin işaretini kaldırın.', 'Add the ticked tasks', 'Untick the ones you do not want.')]],
   [/^\/gorevler\/sablonlar$/, [
     S('📋', 'Hazır bir liste seçin', 'Yeni müşteri karşılama, site yayını, reklam açılışı gibi listeler hazır gelir.', 'Pick a ready-made list', 'Client onboarding, website launch, ad campaign and more are included.'),
     S('✍️', 'Kendi listenizi yapın', 'Sık yaptığınız işi alttaki “Yeni şablon” ile bir kez yazın.', 'Make your own', 'Write down work you repeat once, with “New template” below.')]],

@@ -1,10 +1,10 @@
 name: Yapay zekâ katmanı canlı test
 
-# Arvela OS'in ortak yapay zekâ katmanını gerçek modellerle dener (Claude ve yedek OpenAI, birer kısa çağrı).
+# Arvela OS'in ortak yapay zekâ katmanını gerçek modellerle dener (Claude ve yedek OpenAI, kısa çağrılar).
 on:
   pull_request:
     branches: [main]
-    paths: ['app/yz-motor.js', 'tests/canli/**', '.github/workflows/yz-motor-live.yml']
+    paths: ['app/yz-motor.js', 'app/ext-toplanti.js', 'tests/canli/**', '.github/workflows/yz-motor-live.yml']
   workflow_dispatch:
 
 permissions:

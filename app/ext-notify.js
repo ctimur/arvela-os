@@ -32,7 +32,7 @@ export async function plan(action, detail, actorId, agencyId, { one, all }) {
     for (const u of kime.filter(Boolean)) out.push({ to: [u], kind: 'gorev', title: t`Size görev atandı: ${x.title}`, body: `${x.project || ''}${son}`.replace(/^ · /, ''), href: `/gorev/${x.id}`, ref: `assign:${x.id}:${u}` });
   }
   // Şablondan eklenen işler: kişi başına tek bildirim.
-  if (action === 'task_template.apply') for (const [u, n] of Object.entries(d.kisiler || {})) out.push({ to: [Number(u)], kind: 'gorev', title: t`Size ${n} görev atandı: ${d.ad}`, body: '', href: n > 1 ? '/gorevler' : `/gorev/${Number(d.ilk)}`, ref: `sablon:${d.ilk}:${u}` });
+  if (action === 'task_template.apply' || action === 'meeting.apply') for (const [u, n] of Object.entries(d.kisiler || {})) out.push({ to: [Number(u)], kind: 'gorev', title: t`Size ${n} görev atandı: ${d.ad}`, body: '', href: n > 1 ? '/gorevler' : `/gorev/${Number(d.ilk)}`, ref: `sablon:${d.ilk}:${u}` });
   if (action === 'task.update' && id && (d.stage === 'ready' || d.stage === 'revision' || d.reminder)) {
     const x = await task(id);
     if (x?.sorumlular.length) {

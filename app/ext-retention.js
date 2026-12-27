@@ -43,6 +43,7 @@ export function registerRetention(d) {
       await q(`UPDATE tasks SET title='Aday görevi (anonim)', description=NULL, ref_label=NULL, etiket=NULL, bekliyor=NULL WHERE id IN (${GOREVLER})`, [id]);
       await q('DELETE FROM task_series WHERE client_id=$1 OR project_id IN (SELECT id FROM projects WHERE client_id=$1)', [id]);
       await q('DELETE FROM client_images WHERE client_id=$1', [id]);
+      await q('DELETE FROM meeting_notes WHERE client_id=$1', [id]);
       await q('UPDATE project_ratings SET yorum=NULL, veren=NULL WHERE project_id IN (SELECT id FROM projects WHERE client_id=$1)', [id]);
       await q(`UPDATE projects SET description=NULL WHERE client_id=$1`, [id]);
       await q(`UPDATE clients SET name=$2, contact_name=NULL, phone=NULL, email=NULL, notes=NULL, interest=NULL, sector=NULL, next_action=NULL, next_action_at=NULL, call_at=NULL,

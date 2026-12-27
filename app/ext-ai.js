@@ -80,7 +80,7 @@ export function registerAi(d) {
   const put = (a, k, v) => q(`INSERT INTO settings (agency_id, key, value) VALUES ($1,$2,$3) ON CONFLICT (agency_id, key) DO UPDATE SET value=EXCLUDED.value`, [a, k, v]);
   const usd = (n) => Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
   const dokum = (baslik, l) => `<div class="tbl"><table><tr><th>${baslik}</th><th>İş sayısı</th><th>Tutar</th></tr>${l.map(x => `<tr><td>${h(x.ad)}</td><td>${x.n}</td><td>${usd(x.t)}</td></tr>`).join('')}</table></div>`;
-  const TUR = { taslak: 'Aşama taslakları', oneri: 'Motor önerileri' };
+  const TUR = { taslak: 'Aşama taslakları', oneri: 'Motor önerileri', toplanti: 'Toplantı notları' };
   const note = (taskId, body) => q('INSERT INTO task_comments (task_id, user_id, body) VALUES ($1,NULL,$2)', [taskId, ('Arvela OS · ' + body).slice(0, 8000)]);
 
   async function config(a) { const [enabled, auto, model, piiOk] = await Promise.all(['ai.enabled', 'ai.auto', 'ai.model', 'ai.pii_ok'].map(k => get(a, k))); return { enabled: enabled === '1', auto: auto === '1', model: ESKI[model] || model, piiOk: piiOk === '1' }; }
