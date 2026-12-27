@@ -69,7 +69,8 @@
   "\"Durumu tek dokunuşla değiştirin. \\\"Bitti\\\" dediğinizde akıştaki sıradaki aşama açılır ve sorumlusuna haber gider.\": \"Change the status with one tap. When you mark it \\\"Done\\\", the next stage opens and its owner is notified.\",",
   "\"Alan etiketleri\": \"Field labels\",",
   "\"Sırası gelmeyenler\": \"Not up yet\",",
-  "\"Dosyayı yalnız ekleyen kişi ya da yönetici silebilir.\": \"Only the person who added the file or an admin can delete it.\","
+  "\"Dosyayı yalnız ekleyen kişi ya da yönetici silebilir.\": \"Only the person who added the file or an admin can delete it.\",",
+  "\"Şablonu kaydet\": \"Save template\","
  ],
  "ext-sync.js": [],
  "ext-automation.js": [
@@ -140,6 +141,7 @@
   "  const m = /boundary=(?:\"([^\"]+)\"|([^;]+))/i.exec(ctype || ''); if (!m) return { fields: {}, files: [] };",
   "    const r = await one(`UPDATE approvals SET status=$1, comment=$2, choice=$3, decided_by=$4, decided_at=now(), decided_via=$5, decided_name=$6 WHERE id=$7 AND status='bekliyor' RETURNING id`,",
   "    await q(`UPDATE decision_links SET code_hash=NULL, code_expires=NULL, code_tries=0, sess_hash=$1, sess_expires=now() + interval '${SESSION_MIN} minutes', verified_at=COALESCE(verified_at, now()) WHERE id=$2`, [sha(s), l.id]);",
+  "    const fresh = slot && slot.user === ctx.user.id && Date.now() - slot.at < 120_000 ? slot : null;",
   "    await audit(ctx, 'decision.link_revoke', { id: int(p.id), client: l.client_id }); redirect(res, `/musteriler/${l.client_id}/karar`);"
  ],
  "ext-ai.js": [

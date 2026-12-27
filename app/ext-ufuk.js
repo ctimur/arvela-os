@@ -22,7 +22,7 @@ export function registerUfuk(d) {
   }
 }
 const img = (ad, alt = '', extra = '') => `<img src="/ufuk/${ad}.webp" alt="${alt}"${extra}>`;
-const gok = (ad, sinif = '') => `<div class="u-sky${sinif}" aria-hidden="true">${ad === 'ufuk' ? `<picture><source media="(max-width:900px)" srcset="/ufuk/ufuk-dik.webp">${img('ufuk')}</picture>` : img(ad)}</div>`;
+const gok = (ad, sinif = '', kendi = '') => kendi ? `<div class="u-sky${sinif} ozel" aria-hidden="true"><img src="${kendi}" alt=""></div>` : `<div class="u-sky${sinif}" aria-hidden="true">${ad === 'ufuk' ? `<picture><source media="(max-width:900px)" srcset="/ufuk/ufuk-dik.webp">${img('ufuk')}</picture>` : img(ad)}</div>`;
 const LOGO = '<img src="/ufuk/logo.svg" width="112" height="29" alt="Arvela">';
 
 // ---------- menü ----------
@@ -64,7 +64,7 @@ export function ufukChrome(p) {
 <nav aria-label="Ana menü" class="side-nav u-cek">${cek}</nav><div class="who"><span><strong>${h(u.name)}</strong><br>${rol}</span><div class="who-row">${boyut}${langSwitch}${out}</div></div></aside><div class="scrim" data-menu-close aria-hidden="true"></div>`;
   const alt = cur && cur.alt.length > 1 ? cur.alt.map(([href, ad]) => `<a href="${href}"${href === active ? ' class="on" aria-current="page"' : ''}>${ad}</a>`).join('') : '';
   const sub = alt || infoBtn ? `<nav class="u-sub" aria-label="${cur ? cur.ad : 'Sayfa'}">${alt}${infoBtn}</nav>` : '';
-  return { top, side, sky: gok(ctx.gokFoto || cur?.foto || 'ufuk', ctx.gokSinif || ''), pre: `${sub}${crumb ? `<nav class="u-crumb" aria-label="Sayfa yolu">${crumb}</nav>` : ''}` };
+  return { top, side, sky: gok(ctx.gokFoto || cur?.foto || 'ufuk', ctx.gokSinif || '', ctx.marka?.kapak), pre: `${sub}${crumb ? `<nav class="u-crumb" aria-label="Sayfa yolu">${crumb}</nav>` : ''}` };
 }
 // Giriş, davet ve karar bağlantısı sayfaları.
 export const ufukGiris = (body, langHtml) => `<div class="u-giris">${gok('ufuk')}<div class="u-soz"><p>Ek. Büyüt. Yelken aç.</p></div><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><img class="lg" src="/ufuk/logo.svg" width="132" height="34" alt="Arvela">${langHtml}</div>${body}</div></div>`;
@@ -240,7 +240,7 @@ ${st.list.map((x, i) => `<li class="${x.status === 'bitti' ? 'done' : x === st.c
 
 // ---------- müşteri portalı ----------
 const HIZMET = [[/whatsapp|asistan|bot/, '💬'], [/google|harita|seo/, '📍'], [/instagram|sosyal|tiktok|içerik/, '📸'], [/site|web|e-ticaret/, '🌐'], [/reklam|ads/, '📣'], [/mail|e-posta/, '✉️']];
-export async function ufukPortal(ctx, { client, svcs, aps, todo, karar, CS_ST, AP_ST }) {
+export async function ufukPortal(ctx, { client, svcs, aps, todo, karar, CS_ST, AP_ST, logo = '' }) {
   const h = D.h; ctx.gokSinif = ' genis portal'; const prj = await isler(ctx.user.agency_id, client.id);
   const bek = aps.filter(x => x.status === 'bekliyor'); const ad = String(ctx.user.name).split(' ')[0]; const f1 = fotoSec(client.sector, client.id);
   const done = prj.reduce((s, p) => s + p.done, 0), total = prj.reduce((s, p) => s + p.total, 0);
@@ -249,7 +249,7 @@ export async function ufukPortal(ctx, { client, svcs, aps, todo, karar, CS_ST, A
   const sag = bek.length ? `<section class="u-karar"><div class="u-uc" aria-hidden="true">${uc.map(x => img(x)).join('')}</div>${karar(bek[0])}${bek.length > 1 ? `<p style="margin:14px 0 0"><a href="/portal/onaylar">${t`Diğer ${bek.length - 1} kararı gör`}</a></p>` : ''}</section>` : `<section class="u-karar"><div class="u-uc" aria-hidden="true" style="margin:0">${uc.map(x => img(x)).join('')}</div></section>`;
   const say = [[prj.length, 'iş yolda'], ...(total ? [[`${done} / ${total}`, 'adım tamam']] : []), [svcs.filter(s => s.status === 'aktif').length, 'aktif hizmet']];
   const son = aps.filter(x => x.status !== 'bekliyor').slice(0, 4);
-  return `<div class="u-karsila"><div><h1>Merhaba ${h(ad)},<br>${baslik}</h1><p>${bek.length ? 'Bakıp onayladığınızda ekibimiz hemen bir sonraki adıma geçer ⛵' : 'Sizden beklediğimiz bir karar yok. Yeni bir adım olduğunda burada görürsünüz.'}</p><dl class="u-say">${say.map(([a, b]) => `<div><dt>${b}</dt><dd>${a}</dd></div>`).join('')}</dl></div>${sag}</div>
+  return `<div class="u-karsila"><div>${logo}<h1>Merhaba ${h(ad)},<br>${baslik}</h1><p>${bek.length ? 'Bakıp onayladığınızda ekibimiz hemen bir sonraki adıma geçer ⛵' : 'Sizden beklediğimiz bir karar yok. Yeni bir adım olduğunda burada görürsünüz.'}</p><dl class="u-say">${say.map(([a, b]) => `<div><dt>${b}</dt><dd>${a}</dd></div>`).join('')}</dl><p style="margin:16px 0 0"><a href="/portal/gorunum">🎨 Logo ve kapak</a></p></div>${sag}</div>
 ${todo}
 <div class="u-grid">${prj.length ? `<section class="u-p s12"><h2>İşleriniz nerede?</h2><ul class="u-yaris">${prj.slice(0, 8).map((p, i) => kulvar(p, i, false)).join('')}</ul></section>` : ''}
 <section class="u-p s7"><h2>Sizin için çalışanlar</h2><div style="margin-top:10px">${svcs.map(s => `<div class="u-is" style="grid-template-columns:36px minmax(0,1fr) auto"><span class="em" aria-hidden="true">${HIZMET.find(([re]) => re.test(`${s.name} ${s.cat}`.toLocaleLowerCase('tr')))?.[1] || '🧭'}</span><div><b>${h(s.name)}</b><span class="m">${h(s.cat)}</span></div><span style="color:${s.status === 'aktif' ? YESIL : CH}">${CS_ST[s.status]}</span></div>`).join('') || '<p class="u-bos">Hizmet kaydı yok.</p>'}</div></section>

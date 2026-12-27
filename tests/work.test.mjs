@@ -44,7 +44,7 @@ const dep = {
   redirect: (res, to) => { out = { redirect: to }; }, send: (res, s, html) => { out = { html }; },
   decisions: { decide: async (...a) => { decided = a; }, summary: async () => '<p>özet</p>', requestFields: () => '<select name="kind" data-kind></select>' },
 };
-registerWork({ ...dep, gorev: registerGorev({ ...dep, noTimer: true }) });
+registerWork({ ...dep, puan: { iste: async () => {}, projeKutusu: async () => '' }, gorev: registerGorev({ ...dep, noTimer: true }) });
 let decided = null;
 const ctx = (role, id = 1, extra = {}) => ({ user: { id, agency_id: 1, role, name: 'X' }, url: new URL('http://x/?' + (extra.qs || '')), body: extra.body || {} });
 const run = async (key, c, p = {}) => { out = null; await routes[key](c, {}, p); return out; };
