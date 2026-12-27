@@ -23,4 +23,6 @@ yaz.length = 0; for (const b of [{ sure: 'çok', gun: '2026-12-01' }, { sure: '9
 await R['POST /gorev/:id/sure'](ctx('staff', { sure: '1:30', gun: '2026-12-01' }), {}, { id: '7' }); assert.deepEqual(yaz[0][1], [1, 7, 3, 5, '2026-12-01', 90]);
 // görev bitince sayaç durur, başka olayda durmaz
 yaz.length = 0; acik = [{ id: 41, basla: Date.now() - 60e3 }]; await sure.onAudit(ctx('staff'), 'task.status', { id: 7, status: 'yapiliyor' }); assert.equal(yaz.length, 0); await sure.onAudit(ctx('staff'), 'task.status', { id: 7, status: 'bitti' }); assert.equal(yaz[0][1][1], 41);
+// durdurulmayan sayaç 12 saatle yazılır, kârlılığa girer
+yaz.length = 0; acik = [{ id: 42, basla: Date.now() - 20 * 3600e3 }]; await sure.unutulan(); assert.deepEqual(yaz[0][1], [EN_UZUN, 42]);
 console.log('ok sure');

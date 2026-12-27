@@ -49,9 +49,9 @@ export function createMotor({ one, all, q, withTx, HttpError, env = process.env,
       all(`SELECT c.name ad, sum(u.cost)::float8 t, count(*)::int n FROM ai_usage u JOIN clients c ON c.id=u.client_id WHERE u.agency_id=$1 AND u.${AY} GROUP BY 1 ORDER BY 2 DESC LIMIT 10`, [a])]);
     return { sinir: s, harcanan: r.t, adet: r.n, tur, musteri, oran: s ? r.t / s : 1 };
   }
-  // En kötü durum maliyetini ayırır; aynı ajansın istekleri sıraya girer, iki iş sınırı birlikte aşamaz.
+  // En kötü durum maliyetini (Claude zaman aşımı + yedek motor) ayırır; aynı ajansın istekleri sıraya girer, iki iş sınırı birlikte aşamaz.
   async function ayir({ agencyId, userId = null, clientId = null, kind, model, metin, maxTokens }) {
-    const tutar = tahmin(model, metin, maxTokens); const s = await sinir(agencyId);
+    const tutar = tahmin(model, metin, maxTokens) + (anahtar().openai ? tahmin(YEDEK, metin, maxTokens) : 0); const s = await sinir(agencyId);
     return withTx(async (tq) => {
       await tq('SELECT pg_advisory_xact_lock(4801, $1)', [agencyId]);
       const r = (await tq(`SELECT COALESCE(sum(cost),0)::float8 t, count(*) FILTER (WHERE user_id=$2 AND ${GUN})::int n FROM ai_usage WHERE agency_id=$1 AND ${AY}`, [agencyId, userId])).rows[0];
@@ -74,8 +74,10 @@ export function createMotor({ one, all, q, withTx, HttpError, env = process.env,
       try { r = await openaiCall({ system, prompt: yedekPrompt, maxTokens, key: k.openai, fetchImpl }); r.yedek = true; }
       catch (e2) { await kapat(id, { model: YEDEK, cost: ek + (belirsiz(e2) ? tahmin(YEDEK, system + yedekPrompt, maxTokens) : 0), ok: false }); throw e2; }
     }
-    const ok = r.stop !== 'refusal' && r.stop !== 'max_tokens' && !!r.text.trim();
-    await kapat(id, { ...r, ok, cost: ek + maliyet(r.model, r.in, r.out) });
+    const kesik = !r.stop; // akış son bilgisi gelmeden koptu: yanıt yarım, ücreti bilinmiyor
+    const ok = r.stop === 'end_turn' && !!r.text.trim();
+    await kapat(id, { ...r, ok, cost: ek + (kesik ? tahmin(model, system + prompt, maxTokens) : maliyet(r.model, r.in, r.out)) });
+    if (kesik) throw new Error('Yapay zekânın yanıtı yarıda kesildi; yeniden deneyin.');
     if (r.stop === 'refusal') throw new Error('Yapay zekâ bu isteği güvenlik kuralları nedeniyle yanıtlamadı; metni sadeleştirip yeniden deneyin.');
     if (r.stop === 'max_tokens') throw new Error('Yanıt çok uzun olduğu için yarım kaldı; isteği daraltıp yeniden deneyin.');
     if (!ok) throw new Error('Yapay zekâ boş yanıt verdi; yeniden deneyin.');
