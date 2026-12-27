@@ -52,8 +52,8 @@ export function buildActions(d, { admin, now = Date.now() }) {
     const today = k.due_date && new Date(k.due_date).toDateString() === new Date(now).toDateString();
     const ready = !!k.ready_at && k.stage_no != null; // akış bu aşamayı açtı: sıra bu kişide
     out.push({ score: late ? 75 : today ? 65 : ready ? 70 : 40, tone: late ? 'bad' : today || ready ? 'warn' : '', tag: late ? 'Görev · gecikti' : ready ? 'Sıra sende · aşama' : today ? 'Görev · bugün' : 'Görev',
-      meta: t`${k.client} · ${k.project}`, title: k.title, body: ready ? 'Önceki aşama bitti, iş sende. Bitince "Bitti" yap; sistem sıradaki aşamayı açar ve sorumlusuna haber verir.' : '',
-      actions: [['Görevi aç', `/gorev/${k.id}`, 'pri'], ['Projeye git', `/projeler/${k.project_id}`, 'sec']] });
+      meta: [...new Set([k.client, k.project || k.ref_label])].filter(Boolean).join(' · ') || 'Projesiz görev', title: k.title, body: ready ? 'Önceki aşama bitti, iş sende. Bitince "Bitti" yap; sistem sıradaki aşamayı açar ve sorumlusuna haber verir.' : '',
+      actions: [['Görevi aç', `/gorev/${k.id}`, 'pri'], ...(k.project_id ? [['Projeye git', `/projeler/${k.project_id}`, 'sec']] : [])] });
   }
   for (const a of d.approvals || []) {
     const n = daysSince(a.created_at, now); const link = wa(a.phone, `Merhaba, "${a.title}" onayınızı bekliyor. Portalınızdan bakabilirsiniz.`);
@@ -110,7 +110,7 @@ export function registerToday({ all, one, h, layout, need, STAFF, extraActions, 
     const [calls, rems, due] = await Promise.all([
       all(`SELECT id, name, contact_name, call_at FROM clients WHERE agency_id=$1 AND call_at::date = CURRENT_DATE ORDER BY call_at`, [a]).catch(() => []),
       all(`SELECT r.id, r.title, r.due_at, r.task_id FROM reminders r WHERE r.agency_id=$1 AND r.status='aktif' AND r.due_at::date = CURRENT_DATE ORDER BY r.due_at`, [a]).catch(() => []),
-      all(`SELECT t.id, t.title, p.name project FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.agency_id=$1 AND t.assignee_id=$2 AND t.status<>'bitti' AND t.due_date = CURRENT_DATE ORDER BY t.id LIMIT 6`, [a, uid]).catch(() => []),
+      all(`SELECT t.id, t.title, to_char(t.due_time,'HH24:MI') due_h, COALESCE(p.name, t.ref_label) project FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.agency_id=$1 AND (t.assignee_id=$2 OR EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$2 AND x.rol='sorumlu')) AND t.status<>'bitti' AND t.due_date = CURRENT_DATE ORDER BY t.due_time NULLS LAST, t.id LIMIT 6`, [a, uid]).catch(() => []),
     ]);
     const tm = (d) => new Date(d).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
     const now = Date.now(); const items = [];
@@ -118,7 +118,7 @@ export function registerToday({ all, one, h, layout, need, STAFF, extraActions, 
     for (const r of rems) items.push({ at: +new Date(r.due_at), time: tm(r.due_at), title: r.title, sub: 'Hatırlatma', href: r.task_id ? `/gorev/${r.task_id}` : '/gorevler' });
     items.sort((x, y) => x.at - y.at);
     const next = items.find(x => x.at >= now - 30 * 60000); if (next) next.cur = true;
-    for (const k of due) items.push({ at: Infinity, time: lang() === 'en' ? 'Today' : 'Gün içi', title: k.title, sub: t`Teslim bugün · ${k.project}`, href: `/gorev/${k.id}` });
+    for (const k of due) items.push({ at: Infinity, time: k.due_h || (lang() === 'en' ? 'Today' : 'Gün içi'), title: k.title, sub: k.project ? t`Teslim bugün · ${k.project}` : 'Teslim bugün', href: `/gorev/${k.id}` });
     return items.slice(0, 8);
   }
   return async function todayPage(ctx, res, send) {
@@ -126,8 +126,8 @@ export function registerToday({ all, one, h, layout, need, STAFF, extraActions, 
     const period = new Date().toISOString().slice(0, 7);
     const [sites, tasks, approvals, clients, overdue, notified, draftQuotes, draftInvoices, md, done] = await Promise.all([
       all(`SELECT s.*, c.name client FROM sites s LEFT JOIN clients c ON c.id=s.client_id WHERE s.agency_id=$1`, [a]),
-      all(`SELECT t.*, p.name project, c.name client FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id
-        WHERE t.agency_id=$1 AND t.assignee_id=$2 AND t.status<>'bitti' ORDER BY t.due_date NULLS LAST LIMIT 20`, [a, ctx.user.id]),
+      all(`SELECT t.*, p.name project, c.name client FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN clients c ON c.id=COALESCE(p.client_id, t.client_id)
+        WHERE t.agency_id=$1 AND (t.assignee_id=$2 OR EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$2 AND x.rol='sorumlu')) AND t.status<>'bitti' ORDER BY t.due_date NULLS LAST LIMIT 20`, [a, ctx.user.id]),
       all(`SELECT ap.*, c.name client, c.phone FROM approvals ap JOIN clients c ON c.id=ap.client_id WHERE ap.agency_id=$1 AND ap.status='bekliyor' ORDER BY ap.created_at LIMIT 20`, [a]),
       all(`SELECT id, name FROM clients WHERE agency_id=$1 AND status='active'`, [a]),
       admin ? all(`SELECT i.*, c.name client, c.phone FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.agency_id=$1 AND i.status='gonderildi' AND i.client_notified_at IS NULL AND i.due_date < CURRENT_DATE ORDER BY i.due_date`, [a]) : [],

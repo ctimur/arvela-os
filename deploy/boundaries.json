@@ -6,6 +6,7 @@
   ".line{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line2);text-decoration:none;color:var(--ink)}.line:first-of-type{border-top:0}.line:hover strong{color:var(--acc-t)}",
   "table.rs tr:first-child{display:none}table.rs tr{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}",
   "  const staffish = u && (u.role === 'admin' || u.role === 'staff');",
+  "<nav class=\"tb-crumb\" aria-label=\"Sayfa yolu\">${crumbHtml}</nav><span class=\"tb-sp\"></span>${staffish ? `<a class=\"tb-search\" href=\"/ara\" data-cmdk>${svg('search')}<span>Ara ya da komut yaz…</span><kbd>⌘K</kbd></a><a class=\"icon-btn tb-s2\" href=\"/ara\" data-cmdk aria-label=\"Ara\">${svg('search')}</a>` : ''}${u.role !== 'client' ? `<a class=\"icon-btn bell\" href=\"/bildirimler\" aria-label=\"Bildirimler${ctx.unread ? ` (${ctx.unread} okunmamış)` : ''}\">${svg('bell')}${ctx.unread ? `<span class=\"bdg\">${ctx.unread > 99 ? '99+' : ctx.unread}</span>` : ''}</a>` : ''}${infoBtn}${darkOk ? modeBtn : ''}${newMenu}</header>` : '';",
   "  const cur = lang(); const back = ctx.url ? ctx.url.pathname + ctx.url.search : '/';",
   "  if (!ctx.user) return redirect(res, (await usersExist()) ? '/giris' : '/kurulum');",
   "<label>Not<textarea name=\"notes\" rows=\"2\"></textarea></label><div><button class=\"gold\">Kaydet</button></div></form></details>",
@@ -46,7 +47,7 @@
  "ext-work.js": [
   "inp.addEventListener('keydown',function(e){var v=vis();if(e.key==='ArrowDown'){sel=Math.min(sel+1,v.length-1);mark();e.preventDefault();}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);mark();e.preventDefault();}else if(e.key==='Enter'&&v.length&&(inp.value.trim()===''||v.length<links.length)){e.preventDefault();location.href=v[sel].getAttribute('href');}});",
   "  // Görev durumu için tek dokunuşluk düğmeler (seçili olan vurgulu)",
-  "        ORDER BY t.stage_no NULLS LAST, (t.priority='yuksek') DESC, t.due_date NULLS LAST, t.id`, [p.id]),",
+  "    const c = await one('SELECT id FROM clients WHERE id=$1 AND agency_id=$2', [int(b.client_id), ctx.user.agency_id]);",
   "<div class=\"act-btns\"><nav class=\"viewseg\" aria-label=\"Görünüm\">${vlink('liste', 'Liste')}${vlink('pano', 'Pano')}${vlink('tablo', 'Tablo')}</nav><a class=\"btn gold\" href=\"#yeni-gorev\" data-open=\"yeni-gorev\">+ Görev</a></div></div>",
   "    await audit(ctx, 'project.delete', { id: p.id, name: p.name }); redirect(res, `/musteriler/${p.client_id}`);",
   "      : descView(t.description);",
@@ -66,7 +67,8 @@
   "\"Tüm aşamalar bitti\": \"All stages done\",",
   "\"Henüz sonuç yok.\": \"No result yet.\",",
   "\"Durumu tek dokunuşla değiştirin. \\\"Bitti\\\" dediğinizde akıştaki sıradaki aşama açılır ve sorumlusuna haber gider.\": \"Change the status with one tap. When you mark it \\\"Done\\\", the next stage opens and its owner is notified.\",",
-  "\"Alan etiketleri\": \"Field labels\","
+  "\"Alan etiketleri\": \"Field labels\",",
+  "\"Sırası gelmeyenler\": \"Not up yet\","
  ],
  "ext-sync.js": [],
  "ext-automation.js": [
@@ -125,6 +127,7 @@
  ],
  "ext-guide.js": [
   "    ['Bir aşama \"Bitti\" olunca sıradaki açılır ve sorumlusuna bildirim gider. Müşteri kararı aşamasında onay isteği kendiliğinden müşteriye gider; onaylanınca akış ilerler, düzeltme istenirse önceki aşama müşterinin notuyla yeniden açılır. Son aşama bitince proje \"Onayda\" olur.', 'When a stage is \"Done\" the next one opens and its owner is notified. At a client-decision stage an approval request goes to the client automatically; approval moves the flow on, a revision request reopens the previous stage with the client\\'s note. When the last stage is done the project moves to \"In approval\".']),",
+  "    ['Müşteri portaldan karar verir. Kararı telefonda ya da WhatsApp\\'ta aldıysanız onayı açıp \"Müşteri onayladı\" ya da \"Düzeltme istedi\" ile işleyin; bağlı aşama buna göre ilerler.', 'Clients decide in the portal. If you got the decision by phone or WhatsApp, open the approval and record it; the linked stage moves on accordingly.']),",
   "  P(/^\\/faturalar$/, ['Faturalar ve ödeme durumları. Aylık hizmetlerin faturaları tek tuşla açılır.', 'Invoices and payment status. Monthly service invoices are created in one click.'],",
   "  'Ayrıntılar': ['Görevin tanımı, sorumlusu ve tarihi. Durumu \"Bitti\" yapmak akışı ilerletir.', 'The task definition, owner and date. Setting it to \"Done\" moves the flow on.'],",
   "const esc = (s) => String(s).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));"

@@ -20,12 +20,12 @@ const hook = { id: 1, agency_id: 1, name: 'n8n', url, secret: 's3cret', events: 
 const apiKey = { id: 9, agency_id: 1, name: 'n8n', prefix, key_hash: hashKey(key), scopes: ['is', 'yaz'] };
 const writes = [];
 const task = { id: 5, title: 'Banner', status: 'yapilacak', project: 'Kasım', client: 'C21', url: 'https://os.arveladigital.com/gorev/5' };
-const all = async (sql) => sql.includes('FROM webhooks WHERE agency_id') ? [hook] : sql.includes('FROM tasks t JOIN projects') ? [task] : [];
+const all = async (sql) => sql.includes('FROM webhooks WHERE agency_id') ? [hook] : sql.includes('FROM tasks t LEFT JOIN projects') ? [task] : [];
 const one = async (sql, args) => {
   if (sql.includes('FROM webhooks WHERE agency_id=$1 AND active LIMIT 1')) return { '?column?': 1 };
   if (sql.startsWith('INSERT INTO webhook_deliveries')) return { id: 77 };
   if (sql.includes('FROM api_keys WHERE prefix')) return args[0] === prefix ? apiKey : null;
-  if (sql.includes('FROM tasks t JOIN projects')) return task;
+  if (sql.includes('FROM tasks t LEFT JOIN projects')) return task;
   if (sql.includes('FROM projects WHERE id=$1 AND agency_id')) return { id: 2 };
   if (sql.includes('SELECT id FROM tasks WHERE id=$1 AND agency_id')) return { id: 5 };
   if (sql.startsWith('INSERT INTO tasks')) return { id: 6 };

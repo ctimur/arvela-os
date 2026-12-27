@@ -106,9 +106,9 @@ export function registerSuggest(d) {
   }
 
   async function taskOf(ctx, id) {
-    const t = await one('SELECT t.*, p.client_id FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=$1 AND t.agency_id=$2', [id, ctx.user.agency_id]);
+    const t = await one('SELECT t.*, COALESCE(p.client_id, t.client_id) client_id, EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$3 AND x.rol=\'sorumlu\') ortak FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.id=$1 AND t.agency_id=$2', [id, ctx.user.agency_id, ctx.user.id]);
     if (!t) throw new HttpError(404, 'Görev bulunamadı.');
-    if (ctx.user.role === 'freelancer' && t.assignee_id !== ctx.user.id) throw new HttpError(403, 'Bu görev size atanmamış.');
+    if (ctx.user.role === 'freelancer' && t.assignee_id !== ctx.user.id && !t.ortak) throw new HttpError(403, 'Bu görev size atanmamış.');
     return t;
   }
 

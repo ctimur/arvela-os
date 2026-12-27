@@ -9,20 +9,25 @@ import { registerFreelance, migrateFreelance, packageActions } from './ext-freel
 import { registerRetention, migrateRetention } from './ext-retention.js';
 import { registerSettings, loadThemes, currentThemeCss, currentTheme, themeOpts } from './ext-settings.js';
 import { splitRecord } from './ext-settings.js';
-import { registerUfuk, ufukChrome, ufukBand, ufukGiris, ufukPortal, basliktanSonra } from './ext-ufuk.js';
+import { registerUfuk, ufukChrome, ufukBand, ufukGiris, ufukPortal } from './ext-ufuk.js';
 import { registerPlaybooks, migratePlaybooks } from './ext-playbooks.js';
 import { registerFlow, migrateFlow } from './ext-flow.js';
-import { applyGuide, findPage } from './ext-guide.js';
+import { applyGuide, basliktanSonra, findPage } from './ext-guide.js';
+import { REHBER_CSS, neyKapali } from './ext-rehber.js';
+import { BOYUT, BOYUT_CSS, boyutOf } from './boyut.js';
 import { registerIcons, ICON_LINKS } from './ext-icons.js';
 import { registerAi, migrateAi } from './ext-ai.js';
 import { registerSuggest, migrateSuggest } from './ext-suggest.js';
 import { registerOps, migrateOps } from './ext-ops.js';
 import { registerNotify, migrateNotify } from './ext-notify.js';
 import { registerDecisions, migrateDecisions, parseMultipart, decisionForm, parseRequest, BODY_MAX } from './ext-decisions.js';
+import { registerGorev, migrateGorev } from './ext-gorev.js';
+import { GOREV_CSS } from './gorev-ui.js';
+import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.41.1';
+const VERSION = '0.42.1';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -257,10 +262,7 @@ dl.kv dt{color:var(--stone2);font-size:13px}dl.kv dd{margin:0}
 .info-btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
 .info-btn span{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--sand);font:600 12px/1 Georgia,serif;font-style:italic}
 .info-on .info-btn{background:var(--btn);color:var(--btn-t);border-color:var(--btn)}.info-on .info-btn span{background:var(--gold);color:var(--ink)}
-.info-bar{display:flex;justify-content:flex-end;margin-bottom:-8px}
-.guide{display:none;grid-template-columns:1fr 1fr;gap:16px 28px;background:var(--sand);border-radius:16px;padding:16px 20px;font-size:14px;line-height:1.55}.guide p{margin:0}.guide .eyebrow{margin-bottom:4px}
-.info-on .guide{display:grid}.g-hint{display:none}.info-on .g-hint{display:block}.more-info{display:none}.info-on .more-info{display:revert}
-@media (max-width:700px){.guide{grid-template-columns:1fr}}
+.g-hint{display:none}.info-on .g-hint{display:block}.more-info{display:none}.info-on .more-info{display:revert}
 .nav-group{margin:10px 14px 2px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6E7682}.side nav .nav-group:first-child{margin-top:0}
 .g-hint{margin:2px 0 8px;color:var(--stone2);font-size:13px;line-height:1.5}
 .flowbar{background:var(--surf);border:1px solid var(--champ);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}.flowbar h2{margin:0;font-size:20px}.flowbar p{margin:0}.flowbar.small{padding:14px 18px}
@@ -277,6 +279,7 @@ dl.kv dt{color:var(--stone2);font-size:13px}dl.kv dd{margin:0}
 @media (max-width:1100px){.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:900px){.two,.two.wide-first{grid-template-columns:1fr}}
 @media (max-width:700px){
+.two>*,.row>label,.stack>*{min-width:0}label.wide{flex-basis:100%}select,input[type=file]{max-width:100%}
 .kanban{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 6px;gap:12px}.kcol{flex:0 0 82%;scroll-snap-align:start}
 table.rs,table.rs tbody,table.rs tr,table.rs td{display:block;width:100%}table.rs{border:0;background:transparent}
 table.rs tr:first-child{display:none}table.rs tr{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
@@ -364,28 +367,31 @@ function layout(ctx, title, body, active = '') {
   if (inspM) body = body.replace(inspM[0], '');
   const path = ctx.url?.pathname || '';
   const guided = u && findPage(path);
-  let main = u ? applyGuide(body, { path, lang: lang(), M1: lang() === 'en' ? M1 : '', M2: lang() === 'en' ? M2 : '', btn: false }) : body;
-  let insp = inspM ? inspM[0] : '';
-  if (insp) { const gm = /<section class="guide"[\s\S]*?<\/section>/.exec(main); if (gm) { main = main.replace(gm[0], ''); insp = insp.replace(/^(<aside class="insp"[^>]*>)/, '$1' + gm[0].replace('class="guide"', 'class="guide in-insp"')); } }
+  let main = u ? applyGuide(body, { path, lang: lang(), M1: lang() === 'en' ? M1 : '', M2: lang() === 'en' ? M2 : '', rol: u.role, kapali: neyKapali(cookies.ney, path) }) : body;
+  const insp = inspM ? inspM[0] : '';
   const crumbHtml = `${crumbM ? `<span class="tb-path">${crumbM[1]}</span><span class="tb-sep" aria-hidden="true">›</span>` : ''}<b class="tb-title">${h(title)}</b>`;
-  const NEW = staffish ? [['/satis#yeni-aday', 'Aday'], ['/projeler#yeni-proje', 'Proje'], ['/paketler#yeni-paket', 'İş paketi'], ...(u.role === 'admin' ? [['/teklifler#yeni-teklif', 'Teklif'], ['/faturalar', 'Fatura']] : [])] : [];
-  const newMenu = NEW.length ? `<details class="tb-new"><summary class="btn">+ <span>Yeni</span></summary><div class="tb-menu" role="menu">${NEW.map(([href, t]) => `<a role="menuitem" href="${href}">${t}</a>`).join('')}</div></details>` : '';
-  const infoBtn = guided ? `<button type="button" class="info-btn" data-info aria-pressed="false" aria-controls="sayfa-bilgi"><span aria-hidden="true">i</span><b>Ayrıntılar</b></button>` : '';
+  const NEW = staffish ? [['/gorevler/yeni', 'Görev'], ['/satis#yeni-aday', 'Aday'], ['/projeler#yeni-proje', 'Proje'], ['/paketler#yeni-paket', 'İş paketi'], ...(u.role === 'admin' ? [['/teklifler#yeni-teklif', 'Teklif'], ['/faturalar', 'Fatura']] : [])] : [];
+  const gorevYol = `/gorevler/yeni?yol=${encodeURIComponent(path)}`;
+  const newMenu = NEW.length ? `<a class="btn ghost tb-gorev" href="${gorevYol}" data-gorev title="Ctrl + G">✅ <span>Görev ekle</span></a><details class="tb-new"><summary class="btn">+ <span>Yeni</span></summary><div class="tb-menu" role="menu">${NEW.map(([href, t], i) => `<a role="menuitem" href="${i ? href : gorevYol}"${i ? '' : ' data-gorev'}>${t}</a>`).join('')}</div></details>` : '';
+  const infoBtn = guided ? `<button type="button" class="info-btn" data-info aria-pressed="false" aria-controls="icerik"><span aria-hidden="true">i</span><b>Ayrıntılar</b></button>` : '';
+  const boyut = boyutOf(u, themeId);
+  const boyutSec = u ? `<form class="lang dark boyut" method="post" action="/boyut" aria-label="Yazı ve boşluk">${csrfField(ctx)}<input type="hidden" name="back" value="${escHtml(back)}">${Object.entries(BOYUT).map(([k, v]) => `<button name="boyut" value="${k}"${k === boyut ? ' aria-pressed="true" class="on"' : ''}>${v}</button>`).join('')}</form>` : '';
   let top = u ? `<header class="topbar"><button type="button" class="icon-btn menu-btn" data-menu aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">${svg('menu')}</button><a class="brand tb-brand" href="/">Arvela<span>OS</span></a>
 <nav class="tb-crumb" aria-label="Sayfa yolu">${crumbHtml}</nav><span class="tb-sp"></span>${staffish ? `<a class="tb-search" href="/ara" data-cmdk>${svg('search')}<span>Ara ya da komut yaz…</span><kbd>⌘K</kbd></a><a class="icon-btn tb-s2" href="/ara" data-cmdk aria-label="Ara">${svg('search')}</a>` : ''}${u.role !== 'client' ? `<a class="icon-btn bell" href="/bildirimler" aria-label="Bildirimler${ctx.unread ? ` (${ctx.unread} okunmamış)` : ''}">${svg('bell')}${ctx.unread ? `<span class="bdg">${ctx.unread > 99 ? '99+' : ctx.unread}</span>` : ''}</a>` : ''}${infoBtn}${darkOk ? modeBtn : ''}${newMenu}</header>` : '';
   let side = u ? `<aside class="side" id="menu" aria-label="Ana menü"><div class="side-top"><a class="brand" href="/">Arvela<span>OS</span></a><button type="button" class="icon-btn side-x" data-menu-close aria-label="Menüyü kapat">${svg('close')}</button></div>
-<nav aria-label="Ana menü" class="side-nav">${renderNav(u, active, closed)}</nav><div class="who"><span><strong>${h(u.name)}</strong><br>${h(ROLE[u.role])}</span><div class="who-row">${out}${langSwitch(ctx, 'dark')}${darkOk ? modeBtn : ''}</div></div></aside><div class="scrim" data-menu-close aria-hidden="true"></div>` : '';
+<nav aria-label="Ana menü" class="side-nav">${renderNav(u, active, closed)}</nav><div class="who"><span><strong>${h(u.name)}</strong><br>${h(ROLE[u.role])}</span><div class="who-row">${boyutSec}${out}${langSwitch(ctx, 'dark')}${darkOk ? modeBtn : ''}</div></div></aside><div class="scrim" data-menu-close aria-hidden="true"></div>` : '';
   let sky = '';
-  if (u && themeId === 'ufuk') { const c = ufukChrome({ ctx, active, svg, out, langSwitch: langSwitch(ctx, 'dark'), newMenu, infoBtn, crumb: crumbM?.[1], rol: h(ROLE[u.role]) }); top = c.top; side = c.side; sky = c.sky; main = c.pre + basliktanSonra(main, ctx.band); }
-  return `<!doctype html><html lang="tr" data-mode="${mode}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
+  if (ctx.sayfaGorev) main += ctx.sayfaGorev;
+  if (u && themeId === 'ufuk') { const c = ufukChrome({ ctx, active, svg, out, langSwitch: langSwitch(ctx, 'dark'), boyut: boyutSec, newMenu, infoBtn, crumb: crumbM?.[1], rol: h(ROLE[u.role]) }); top = c.top; side = c.side; sky = c.sky; main = c.pre + basliktanSonra(main, ctx.band); }
+  return `<!doctype html><html lang="tr" data-mode="${mode}"${u ? ` data-boyut="${boyut}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
 <title>${h(title)} · Arvela OS</title>${ICON_LINKS}<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${pageTheme.css}${darkOk ? DARK_CSS : ''}</style></head><body${cookies.ayrinti === '1' ? ' class="info-on"' : ''}><a class="skip" href="#icerik">İçeriğe geç</a>${pageTheme.banner}
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${u && u.role !== 'client' ? GOREV_CSS : ''}${u ? REHBER_CSS : ''}${pageTheme.css}${darkOk ? DARK_CSS : ''}${u ? BOYUT_CSS : ''}</style></head><body${cookies.ayrinti === '1' ? ' class="info-on"' : ''}><a class="skip" href="#icerik">İçeriğe geç</a>${pageTheme.banner}
 ${side}<div class="shell${u ? '' : ' bare'}">${sky}${top}
 <main id="icerik" class="${insp ? 'has-insp' : ''}"><div class="page-main">${flash}${main}</div>${insp}</main></div>${staffish ? cmdk(u) : ''}<script src="/app.js?v=${VERSION}" defer></script></body></html>`;
 }
 const cmdk = (u) => {
-  const items = [['/satis#yeni-aday', 'Yeni aday', 'A'], ['/paketler#yeni-paket', 'Yeni iş paketi', ''], ...(u.role === 'admin' ? [['/teklifler#yeni-teklif', 'Yeni teklif', 'T']] : []),
-    ['/panel', 'Bugün', 'G B'], ['/satis', 'Satış hattı', 'G S'], ['/musteriler', 'Müşteriler', 'G M'], ['/gorevler', 'Görevlerim', 'G G'], ['/onaylar', 'Müşteri kararları', ''], ['/projeler', 'Projeler', ''],
+  const items = [['/gorevler/yeni', 'Yeni görev', 'Ctrl G'], ['/satis#yeni-aday', 'Yeni aday', 'A'], ['/paketler#yeni-paket', 'Yeni iş paketi', ''], ...(u.role === 'admin' ? [['/teklifler#yeni-teklif', 'Yeni teklif', 'T']] : []),
+    ['/panel', 'Bugün', 'G B'], ['/satis', 'Satış hattı', 'G S'], ['/musteriler', 'Müşteriler', 'G M'], ['/gorevler', 'Görevler', 'G G'], ['/onaylar', 'Müşteri kararları', ''], ['/projeler', 'Projeler', ''],
     ['/paketler', 'İş paketleri', ''], ['/siteler', 'Siteler', ''], ...(u.role === 'admin' ? [['/faturalar', 'Faturalar', ''], ['/odemeler', 'Freelancer ödemeleri', '']] : [])];
   return `<dialog class="cmdk" id="cmdk" aria-label="Komut paleti"><form method="get" action="/ara" role="search"><input type="search" name="q" placeholder="Ara ya da komut seç…" aria-label="Ara ya da komut seç" autocomplete="off"></form><nav>${items.map(([href, t, k]) => `<a href="${href}">${t}${k ? `<span>${k}</span>` : ''}</a>`).join('')}</nav><p class="hint">Enter: aç ya da ara · Esc: kapat · ⌘K / Ctrl+K: her yerden aç</p></dialog>`;
 };
@@ -411,8 +417,8 @@ function parseCookies(req) {
   }
   return out;
 }
-// Dosya yüklemesi yalnız karar formlarında kabul edilir (multipart/form-data, en çok ~26 MB).
-const MULTIPART_PATHS = /^\/(karar\/[^/]+\/onay|portal\/onay|onaylar)\/\d+(\/karar)?$/;
+// Dosya yüklemesi yalnız karar ve görev formlarında kabul edilir (multipart/form-data, en çok ~26 MB).
+const MULTIPART_PATHS = /^\/(karar\/[^/]+\/onay|portal\/onay|onaylar)\/\d+(\/karar)?$|^\/gorevler\/yeni$|^\/gorev\/\d+\/dosya$/;
 function readMultipart(req) {
   return new Promise((resolve, reject) => {
     const chunks = []; let n = 0;
@@ -541,6 +547,12 @@ route('POST', '/mod', async (ctx, res) => {
   const m = ['acik', 'koyu', 'sistem'].includes(ctx.body.mod) ? ctx.body.mod : 'sistem';
   const back = String(ctx.body.back || '/');
   redirect(res, back.startsWith('/') && !back.startsWith('//') ? back : '/', { 'Set-Cookie': `mod=${m}; Path=/; SameSite=Lax; Max-Age=31536000${COOKIE_SECURE ? '; Secure' : ''}` });
+});
+// Yazı ve boşluk: kişisel tercih, yalnız bu hesabın ekranlarını etkiler
+route('POST', '/boyut', async (ctx, res) => {
+  need(ctx, 'admin', 'staff', 'freelancer', 'client');
+  if (BOYUT[ctx.body.boyut]) await q('UPDATE users SET boyut=$1 WHERE id=$2', [ctx.body.boyut, ctx.user.id]);
+  redirect(res, guvenliYol(ctx.body.back, '/'));
 });
 route('POST', '/cikis', async (ctx, res) => {
   if (ctx.session) await q('DELETE FROM sessions WHERE id=$1', [ctx.session.id]);
@@ -800,6 +812,7 @@ const server = http.createServer(async (req, res) => {
       if (r.method !== req.method) continue;
       const m = url.pathname.match(r.re); if (!m) continue;
       if (req.method === 'GET' && ctx.user && themeOpts(ctx).id === 'ufuk') ctx.band = await ufukBand(ctx).catch((e) => { console.error('ufuk bandı', e); return ''; });
+      if (req.method === 'GET' && ctx.user) ctx.sayfaGorev = await gorev.sayfaGorevleri(ctx).catch((e) => { console.error('sayfa görevleri', e); return ''; });
       const params = Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]]));
       return await r.fn(ctx, res, params);
     }
@@ -856,7 +869,8 @@ flow = registerFlow({ route, all, one, q, need, h, badge, fmtDate, csrfField, Ht
 registerIcons({ route });
 registerUfuk({ route, all, h, fmtMoney });
 const playbooks = registerPlaybooks({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate });
+const gorev = registerGorev({ route, all, one, q, need, layout, h, badge, csrfField, audit, HttpError, int, nn, opts, ROLE, TK_ST, STAFF, redirect, send, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false), APP_URL: process.env.APP_URL });
 registerWork({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra: async (ctx, pr) => (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
-  taskExtra: async (ctx, tk) => (await flow.taskCard(ctx, tk)) + (await ai.taskCard(ctx, tk)) + (await suggest.taskCards(ctx, tk)), decisions });
+  taskExtra: async (ctx, tk) => (await flow.taskCard(ctx, tk)) + (await ai.taskCard(ctx, tk)) + (await suggest.taskCards(ctx, tk)), decisions, gorev });
 
-migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });
+migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });

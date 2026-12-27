@@ -2,7 +2,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { THEMES, themeCss, DEFAULT_THEME } from '../app/themes.js';
 import { navGroups } from '../app/ext-look.js';
-import { ufukNav, basliktanSonra, fotoSec, DURAK, durakNo, egri, alanGrafik, ufukBand, registerUfuk } from '../app/ext-ufuk.js';
+import { ufukNav, fotoSec, DURAK, durakNo, egri, alanGrafik, ufukBand, registerUfuk } from '../app/ext-ufuk.js';
+import { basliktanSonra } from '../app/ext-guide.js';
 
 // tema kaydı: koyu, varsayılan değil, CSS dengeli, animasyon azaltılabilir
 assert.ok(THEMES.ufuk && THEMES.ufuk.dark === 'hep', 'Ufuk kayıtlı, hep koyu'); assert.equal(DEFAULT_THEME, 'atlas', 'Atlas varsayılan kalır');
@@ -19,10 +20,10 @@ const yollar = (n) => n.flatMap(b => b.alt.map(([href]) => href));
   assert.ok(!yollar(ufukNav({ role: 'staff' })).includes('/faturalar'), 'çalışan faturaları görmez');
   assert.deepEqual(yollar(ufukNav({ role: 'freelancer' })), ['/paketler', '/gorevler']); assert.ok(yollar(ufukNav({ role: 'client' })).every(x => x.startsWith('/portal')), 'müşteri yalnız portalı görür'); assert.deepEqual(ufukNav(null), []); }
 
-// bant başlığın ve açıklamasının arkasına girer; rehber bölümü atlanır
+// bant başlığın ve açıklamasının arkasına girer; rehber bölümü bandın üstünde kalır
 assert.equal(basliktanSonra('<h1>A</h1><p class="muted">b</p><i>c</i>', '#'), '<h1>A</h1><p class="muted">b</p>#<i>c</i>');
 assert.equal(basliktanSonra('\n<div class="page-head"><div><h1>A</h1></div></div><i>c</i>', '#'), '\n<div class="page-head"><div><h1>A</h1></div></div>#<i>c</i>');
-assert.equal(basliktanSonra('<section class="guide"><h2>x</h2></section><h1>A</h1>', '#'), '<section class="guide"><h2>x</h2></section><h1>A</h1>#');
+assert.equal(basliktanSonra('<h1>A</h1><details class="ney"><p>x</p></details><i>c</i>', '#'), '<h1>A</h1><details class="ney"><p>x</p></details>#<i>c</i>');
 assert.equal(basliktanSonra('<p>x</p>', '#'), '#<p>x</p>'); assert.equal(basliktanSonra('<p>x</p>', ''), '<p>x</p>');
 
 // iş durağı

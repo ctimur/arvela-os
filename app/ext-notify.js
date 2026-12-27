@@ -1,6 +1,7 @@
 // Arvela OS — uygulama içi bildirimler. İşlem kaydından (audit) türetilir: kim neyi bilmeli?
 // Kural: işlemi yapan kişiye kendi işi için bildirim gitmez; aynı olay için aynı kişiye tekrar bildirim üretilmez.
 import { t } from './i18n.js';
+import { vade } from './gorev-kural.js';
 
 export async function migrateNotify({ q }) {
   await q(`CREATE TABLE IF NOT EXISTS notifications (id SERIAL PRIMARY KEY, agency_id INT NOT NULL, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -19,24 +20,37 @@ const clip = (s, n = 140) => { s = String(s || '').replace(/\s+/g, ' ').trim(); 
 export async function plan(action, detail, actorId, agencyId, { one, all }) {
   const d = detail || {}; const id = Number(d.id) || 0; const out = [];
   const admins = async () => (await all(`SELECT id FROM users WHERE agency_id=$1 AND role='admin' AND active`, [agencyId])).map(r => r.id);
-  const task = async (tid) => one(`SELECT t.id, t.title, t.assignee_id, t.project_id, p.name project FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.id=$1 AND t.agency_id=$2`, [tid, agencyId]);
+  const task = async (tid) => { const x = await one(`SELECT t.id, t.title, t.assignee_id, t.creator_id, t.project_id, COALESCE(p.name, t.ref_label, '') project, to_char(t.due_date,'YYYY-MM-DD') due_d, to_char(t.due_time,'HH24:MI') due_h,
+      (SELECT COALESCE(json_agg(json_build_object('id', k.user_id, 'rol', k.rol)), '[]') FROM task_people k WHERE k.task_id=t.id) kisiler FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.id=$1 AND t.agency_id=$2`, [tid, agencyId]);
+    if (!x) return null; const rol = (r) => (x.kisiler || []).filter(k => k.rol === r).map(k => k.id);
+    x.sorumlular = [...new Set([x.assignee_id, ...rol('sorumlu')].filter(Boolean))]; x.izleyenler = [...new Set([x.creator_id, ...rol('izleyen')].filter(Boolean))].filter(u => !x.sorumlular.includes(u)); return x; };
   const hour = new Date().toISOString().slice(0, 13);
   // Atama yalnız yeni görevde ya da sorumlu değiştiğinde; akışın kendi güncellemeleri ayrı bildirim üretir.
-  if (id && (action === 'task.create' || (action === 'task.update' && d.assignee))) {
-    const x = await task(id);
-    if (x?.assignee_id) out.push({ to: [x.assignee_id], kind: 'gorev', title: t`Size görev atandı: ${x.title}`, body: x.project, href: `/gorev/${x.id}`, ref: `assign:${x.id}:${x.assignee_id}` });
+  if (id && (action === 'task.create' || (action === 'task.update' && d.assignee) || (action === 'task.people' && d.yeni?.length))) {
+    const x = await task(id); const kime = !x ? [] : action === 'task.create' ? x.sorumlular : action === 'task.people' ? d.yeni.map(Number) : [x.assignee_id];
+    const son = x?.due_d ? ` · ${vade({ due_d: x.due_d, due_h: x.due_h }).yaz}` : '';
+    for (const u of kime.filter(Boolean)) out.push({ to: [u], kind: 'gorev', title: t`Size görev atandı: ${x.title}`, body: `${x.project || ''}${son}`.replace(/^ · /, ''), href: `/gorev/${x.id}`, ref: `assign:${x.id}:${u}` });
   }
   if (action === 'task.update' && id && (d.stage === 'ready' || d.stage === 'revision' || d.reminder)) {
     const x = await task(id);
-    if (x?.assignee_id) {
-      if (d.stage === 'ready') out.push({ to: [x.assignee_id], kind: 'sira', title: t`Sıra sende: ${x.title}`, body: x.project, href: `/gorev/${x.id}`, ref: `ready:${x.id}:${hour}` });
-      else if (d.stage === 'revision') out.push({ to: [x.assignee_id], kind: 'sira', title: t`Müşteri düzeltme istedi: ${x.title}`, body: x.project, href: `/gorev/${x.id}`, ref: `rev:${x.id}:${Date.now()}` });
-      else { const r = await one('SELECT title, sent_count FROM reminders WHERE id=$1', [Number(d.reminder)]); out.push({ to: [x.assignee_id], kind: 'gorev', title: t`Hatırlatma: ${r?.title || x.title}`, body: t`${x.title} · ${x.project}`, href: `/gorev/${x.id}#hatirlatmalar`, ref: `rem:${d.reminder}:${r?.sent_count ?? 0}` }); }
+    if (x?.sorumlular.length) {
+      if (d.stage === 'ready') out.push({ to: x.sorumlular, kind: 'sira', title: t`Sıra sende: ${x.title}`, body: x.project, href: `/gorev/${x.id}`, ref: `ready:${x.id}:${hour}` });
+      else if (d.stage === 'revision') out.push({ to: x.sorumlular, kind: 'sira', title: t`Müşteri düzeltme istedi: ${x.title}`, body: x.project, href: `/gorev/${x.id}`, ref: `rev:${x.id}:${Date.now()}` });
+      else { const r = await one('SELECT title, sent_count FROM reminders WHERE id=$1', [Number(d.reminder)]); out.push({ to: x.sorumlular, kind: 'gorev', title: t`Hatırlatma: ${r?.title || x.title}`, body: [x.title, x.project].filter(Boolean).join(' · '), href: `/gorev/${x.id}#hatirlatmalar`, ref: `rem:${d.reminder}:${r?.sent_count ?? 0}` }); }
     }
   }
   if (action === 'task.note' && id) {
     const x = await task(id); const nt = await one(`SELECT id, body FROM task_comments WHERE task_id=$1 ORDER BY id DESC LIMIT 1`, [id]);
-    if (x?.assignee_id && nt) out.push({ to: [x.assignee_id], kind: 'not', title: t`Görevinize not eklendi: ${x.title}`, body: clip(nt.body), href: `/gorev/${x.id}`, ref: `note:${nt.id}` });
+    const kime = x ? [...new Set([...x.sorumlular, ...x.izleyenler])] : [];
+    if (kime.length && nt) out.push({ to: kime, kind: 'not', title: t`Göreve not eklendi: ${x.title}`, body: clip(nt.body), href: `/gorev/${x.id}`, ref: `note:${nt.id}` });
+  }
+  // Biten iş, işi veren ve izleyenlere; süresi geçen iş, sorumlulara ve işi verene bir kez haber verilir.
+  if (id && ['task.status', 'task.update'].includes(action) && d.status === 'bitti') {
+    const x = await task(id); if (x?.izleyenler.length) out.push({ to: x.izleyenler, kind: 'gorev', title: t`Görev bitti: ${x.title}`, body: x.project, href: `/gorev/${x.id}`, ref: `done:${x.id}:${hour}` });
+  }
+  if (action === 'task.overdue' && id) {
+    const x = await task(id); const kime = x ? [...new Set([...x.sorumlular, x.creator_id].filter(Boolean))] : [];
+    if (kime.length) out.push({ to: kime, kind: 'gorev', title: t`Süresi geçti: ${x.title}`, body: 'Bitirin, erteleyin ya da neyi beklediğinizi yazın.', href: `/gorev/${x.id}`, ref: `late:${x.id}:${x.due_d}:${x.due_h || ''}` });
   }
   if ((action === 'approval.decide' || action === 'approval.decide_for_client') && id) {
     const ap = await one(`SELECT ap.id, ap.title, ap.kind, ap.choice, ap.comment, ap.requested_by, c.name client FROM approvals ap JOIN clients c ON c.id=ap.client_id WHERE ap.id=$1 AND ap.agency_id=$2`, [id, agencyId]);

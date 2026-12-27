@@ -21,6 +21,7 @@ export const EVENT_LABEL = {
   'client.create': 'Yeni müşteri', 'client.update': 'Müşteri güncellendi', 'client_service.add': 'Hizmet eklendi', 'client_service.update': 'Hizmet güncellendi', 'client_service.delete': 'Hizmet silindi',
   'project.create': 'Yeni proje', 'project.update': 'Proje güncellendi', 'project.delete': 'Proje silindi',
   'task.create': 'Yeni görev', 'task.update': 'Görev güncellendi', 'task.status': 'Görev durumu değişti', 'task.note': 'Göreve not eklendi', 'task.delete': 'Görev silindi',
+  'task.snooze': 'Görev ertelendi', 'task.people': 'Görevin kişileri değişti', 'task.wait': 'Görev beklemeye alındı ya da sürdürüldü', 'task.file': 'Görev dosyaları değişti', 'task.overdue': 'Görevin süresi geçti',
   'approval.request': 'Onaya gönderildi', 'approval.update': 'Onay isteği düzenlendi', 'approval.decide': 'Müşteri onay kararı verdi', 'approval.decide_for_client': 'Onay müşteri adına işlendi', 'approval.reopen': 'Onay yeniden açıldı', 'approval.withdraw': 'Onay isteği geri çekildi',
   'quote.create': 'Teklif oluşturuldu', 'quote.send': 'Teklif gönderildi', 'quote.decide': 'Müşteri teklife karar verdi', 'quote.withdraw': 'Teklif geri çekildi', 'quote.copy': 'Teklif kopyalandı',
   'invoice.create': 'Fatura oluşturuldu', 'invoice.from_quote': 'Tekliften fatura', 'invoice.monthly': 'Aylık faturalar oluşturuldu', 'invoice.send': 'Fatura gönderildi', 'invoice.client_notified': 'Müşteri ödediğini bildirdi', 'invoice.paid': 'Fatura ödendi', 'invoice.cancel': 'Fatura iptal edildi',
@@ -85,9 +86,9 @@ export function registerAutomation(d) {
     if (kind === 'client') return one(`SELECT id, name, sector, contact_name, phone, email, status, '${BASE}/musteriler/' || id url FROM clients WHERE id=$1`, [id]);
     if (kind === 'client_service') return one(`SELECT cs.id, cs.status, cs.start_date, cs.end_date, cs.notes, s.code, COALESCE(s.name, cs.name) service, COALESCE(s.billing, cs.billing) billing, cs.client_id, c.name client FROM client_services cs LEFT JOIN services s ON s.id=cs.service_id JOIN clients c ON c.id=cs.client_id WHERE cs.id=$1`, [id]);
     if (kind === 'project') return one(`SELECT p.id, p.name, p.status, p.due_date, p.description, p.client_id, c.name client, '${BASE}/projeler/' || p.id url FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.id=$1`, [id]);
-    if (kind === 'task') return one(`SELECT t.id, t.title, t.status, t.priority, t.due_date, t.description, t.project_id, p.name project, p.client_id, c.name client, t.assignee_id, u.name assignee, u.email assignee_email,
+    if (kind === 'task') return one(`SELECT t.id, t.title, t.status, t.priority, t.due_date, t.description, t.project_id, p.name project, COALESCE(p.client_id, t.client_id) client_id, c.name client, t.assignee_id, u.name assignee, u.email assignee_email,
       (SELECT body FROM task_comments k WHERE k.task_id=t.id ORDER BY k.created_at DESC LIMIT 1) last_note, '${BASE}/gorev/' || t.id url
-      FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.id=$1`, [id]);
+      FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN clients c ON c.id=COALESCE(p.client_id, t.client_id) LEFT JOIN users u ON u.id=t.assignee_id WHERE t.id=$1`, [id]);
     if (kind === 'approval') return one(`SELECT ap.id, ap.title, ap.body, ap.status, ap.kind, ap.choice, ap.decided_via, ap.comment, ap.decided_at, ap.client_id, c.name client, c.phone client_phone, c.email client_email, ap.project_id, p.name project, '${BASE}/onaylar/' || ap.id url
       FROM approvals ap JOIN clients c ON c.id=ap.client_id LEFT JOIN projects p ON p.id=ap.project_id WHERE ap.id=$1`, [id]);
     if (kind === 'quote') return one(`SELECT x.id, x.title, x.status, x.currency, x.discount_pct, x.valid_until, x.comment, x.client_id, c.name client, c.phone client_phone, c.email client_email, '${BASE}/teklifler/' || x.id url FROM quotes x JOIN clients c ON c.id=x.client_id WHERE x.id=$1`, [id]);
@@ -225,7 +226,7 @@ export function registerAutomation(d) {
   api('GET', '/tasks', 'is', async (ctx, a) => {
     const st = qp(ctx, 'status');
     return { data: await all(`SELECT t.id, t.title, t.status, t.priority, t.due_date, t.project_id, p.name project, c.name client, t.assignee_id, u.name assignee, u.email assignee_email
-      FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id LEFT JOIN users u ON u.id=t.assignee_id
+      FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN clients c ON c.id=COALESCE(p.client_id, t.client_id) LEFT JOIN users u ON u.id=t.assignee_id
       WHERE t.agency_id=$1 AND (CASE $2 WHEN '' THEN true WHEN 'open' THEN t.status<>'bitti' WHEN 'overdue' THEN t.status<>'bitti' AND t.due_date < CURRENT_DATE WHEN 'today' THEN t.status<>'bitti' AND t.due_date = CURRENT_DATE ELSE t.status=$2 END)
       AND ($3::int IS NULL OR t.assignee_id=$3) AND ($4::int IS NULL OR t.project_id=$4) ORDER BY t.due_date NULLS LAST, t.id LIMIT $5`, [a, st, int(qp(ctx, 'assignee_id')), int(qp(ctx, 'project_id')), lim(ctx)]) };
   });
@@ -253,8 +254,8 @@ export function registerAutomation(d) {
     const [counts, late, today, waiting, acil] = await Promise.all([
       one(`SELECT (SELECT count(*) FROM clients WHERE agency_id=$1 AND status='active')::int clients, (SELECT count(*) FROM projects WHERE agency_id=$1 AND status<>'tamamlandi')::int open_projects,
         (SELECT count(*) FROM tasks WHERE agency_id=$1 AND status<>'bitti')::int open_tasks, (SELECT count(*) FROM approvals WHERE agency_id=$1 AND status='bekliyor')::int pending_approvals`, [a]),
-      all(`SELECT t.id, t.title, t.due_date, u.name assignee, p.name project FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.agency_id=$1 AND t.status<>'bitti' AND t.due_date < CURRENT_DATE ORDER BY t.due_date LIMIT 50`, [a]),
-      all(`SELECT t.id, t.title, u.name assignee, p.name project FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.agency_id=$1 AND t.status<>'bitti' AND t.due_date = CURRENT_DATE ORDER BY t.id LIMIT 50`, [a]),
+      all(`SELECT t.id, t.title, t.due_date, u.name assignee, p.name project FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.agency_id=$1 AND t.status<>'bitti' AND t.due_date < CURRENT_DATE ORDER BY t.due_date LIMIT 50`, [a]),
+      all(`SELECT t.id, t.title, u.name assignee, p.name project FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id WHERE t.agency_id=$1 AND t.status<>'bitti' AND t.due_date = CURRENT_DATE ORDER BY t.id LIMIT 50`, [a]),
       all(`SELECT ap.id, ap.title, c.name client, c.phone client_phone, ap.created_at FROM approvals ap JOIN clients c ON c.id=ap.client_id WHERE ap.agency_id=$1 AND ap.status='bekliyor' ORDER BY ap.created_at LIMIT 50`, [a]),
       all(`SELECT s.*, c.name client FROM sites s LEFT JOIN clients c ON c.id=s.client_id WHERE s.agency_id=$1`, [a])]);
     const sites = acil.filter(s => siteHealth(s).label === 'Acil').map(s => ({ domain: s.domain, client: s.client, issue: s.issue, ssl_status: s.ssl_status }));
