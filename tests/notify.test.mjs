@@ -31,5 +31,7 @@ assert.deepEqual(n[0].to.sort(), [1, 4], 'isteyen + yöneticiler, tekrarsız'); 
 n = await plan('ai.result', { job: 8, ok: true }, null, 1, db({ 'FROM ai_jobs j': { id: 8, task_id: 5, title: 'Tasarım', assignee_id: 7 } }));
 assert.equal(n[0].kind, 'yz');
 assert.equal((await plan('settings.update', {}, 1, 1, db({}))).length, 0, 'ilgisiz işlem');
+n = await plan('task_template.apply', { ad: 'Karşılama', ilk: 9, kisiler: { 7: 3, 1: 2 } }, 1, 1, db({}));
+assert.deepEqual(n.map(x => x.to), [[7]], 'şablonda kişi başına tek bildirim; ekleyene gitmez'); assert.match(n[0].title, /3 görev/);
 for (const x of ['gorev', 'sira', 'not', 'karar', 'para', 'satis', 'yz']) assert.ok(KINDS[x]);
 console.log('notify: ok');

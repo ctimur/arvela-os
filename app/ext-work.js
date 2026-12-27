@@ -161,7 +161,7 @@ ${tasks.map(t => `<tr${isLate(t) ? ' class="is-late"' : ''}><td><a href="/gorev/
     const crew = [...new Set(tasks.map(t => t.assignee).filter(Boolean))];
     send(res, 200, layout(ctx, p.name, `<nav class="crumb"><a href="/projeler">Projeler</a> › <a href="/musteriler/${p.client_id}">${h(p.client)}</a></nav>
 <div class="page-head"><div><h1>${h(p.name)}</h1><p class="ph-meta">${badge(PR_ST[p.status], prTone[p.status])}${curStage ? `<span>${tr`Aşama ${curStage.stage_no}/${stages.length}`}</span>` : ''}<span>Teslim ${fmtDate(p.due_date)}</span><span>${done}/${tasks.length} görev tamam</span></p></div>
-<div class="act-btns"><nav class="viewseg" aria-label="Görünüm">${vlink('liste', 'Liste')}${vlink('pano', 'Pano')}${vlink('tablo', 'Tablo')}</nav><a class="btn gold" href="#yeni-gorev" data-open="yeni-gorev">+ Görev</a></div></div>
+<div class="act-btns"><nav class="viewseg" aria-label="Görünüm">${vlink('liste', 'Liste')}${vlink('pano', 'Pano')}${vlink('tablo', 'Tablo')}</nav><a class="btn ghost" href="/gorevler/sablonlar?yer=p${p.id}">📋 Şablondan</a><a class="btn gold" href="#yeni-gorev" data-open="yeni-gorev">+ Görev</a></div></div>
 ${uf?.rota || stepper || `<div class="prog big" role="img" aria-label="${done}/${tasks.length} görev tamam"><span style="width:${tasks.length ? Math.round(100 * done / tasks.length) : 0}%"></span></div>`}
 ${view === 'pano' ? `<div class="kanban">${Object.keys(TK_ST).map(col).join('')}</div>` : view === 'tablo' ? tableView : listView}
 ${uf ? uf.takvim : ''}

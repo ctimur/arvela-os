@@ -17,6 +17,7 @@ export const YAP = [
   [/^\/gorevler\/yeni$/, [
     S('✍️', 'İşi bir cümleyle yazın', 'Fiille bitirin: “Ana sayfa görselini yenile”.', 'Write the job in one line', 'Start with a verb: “Refresh the home page image”.'),
     S('👤', 'Kimin yapacağını seçin', 'Birden çok kişi seçebilirsiniz; hepsine bildirim gider.', 'Choose who does it', 'You can pick several people; all are notified.'),
+    S('🔁', 'Düzenli işse tekrarlatın', '“Tekrarla” alanından aralığı seçin; sonrakiler kendiliğinden açılır.', 'Repeat regular work', 'Pick an interval under “Repeat”; the next ones open by themselves.'),
     S('📎', 'Gerekirse ayrıntı ekleyin', 'Kontrol listesi, dosya, izleyen ve hatırlatma isteğe bağlıdır.', 'Add detail if needed', 'Checklist, files, watchers and a reminder are optional.')]],
   [/^\/gorev\/\d+$/, [
     S('🔄', 'Durumu değiştirin', '“Bitti” dediğinizde akış ilerler, işi verene haber gider.', 'Change the status', '“Done” moves the flow on and tells the person who asked for it.'),
@@ -24,6 +25,21 @@ export const YAP = [
     S('💬', 'Not ve dosya ekleyin', 'İlgili herkes bildirim alır; müşteri görmez.', 'Add notes and files', 'Everyone involved is notified; the client does not see them.'),
     S('☑️', 'Küçük adımlara bölün', 'Kontrol listesinde işaretledikçe ilerleme görünür.', 'Split it into small steps', 'Progress shows as you tick the checklist.'),
     S('👥', 'Kişi ekleyin', 'Birden çok sorumlu ve izleyen olabilir.', 'Add people', 'A task can have several owners and watchers.', 'ekip')]],
+  [/^\/gorevler\/tekrar$/, [
+    S('🔁', 'Düzenli işleri bir kez kurun', 'Yeni görev formunda “Tekrarla” alanını seçin: her gün, her hafta, her ay…', 'Set up regular work once', 'Choose “Repeat” in the new-task form: daily, weekly, monthly…'),
+    S('⏸️', 'Ara verin, sonra sürdürün', 'Durdurulan işte yeni görev açılmaz; ayarları kaybolmaz.', 'Pause and resume', 'A paused item opens no new tasks and keeps its settings.'),
+    S('✏️', 'Ada dokunup değiştirin', 'Kişi, gün, saat, kontrol listesi ve bitiş tarihi oradadır.', 'Open one to change it', 'People, day, time, checklist and end date are there.')]],
+  [/^\/gorevler\/tekrar\/\d+$/, [
+    S('🗓️', 'Aralığı ya da günü değiştirin', 'Sayım yeni seçtiğiniz günden başlar.', 'Change the interval or day', 'Counting restarts from the day you pick.'),
+    S('👤', 'Yapacak kişiyi değiştirin', 'Sıradaki görev yeni kişiye açılır, ona bildirim gider.', 'Change who does it', 'The next task goes to the new person, who is notified.'),
+    S('🏁', 'Bitiş tarihi koyun', 'O günden sonra görev açılmaz.', 'Set an end date', 'No tasks are created after that day.')]],
+  [/^\/gorevler\/sablonlar$/, [
+    S('📋', 'Hazır bir liste seçin', 'Yeni müşteri karşılama, site yayını, reklam açılışı gibi listeler hazır gelir.', 'Pick a ready-made list', 'Client onboarding, website launch, ad campaign and more are included.'),
+    S('✍️', 'Kendi listenizi yapın', 'Sık yaptığınız işi alttaki “Yeni şablon” ile bir kez yazın.', 'Make your own', 'Write down work you repeat once, with “New template” below.')]],
+  [/^\/gorevler\/sablonlar\/\d+$/, [
+    S('🚀', 'Listeyi bir işe ekleyin', 'Müşteri ya da projeyi ve başlangıç gününü seçin; tarihler kendiliğinden dolar.', 'Add the list to a job', 'Pick the client or project and the start day; dates fill in by themselves.'),
+    S('☑️', 'Gereksiz adımı çıkarın', 'İşaretini kaldırdığınız adım bu sefer eklenmez.', 'Skip a step', 'Steps you untick are left out this time.'),
+    S('✏️', 'Şablonu düzenleyin', 'Adım, gün, kişi ve kontrol listesi. Eklenmiş görevler değişmez.', 'Edit the template', 'Steps, days, people and checklists. Tasks already added stay as they are.')]],
   [/^\/onaylar$/, [
     S('👀', 'Bekleyen kararları görün', 'Üstteki seçimle onaylanan ve düzeltme istenenlere geçin.', 'See pending decisions', 'Use the filter for approved ones and change requests.'),
     S('📞', 'Telefonda alınan kararı işleyin', 'Kararı açıp müşteri adına kaydedin; bağlı iş ilerler.', 'Record a decision made by phone', 'Open it and save the decision for the client; the linked job moves on.')]],

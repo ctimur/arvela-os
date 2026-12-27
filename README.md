@@ -11,6 +11,7 @@ Canlı: https://os.arveladigital.com
 | `app/server.js` | HTTP sunucusu, şema, giriş/oturum, panel, müşteriler, projeler, görevler, onaylar, katalog, ekip, portal |
 | `app/ext-sites.js` | Siteler modülü (hosting / SSL / WordPress durumu) ve ilk içe aktarım |
 | `app/ext-gorev.js`, `app/gorev-kural.js`, `app/gorev-ui.js` | Görevler (0.42): liste, pano, takvim; Ctrl + G ile her sayfadan ekleme, birden çok sorumlu ve izleyen, dosya, erteleme, bekleme nedeni, toplu işlem, geçmiş, gecikme bildirimi ve isteğe bağlı sabah özeti |
+| `app/ext-gorev-plan.js` | Tekrarlayan görevler ve görev şablonları (0.43): `task_series` sıradaki görevi beş dakikalık zamanlayıcıyla açar (haftalık 2, aylık 7 gün önce; günlük işte öncekisi bitmeden açılmaz), `task_templates` hazır iş listelerini müşteri ya da projeye tarihleriyle ekler |
 | `app/ext-rehber.js`, `app/boyut.js` | Her sayfadaki “Bu sayfada ne yapabilirsin?” bölümünün maddeleri (giriş cümlesi `ext-guide.js`) ve kişisel Kompakt / Normal / Geniş seçimi |
 | `app/ext-ufuk.js`, `app/ufuk-css.js`, `app/ufuk/` | Ufuk teması (0.41): altı başlıklı menü, Bugün, iş rotası, bölüm grafikleri, müşteri portalı; Pexels lisanslı fotoğraflar. Ayarlar → Tema’dan seçilir |
 | `app/seed-catalog.json` | Hizmet kataloğu: 8 kategori, 104 modül (ilk açılışta yüklenir) |
