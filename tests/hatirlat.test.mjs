@@ -18,4 +18,5 @@ await assert.rejects(rotalar['/hatirlat/onay/:id'](ctx('staff'), {}, { id: '3' }
 kayit = { id: 3, title: 'Logo', phone: 'yok' }; await assert.rejects(rotalar['/hatirlat/onay/:id'](ctx('staff'), {}, { id: '3' }), kod(400)); assert.equal(yaz.length, 0);
 // geçerli: kim hatırlattı yazılır, WhatsApp hazır metinle açılır
 kayit = { id: 3, title: 'Logo & kapak', phone: '0532 123 45 67', portal: true }; { const res = {}; await rotalar['/hatirlat/onay/:id'](ctx('staff'), res, { id: '3' }); assert.deepEqual(yaz, [[2, 'onay', 3, 1]]); assert.ok(res.to.startsWith('https://wa.me/905321234567?text=Merhaba%2C%20%22Logo%20%26%20kapak%22')); }
+assert.ok(METIN.puan({ title: 'X', portal: true }, 'https://os').endsWith('https://os/portal')); assert.ok(!METIN.puan({ title: 'X', portal: false }, 'https://os').includes('/portal'), 'portalı olmayana giriş isteyen bağlantı gitmez');
 console.log('ok hatirlat');
