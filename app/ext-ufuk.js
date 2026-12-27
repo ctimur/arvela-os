@@ -31,7 +31,7 @@ const BASLIK = [
   { key: 'musteriler', ad: 'Müşteriler', foto: 'vapur', alt: [['/musteriler', 'Müşteriler']] },
   { key: 'satis', ad: 'Satış', foto: 'galata', alt: [['/satis', 'Satış hattı'], ['/randevular', 'Görüşmeler'], ['/teklifler', 'Teklifler']] },
   { key: 'isler', ad: 'İşler', foto: 'bogaz', alt: [['/projeler', 'Projeler'], ['/paketler', 'İş paketleri'], ['/siteler', 'Siteler']] },
-  { key: 'para', ad: 'Para', foto: 'gunbatimi', alt: [['/faturalar', 'Faturalar'], ['/odemeler', 'Freelancer ödemeleri']] },
+  { key: 'para', ad: 'Para', foto: 'gunbatimi', alt: [['/faturalar', 'Faturalar'], ['/odemeler', 'Freelancer ödemeleri'], ['/karlilik', 'Kârlılık']] },
   { key: 'atolye', ad: 'Atölye', foto: 'masa', alt: [['/katalog', 'Katalog'], ['/otomasyonlar', 'Otomasyonlar'], ['/ayarlar', 'Ayarlar']] },
 ];
 // Rolün görebildiği sayfalar navGroups'tan gelir: yetki kuralı tek yerde kalır.

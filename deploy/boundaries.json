@@ -1,5 +1,6 @@
 {
  "server.js": [
+  "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL);",
   "    const cat = JSON.parse(fs.readFileSync(new URL('./seed-catalog.json', import.meta.url), 'utf8'));",
   ".grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}",
   ".pb-edit textarea{font-size:14px}.pb-stages{border:1px solid var(--line);border-radius:14px;padding:10px;margin:0}.pb-stages input,.pb-stages select{min-height:38px;padding:6px 8px;font-size:13px;min-width:90px}.pb-stages td{padding:6px}.pb-stages td:first-child input{min-width:200px}",
@@ -71,7 +72,8 @@
   "\"Alan etiketleri\": \"Field labels\",",
   "\"Sırası gelmeyenler\": \"Not up yet\",",
   "\"Dosyayı yalnız ekleyen kişi ya da yönetici silebilir.\": \"Only the person who added the file or an admin can delete it.\",",
-  "\"Şablonu kaydet\": \"Save template\","
+  "\"Şablonu kaydet\": \"Save template\",",
+  "\"Hatırlatılacak kayıt bulunamadı.\": \"Nothing to remind about here.\","
  ],
  "ext-sync.js": [],
  "ext-automation.js": [

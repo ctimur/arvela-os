@@ -9,6 +9,7 @@ export async function migrateUygulama({ q }) {
   await q('CREATE TABLE IF NOT EXISTS push_anahtar (id INT PRIMARY KEY CHECK (id=1), genel TEXT NOT NULL, ozel JSONB NOT NULL)');
   await q(`CREATE TABLE IF NOT EXISTS push_abone (id SERIAL PRIMARY KEY, agency_id INT NOT NULL REFERENCES agencies(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
     endpoint TEXT NOT NULL UNIQUE, p256dh TEXT NOT NULL, auth TEXT NOT NULL, cihaz TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await q('CREATE TABLE IF NOT EXISTS push_iptal (endpoint TEXT NOT NULL, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, endpoint))'); // listeden kapatılan cihaz kendiliğinden yeniden açılmasın
   await q('CREATE INDEX IF NOT EXISTS push_abone_kisi ON push_abone(user_id)');
 }
 export function cihazAdi(ua = '') {
@@ -27,9 +28,9 @@ export const UYGULAMA_JS = `
 (function(){var D=document,EN=D.documentElement.lang==='en',K='bildirimKisi';function L(a,b){return EN?b:a;}var S=null;try{S=window.localStorage;}catch(e){}
 var destek='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;var csrf=D.querySelector('input[name=csrf]');
 function post(yol,o){var b=new URLSearchParams(o);b.set('csrf',csrf?csrf.value:'');return fetch(yol,{method:'POST',body:b,credentials:'same-origin'}).then(function(r){if(!r.ok||r.redirected)throw r.status;return r.json();});}
-function yaz(s,uid){var j=s.toJSON();return post('/uygulama/abone',{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uid});}
+function yaz(s,uid,oto){var j=s.toJSON();return post('/uygulama/abone',{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,uid:uid,oto:oto?'1':''});}
 var kisi=S&&S.getItem(K);
-if(destek&&kisi&&csrf&&Notification.permission==='granted'&&sessionStorage.getItem(K)!==csrf.value){navigator.serviceWorker.getRegistration('/').then(function(r){return r&&r.pushManager.getSubscription();}).then(function(s){if(s)return yaz(s,kisi);}).then(function(){sessionStorage.setItem(K,csrf.value);}).catch(function(e){if(e===409)S.removeItem(K);});}
+if(destek&&kisi&&csrf&&Notification.permission==='granted'&&sessionStorage.getItem(K)!==csrf.value){navigator.serviceWorker.getRegistration('/').then(function(r){return r&&r.pushManager.getSubscription();}).then(function(s){if(s)return yaz(s,kisi,true);}).then(function(){sessionStorage.setItem(K,csrf.value);}).catch(function(e){if(e===409)S.removeItem(K);});}
 var kur=D.getElementById('kur');if(kur){var ol=null;var tek=matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(tek){D.getElementById('kurulu').hidden=false;}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ol=e;kur.hidden=false;});kur.addEventListener('click',function(){if(ol){ol.prompt();ol=null;kur.hidden=true;}});window.addEventListener('appinstalled',function(){D.getElementById('kurulu').hidden=false;});
 var ios=/iPhone|iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);var y=D.querySelector('[data-kur="'+(ios?'ios':/Android/.test(navigator.userAgent)?'android':'pc')+'"]');if(y)y.open=true;}
@@ -74,12 +75,14 @@ ${l.length ? `<h3>Bildirim açık cihazlar</h3>${l.map(x => `<div class="line"><
   route('POST', '/uygulama/abone', async (ctx, res) => {
     need(ctx, ...EKIP); const b = ctx.body; if (int(b.uid) !== ctx.user.id) throw new HttpError(409, 'Bu cihazdaki abonelik başka bir kişiye ait.');
     const a = { endpoint: String(b.endpoint || ''), p256dh: String(b.p256dh || ''), auth: String(b.auth || '') }; if (!aboneMi(a)) throw new HttpError(400, 'Bildirim aboneliği geçersiz.');
+    if (b.oto === '1') { if (await one('SELECT 1 FROM push_iptal WHERE user_id=$1 AND endpoint=$2', [ctx.user.id, a.endpoint])) throw new HttpError(409, 'Bu cihazda bildirim kapatılmış.'); }
+    else await q('DELETE FROM push_iptal WHERE user_id=$1 AND endpoint=$2', [ctx.user.id, a.endpoint]);
     const r = await one(`INSERT INTO push_abone (agency_id, user_id, session_id, endpoint, p256dh, auth, cihaz) VALUES ($1,$2,$3,$4,$5,$6,$7)
       ON CONFLICT (endpoint) DO UPDATE SET agency_id=EXCLUDED.agency_id, user_id=EXCLUDED.user_id, session_id=EXCLUDED.session_id, p256dh=EXCLUDED.p256dh, auth=EXCLUDED.auth, cihaz=EXCLUDED.cihaz RETURNING id, (xmax=0) yeni`, [ctx.user.agency_id, ctx.user.id, ctx.session.id, a.endpoint, a.p256dh, a.auth, cihazAdi(ctx.req.headers['user-agent'])]);
     await q('DELETE FROM push_abone WHERE user_id=$1 AND id NOT IN (SELECT id FROM push_abone WHERE user_id=$1 ORDER BY id DESC LIMIT $2)', [ctx.user.id, CIHAZ_SINIRI]);
     if (r?.yeni) await audit(ctx, 'push.on', {}); res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true}');
   });
-  route('POST', '/uygulama/abone/:id/sil', async (ctx, res, p) => { need(ctx, ...EKIP); await q('DELETE FROM push_abone WHERE id=$1 AND user_id=$2', [int(p.id), ctx.user.id]); await audit(ctx, 'push.off', {}); redirect(res, '/uygulama'); });
+  route('POST', '/uygulama/abone/:id/sil', async (ctx, res, p) => { need(ctx, ...EKIP); await q('WITH s AS (DELETE FROM push_abone WHERE id=$1 AND user_id=$2 RETURNING endpoint, user_id) INSERT INTO push_iptal (endpoint, user_id) SELECT endpoint, user_id FROM s ON CONFLICT DO NOTHING', [int(p.id), ctx.user.id]); await audit(ctx, 'push.off', {}); redirect(res, '/uygulama'); });
   route('POST', '/uygulama/dene', async (ctx, res) => {
     need(ctx, ...EKIP); const n = await kisiye(ctx.user.id, { baslik: 'Arvela OS', metin: 'Bildirimler bu cihazda çalışıyor ⛵', yol: '/bildirimler', tag: 'deneme' }); redirect(res, `/uygulama?d=${n ? 'gitti' : 'gitmedi'}#bildirim`);
   });

@@ -22,12 +22,15 @@ new Function(SW_JS); new Function(UYGULAMA_JS);
 
 // rotalar
 class HttpError extends Error { constructor(s, m) { super(m); this.status = s; } }
-const R = {}, sql = []; let cevap = 201; const k = anahtarUret();
-const u = registerUygulama({ route: (m, p, f) => { R[`${m} ${p}`] = f; }, q: async (s, a) => sql.push([s, a]), one: async (s, a) => { sql.push([s, a]); return /push_anahtar/.test(s) ? k : { id: 1, yeni: true }; }, all: async () => [{ id: 11, ...iyi }], need: (x, ...r) => { if (!r.includes(x.user.role)) throw new HttpError(403); }, HttpError, int: Number,
+const R = {}, sql = []; let cevap = 201, iptal = null; const k = anahtarUret();
+const u = registerUygulama({ route: (m, p, f) => { R[`${m} ${p}`] = f; }, q: async (s, a) => sql.push([s, a]), one: async (s, a) => { sql.push([s, a]); return /push_anahtar/.test(s) ? k : /push_iptal/.test(s) ? iptal : { id: 1, yeni: true }; }, all: async () => [{ id: 11, ...iyi }], need: (x, ...r) => { if (!r.includes(x.user.role)) throw new HttpError(403); }, HttpError, int: Number,
   h: String, csrfField: () => '', layout: () => '', send: () => {}, redirect: (r, to) => { r.to = to; }, audit: async () => {}, fmtDate: String, gonder: async () => { if (cevap === 'hata') throw new Error('ağ'); return cevap; } });
 const ctx = (body, role = 'staff') => ({ user: { id: 5, agency_id: 1, role }, session: { id: 's1' }, body, req: { headers: {} } }); const res = () => ({ writeHead() {}, end() {} }); const kod = (n) => (e) => e.status === n;
 await assert.rejects(R['POST /uygulama/abone'](ctx({ ...iyi, uid: '5' }, 'client'), res()), kod(403)); await assert.rejects(R['POST /uygulama/abone'](ctx({ ...iyi, uid: '6' }), res()), kod(409)); await assert.rejects(R['POST /uygulama/abone'](ctx({ ...iyi, endpoint: 'https://localhost/', uid: '5' }), res()), kod(400)); assert.ok(!sql.some(([s]) => /INSERT INTO push_abone/.test(s)));
 await R['POST /uygulama/abone'](ctx({ ...iyi, uid: '5' }), res()); assert.deepEqual(sql.find(([s]) => /INSERT INTO push_abone/.test(s))[1].slice(0, 3), [1, 5, 's1']);
+// listeden kapatılan cihaz sessiz yenilemeyle geri açılmaz; kişi düğmeyle açarsa açılır
+iptal = { x: 1 }; sql.length = 0; await assert.rejects(R['POST /uygulama/abone'](ctx({ ...iyi, uid: '5', oto: '1' }), res()), kod(409)); assert.ok(!sql.some(([s]) => /INSERT INTO push_abone/.test(s)));
+await R['POST /uygulama/abone'](ctx({ ...iyi, uid: '5' }), res()); assert.ok(sql.some(([s]) => /DELETE FROM push_iptal/.test(s)) && sql.some(([s]) => /INSERT INTO push_abone/.test(s))); iptal = null;
 // kapanan abonelik silinir; geçici hatada kalır ve hata yukarı taşınmaz
 sql.length = 0; assert.equal(await u.kisiye(5, {}), 1); for (const x of [500, 'hata']) { cevap = x; assert.equal(await u.kisiye(5, {}), 0); } assert.ok(!sql.some(([s]) => /DELETE/.test(s))); cevap = 410; await u.kisiye(5, {}); assert.deepEqual(sql.at(-1), ['DELETE FROM push_abone WHERE id=$1', [11]]);
 console.log('ok uygulama');
