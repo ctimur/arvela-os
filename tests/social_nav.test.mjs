@@ -6,10 +6,10 @@ const { PHASES, phaseOf, nextStep, safeBack, withDone, doneToast, greeting, pic,
 const { guideKey, GUIDES, SETTINGS_PATHS } = await import('../app/social/guide.mjs');
 const { POST_ST, PLANS } = await import('../app/social/plans.mjs');
 
-// Menü: herkes için en çok 6 başlık; yetkisi olmayan sekmeyi görmez
-for (const who of [{ admin: true, role: 'owner' }, { admin: false, role: 'owner' }, { admin: false, role: 'editor' }, { admin: false, role: 'approver' }]) assert.equal(menuFor(who).length, 6, JSON.stringify(who));
+// Menü: en çok 7 başlık (0.15'te Görevler eklendi; onaylayıcı görevleri görmez); yetkisi olmayan sekmeyi görmez
+for (const who of [{ admin: true, role: 'owner' }, { admin: false, role: 'owner' }, { admin: false, role: 'editor' }, { admin: false, role: 'approver' }]) assert.equal(menuFor(who).length, who.role === 'approver' ? 6 : 7, JSON.stringify(who));
 const paths = (w) => menuFor(w).flatMap(s => s.tabs.map(t => t[0]));
-const ap = paths({ admin: false, role: 'approver' }); for (const p of ['/studyo', '/dna', '/planla', '/marka-kurulum', '/ajans']) assert.ok(!ap.includes(p), 'onaylayıcı görmemeli: ' + p);
+const ap = paths({ admin: false, role: 'approver' }); for (const p of ['/studyo', '/dna', '/planla', '/marka-kurulum', '/ajans', '/gorevler']) assert.ok(!ap.includes(p), 'onaylayıcı görmemeli: ' + p);
 const cl = paths({ admin: false, role: 'owner' }); assert.ok(cl.includes('/planla') && !cl.includes('/ajans') && !cl.includes('/istem')); assert.ok(paths({ admin: true, role: 'owner' }).includes('/istem'));
 assert.equal(sectionOf('/medya'), 'studyo'); assert.equal(sectionOf('/ekip'), 'ayar'); assert.equal(sectionOf('/analitik'), 'sonuc');
 

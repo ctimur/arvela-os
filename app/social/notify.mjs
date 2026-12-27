@@ -1,8 +1,10 @@
 // Arvela Social — e-posta bildirimleri ve paylaşım hatırlatmaları. E-posta Arvela OS köprüsü üzerinden (n8n "E-posta gönderici") gider.
 // SOCIAL_BRIDGE_KEY yoksa (yerel geliştirme) e-posta atlanır; uygulama içi akış etkilenmez.
-import { route, send, redirect, audit } from './server.mjs';
+import { route, send, redirect, audit, need } from './server.mjs';
 import { one, all, q } from './db.mjs';
-import { layout, csrf } from './ui.mjs';
+import { layout, csrf, SIZES } from './ui.mjs';
+import { withDone } from './galeri.mjs';
+import { pageBack } from './tasks-core.mjs';
 import { esc, nn, clip, HttpError, fmtDateTime, hashPassword, checkPassword, validPassword } from './lib.mjs';
 import { PLATFORMS } from './plans.mjs';
 
@@ -92,6 +94,7 @@ export function startReminders(everyMs = 5 * 60_000) {
   if (timer) return;
   const tick = async () => {
     await remindDue().catch(e => console.error('hatırlatma:', e.message));
+    const T = await import('./tasks.mjs'); await T.tasksDue().catch(e => console.error('görev hatırlatma:', e.message)); await T.tasksDigest().catch(e => console.error('görev özeti:', e.message));
     const ist = new Date(Date.now() + 3 * 3600e3); // ayın 1'i, 09:00'dan sonra: önceki ayın raporları (her marka için bir kez)
     if (ist.getUTCDate() === 1 && ist.getUTCHours() >= 9) await (await import('./report.mjs')).sendMonthlyReports().catch(e => console.error('aylık rapor:', e.message));
   };
@@ -101,10 +104,11 @@ export function startReminders(everyMs = 5 * 60_000) {
 export function register() {
   // ---------- Hesabım: ad, şifre, e-posta tercihi ----------
   route('GET', '/hesabim', async (ctx, res) => {
-    const u = await one('SELECT name, email, mail_off FROM users WHERE id=$1', [ctx.user.id]); const f = csrf(ctx); const ok = ctx.url.searchParams.get('ok');
+    const u = await one('SELECT name, email, mail_off, ui_size FROM users WHERE id=$1', [ctx.user.id]); const f = csrf(ctx); const ok = ctx.url.searchParams.get('ok');
     send(res, 200, layout(ctx, 'Hesabım', `<div class="page-head"><div><h1>Hesabım</h1><p>${esc(u.email)}</p></div></div>${ok ? '<div class="flash">Kaydedildi.</div>' : ''}
+<form class="card stack" method="post" action="/hesabim/gorunum" id="gorunum">${f}<h2>Görünüm boyutu</h2><p class="muted" style="margin:0">Yalnız sizin ekranınızı değiştirir; ekip arkadaşlarınız kendi boyutunu seçer.</p><div class="sz">${Object.entries(SIZES).map(([k, [t, d]]) => `<button name="boyut" value="${k}" class="sz-b sz-${k}" aria-pressed="${k === u.ui_size}"><span class="sz-i" aria-hidden="true"><i></i><i></i><i></i></span><b>${t}</b><small>${d}</small></button>`).join('')}</div></form>
 <div class="grid2" style="align-items:start"><form class="card stack" method="post" action="/hesabim">${f}<h2>Bilgiler ve bildirimler</h2><label>Adınız<input name="name" maxlength="80" required value="${esc(u.name)}"></label>
-<label class="chk"><input type="checkbox" name="mail" value="1"${u.mail_off ? '' : ' checked'}> Onay istekleri, düzeltmeler ve paylaşım hatırlatmaları e-postayla gelsin</label><div><button class="gold">Kaydet</button></div></form>
+<label class="chk"><input type="checkbox" name="mail" value="1"${u.mail_off ? '' : ' checked'}> Onay istekleri, düzeltmeler, görevler ve paylaşım hatırlatmaları e-postayla gelsin</label><div><button class="gold">Kaydet</button></div></form>
 <form class="card stack" method="post" action="/hesabim/sifre">${f}<h2>Şifre değiştir</h2><label>Şu anki şifre<input type="password" name="current" required autocomplete="current-password"></label>
 <label>Yeni şifre (en az 10 karakter)<input type="password" name="password" minlength="10" required autocomplete="new-password"></label><div><button class="ghost">Şifreyi değiştir</button></div></form></div>
 ${ctx.user.role === 'owner' ? `<details class="card"><summary style="cursor:pointer;font-weight:600;color:#9B2C2C">Hesabı ve verileri sil</summary><form class="stack" method="post" action="/hesabim/sil" style="margin-top:12px">${f}<p class="muted" style="margin:0">Markalar, gönderiler, görseller, kanal bağlantıları ve ekip kalıcı olarak silinir. Bu işlem geri alınamaz.</p><label>Onay için işletme adını yazın: <strong>${esc(ctx.ws.name)}</strong><input name="onay" required autocomplete="off"></label><div><button class="danger" data-confirm="Tüm veriler kalıcı olarak silinecek. Emin misiniz?">Hesabı kalıcı olarak sil</button></div></form></details>` : ''}`, '/hesabim'));
@@ -112,6 +116,10 @@ ${ctx.user.role === 'owner' ? `<details class="card"><summary style="cursor:poin
   route('POST', '/hesabim', async (ctx, res) => {
     const name = clip(nn(ctx.body.name), 80); if (!name) throw new HttpError(400, 'Ad gerekli.');
     await q('UPDATE users SET name=$1, mail_off=$2 WHERE id=$3', [name, ctx.body.mail !== '1', ctx.user.id]); redirect(res, '/hesabim?ok=1');
+  });
+  route('POST', '/hesabim/gorunum', async (ctx, res) => { // kişiye özel: Kompakt / Normal / Geniş
+    need(ctx); if (!Object.hasOwn(SIZES, String(ctx.body.boyut))) throw new HttpError(400, 'Boyut geçersiz.');
+    await q('UPDATE users SET ui_size=$1 WHERE id=$2', [ctx.body.boyut, ctx.user.id]); redirect(res, ctx.body.back ? withDone(pageBack(ctx.body.back, '/hesabim'), 'boyut') : '/hesabim?ok=1');
   });
   route('POST', '/hesabim/sifre', async (ctx, res) => {
     const u = await one('SELECT pass_hash FROM users WHERE id=$1', [ctx.user.id]);

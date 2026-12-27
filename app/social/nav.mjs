@@ -1,8 +1,9 @@
-// Arvela Social — menü yapısı (0.14 "Galeri"). Saf modül. Ana menü en çok 6 başlık; alt sayfalar başlığın içinde sekme olur.
+// Arvela Social — menü yapısı (0.14 "Galeri"). Saf modül. Ana menü en çok 7 başlık; alt sayfalar başlığın içinde sekme olur.
 // Hiçbir sayfa kaldırılmadı ve adresler değişmedi. Test: tests/social_nav.test.mjs
 // Sekme: [yol, etiket, kim]; kim: all | agency (Arvela yöneticisi) | client (yönetici olmayan) | edit (onaylayıcı dışında herkes)
 export const SECTIONS = [
   { k: 'bugun', t: 'Bugün', tabs: [['/', 'Bugün', 'all'], ['/baslangic', 'Yol haritası', 'all'], ['/ajans', 'Ajans merkezi', 'agency']] },
+  { k: 'gorev', t: 'Görevler', tabs: [['/gorevler', 'Görevler', 'edit']] },
   { k: 'takvim', t: 'Takvim', tabs: [['/takvim', 'Takvim', 'all'], ['/gonderiler', 'Liste', 'all']] },
   { k: 'studyo', t: 'Stüdyo', tabs: [['/studyo', 'Taslaklar', 'edit'], ['/istem', 'Görsel üret', 'agency'], ['/planla', 'Aylık plan', 'client'], ['/medya', 'Fotoğraflar', 'all']] },
   { k: 'onay', t: 'Onay', tabs: [['/onaylar', 'Onay', 'all']] },

@@ -1,10 +1,13 @@
 // Arvela Social — sayfa iskeleti ve stiller (Arvela marka kılavuzu: Night/Paper, şampanya altını, Poppins/Inter).
 import { createHash } from 'node:crypto';
-import { esc } from './lib.mjs';
+import { esc, parseCookies } from './lib.mjs';
 import { CLIENT_JS } from './client.mjs';
 import { LANDING_CSS } from './landing-css.mjs';
 import { GALERI_CSS } from './galeri-css.mjs';
+import { TASKS_CSS } from './tasks-css.mjs';
+import { section as taskSection } from './tasks-view.mjs';
 import { GUIDES, FLOW, guideKey, flowNext } from './guide.mjs';
+import { STEPS } from './guide-steps.mjs';
 import { menuFor, sectionOf } from './nav.mjs';
 import { wordmark, symbol, brandLine } from './brand-mark.mjs';
 import { doneToast } from './galeri.mjs';
@@ -16,6 +19,7 @@ export const opts = (map, sel) => Object.entries(map).map(([k, v]) => `<option v
 // İkonlar: Tabler Icons (outline), MIT, Copyright (c) 2020-2026 Paweł Kuna — https://tabler.io/icons
 const ICON = {
   studyo: '<path d="M6 21l15 -15l-3 -3l-15 15l3 3"/><path d="M15 6l3 3"/><path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/>',
+  gorev: '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2"/><path d="M9 14l2 2l4 -4"/>',
   onay: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/>',
   yol: '<path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/>',
   kur: '<path d="M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1"/>',
@@ -230,23 +234,11 @@ const GUIDE_CSS = `.as-admin{display:flex;flex-wrap:wrap;align-items:center;gap:
 .nextbar{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border-radius:14px;background:linear-gradient(90deg,#FBF4E4,#fff);border:1px solid #EADFC9;box-shadow:0 2px 8px rgba(176,132,51,.08)}
 .nextbar .nb-e{font-size:22px;flex:none}.nextbar .nb-t{flex:1;min-width:0;font-size:14px;line-height:1.4}.nextbar .nb-t b{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#7A5A1E}.nextbar .btn{flex:none;white-space:nowrap}
 .nextbar.here{background:#F4F8F2;border-color:#D7E6D1}.nextbar.here .nb-t b{color:#2F6B3A}.nextbar.done{background:#F4F8F2;border-color:#D7E6D1}
-dialog.guide{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;border:0;border-radius:22px;padding:22px 22px 18px;box-shadow:0 30px 80px -20px rgba(11,13,18,.5);color:var(--ink)}
-dialog.guide::backdrop{background:rgba(11,13,18,.45);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-.g-x{position:absolute;top:12px;right:14px}.g-x button{font-size:18px;text-decoration:none!important;color:var(--stone)!important}
-.g-h{display:flex;gap:14px;align-items:center;padding-right:24px}.g-e{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:linear-gradient(135deg,#FBF4E4,#F3E6CC)}
-.g-k{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#7A5A1E;font-weight:700}.guide h2{font-size:20px;margin:2px 0 0;outline:0}.g-d{margin:12px 0 6px;color:var(--stone);font-size:14.5px;line-height:1.55}
-.g-s{counter-reset:g;list-style:none;margin:10px 0;padding:0;display:flex;flex-direction:column;gap:8px}.g-s li{counter-increment:g;display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:14px;line-height:1.5}
-.g-s li::before{content:counter(g);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#141A22;color:#fff;font-size:12px;font-weight:700}
-.g-tip{margin:6px 0 0;padding:10px 12px;border-radius:12px;background:#FAFAF8;border:1px solid var(--line);font-size:13.5px}
-.g-flow{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.g-flow summary{cursor:pointer;font-weight:600;font-size:14px}.g-flow ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
-.g-flow li{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:start;font-size:13px}.g-flow li span{font-size:18px}.g-flow small{display:block;color:var(--stone)}.g-flow a{color:var(--ink);text-decoration:none}
-.g-next{margin-top:14px;padding:12px 14px;border-radius:14px;background:linear-gradient(90deg,#FBF4E4,#fff);border:1px solid #EADFC9;display:flex;flex-direction:column;gap:6px;align-items:flex-start}.g-next small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#7A5A1E;font-weight:700}.g-next p{margin:0;font-size:14px}
-.g-f{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.g-f label{font-size:12.5px;color:var(--stone);font-weight:500}
 input[type=color]{height:44px;padding:4px;cursor:pointer;min-width:64px}input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:6px}
 .pipe li{padding-right:22px}.top .add-post{white-space:nowrap}.bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}.bulk select{width:auto}
 .card>.badge{align-self:flex-start}.new-brand input{width:240px;max-width:100%}.danger-zone{border-color:#F0C9BD!important}@media (hover:none){.dnd-hint{display:none}}.danger-zone h2{color:var(--bad)}
 @media (max-width:900px){.top .grow{display:none}.top select{min-width:0;flex:1 1 auto}.top form.row{flex:1 1 auto;min-width:0}.help-btn .help-t{display:none}.help-btn{padding:6px!important}}
-@media (max-width:600px){.top{gap:8px}.top .add-post span{display:none}.top .add-post{min-width:40px;padding:8px 12px!important;font-size:18px}.nextbar{flex-wrap:wrap}.nextbar .btn{width:100%}dialog.guide{padding:18px 16px 14px;border-radius:18px}.g-f form,.g-f button{width:100%}}`;
+@media (max-width:600px){.top{gap:8px}.top .add-post span{display:none}.top .add-post{min-width:40px;padding:8px 12px!important;font-size:18px}.nextbar{flex-wrap:wrap}.nextbar .btn{width:100%}}`;
 
 export const CSS = `
 :root{--night:#0B0D12;--ink:#141A22;--graphite:#2A2F38;--gold:#B08433;--champ:#E2BE7A;--champ-l:#F3E6CC;--stone:#6B6558;--paper:#F7F4EE;--line:#DDD7CA;--surf:#fff;--soft:#FBF9F5;--muted-d:#A3ABB8;--ok:#24502B;--ok-bg:#E3EFE4;--warn:#6B4A0F;--warn-bg:#F7E9CF;--bad:#7A2418;--bad-bg:#F6E1DE}
@@ -333,7 +325,8 @@ ${TUREV_CSS}
 ${GUIDE_CSS}
 ${SETUP_CSS}
 ${LANDING_CSS}
-${GALERI_CSS}`;
+${GALERI_CSS}
+${TASKS_CSS}`;
 
 // Stil ve betik adresi içerikle değişir: yeni sürümde tarayıcı eski dosyayı önbellekten kullanmaz
 const REV = createHash('sha1').update(CSS + CLIENT_JS).digest('hex').slice(0, 8);
@@ -341,12 +334,17 @@ export const ASSETS = `<link rel="stylesheet" href="/app.css?v=${REV}"><script s
 const HEAD = (title, extra = '') => `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${extra}<title>${esc(title)} · Arvela Social</title>
 <link rel="icon" href="/favicon.svg">${ASSETS}</head>`;
 
+// Görünüm boyutu (0.15): kişiye özel, users.ui_size
+export const SIZES = { kompakt: ['Kompakt', 'Ekrana daha çok şey sığar.'], normal: ['Normal', 'Dengeli boyut.'], genis: ['Geniş', 'Büyük yazı, bol boşluk.'] };
+const sizeMenu = (ctx) => `<details class="acts sz-q"><summary aria-label="Görünüm boyutu" title="Görünüm boyutu">Aa</summary><form method="post" action="/hesabim/gorunum">${csrf(ctx)}<input type="hidden" name="back" value="${esc(pathOf(ctx) + (ctx.url?.search || ''))}">${Object.entries(SIZES).map(([k, [t]]) => `<button name="boyut" value="${k}"${k === ctx.user.ui_size ? ' aria-pressed="true"' : ''}>${t}</button>`).join('')}</form></details>`;
+
 export function layout(ctx, title, body, active = '') {
   const u = ctx.user; const ws = ctx.ws;
   // 0.14 "Galeri": 6 ana başlık (nav.mjs); alt sayfalar başlığın içinde sekme, seyrek sayfalar Ayarlar merkezinde
   const sec = sectionOf(active); const menu = menuFor({ admin: ctx.admin, role: u.role }); const here = pathOf(ctx);
+  const T = ctx.tasks; const task = T && ctx.lim?.usable; // onaylayıcıda ctx.tasks yoktur
   const wait = Number(ctx.flow?.approvedWaiting || 0);
-  const item = (k, href, ic, label, n = 0) => `<a class="rail-n${sec === k ? ' on' : ''}" href="${href}"${sec === k ? ' aria-current="true"' : ''}>${icon(ic)}<span>${label}</span>${n ? `<b class="rail-c" aria-label="${n} gönderi bekliyor">${n}</b>` : ''}</a>`;
+  const item = (k, href, ic, label, n = 0, what = 'gönderi bekliyor', tone = '') => `<a class="rail-n${sec === k ? ' on' : ''}" href="${href}"${sec === k ? ' aria-current="true"' : ''}>${icon(ic)}<span>${label}</span>${n ? `<b class="rail-c${tone}" aria-label="${n} ${what}">${n}</b>` : ''}</a>`;
   const tabs = menu.find(m => m.k === sec)?.tabs || []; const showTabs = tabs.length > 1 && tabs.some(t => t[0] === here);
   const brands = ctx.brands || [];
   const sw = brands.length > 1 ? `<form method="post" action="/marka-sec">${csrf(ctx)}<select name="brand_id" aria-label="Marka" data-autosubmit>${brands.map(b => `<option value="${b.id}"${b.id === ctx.brand?.id ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select><noscript><button class="ghost">Seç</button></noscript></form>`
@@ -355,18 +353,20 @@ export function layout(ctx, title, body, active = '') {
     : ctx.admin ? '' : ws && !ctx.lim?.usable ? `<div class="err">Hesabınız salt okunur durumda (${ws.status === 'askida' ? 'askıya alındı' : 'deneme süresi bitti'}). Devam etmek için <a href="/paket">paketinizi seçin</a>.</div>`
     : ws?.status === 'deneme' ? `<div class="note">Deneme sürümü: ${esc(String(Math.max(0, Math.ceil((new Date(ws.trial_ends) - new Date()) / 864e5) + 1)))} gün kaldı. <a href="/paket">Paket seç</a></div>` : '';
   const nb = nextBar(ctx); const ini = String(u.name || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR');
-  return `${HEAD(title)}<body>
-<div class="app"><aside class="rail" id="side"><a class="rail-l" href="/" aria-label="Arvela Social, ana sayfa">${symbol('light', 46)}</a><a class="rail-h" href="/">${brandLine('light', 104)}</a>
-<nav aria-label="Ana menü" style="display:contents">${menu.map(m => item(m.k, m.href, { sonuc: 'analitik' }[m.k] || m.k, m.t, m.k === 'onay' ? wait : 0)).join('')}</nav>
+  return `${HEAD(title)}<body class="sz-${Object.hasOwn(SIZES, u.ui_size) ? u.ui_size : 'kompakt'}">
+<div class="app"${T ? ' data-tasks' : ''}><aside class="rail" id="side"><a class="rail-l" href="/" aria-label="Arvela Social, ana sayfa">${symbol('light', 46)}</a><a class="rail-h" href="/">${brandLine('light', 104)}</a>
+<nav aria-label="Ana menü" style="display:contents">${menu.map(m => item(m.k, m.href, { sonuc: 'analitik' }[m.k] || m.k, m.t, ...(m.k === 'gorev' ? (T?.geciken ? [T.geciken, 'geciken görev', ' red'] : [T?.bugun || 0, 'görev bugün bitmeli']) : [m.k === 'onay' ? wait : 0]))).join('')}</nav>
 <div class="rail-f">${item('ayar', '/ayarlar', 'ayar', 'Ayarlar')}<a class="me-av" href="/hesabim" title="${esc(u.name)} · ${esc(ws?.name || '')}" aria-label="Hesabım: ${esc(u.name)}">${esc(ini)}</a><form method="post" action="/cikis">${csrf(ctx)}<button class="out">Çıkış</button></form></div></aside>
 <div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Menüyü aç" aria-controls="side" aria-expanded="false">${icon('menu')}</button><a class="lg" href="/">${brandLine('light', 92)}</a><div class="sw">${sw}</div><span class="grow"></span>${nb}
-${guideBtn(ctx)}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Yeni gönderi</span></a>' : ''}</header><main class="wrap">${sw && brands.length > 1 ? `<div class="sw-m">${sw}</div>` : ''}${banner}${showTabs ? `<nav class="tabs" aria-label="${esc(menu.find(m => m.k === sec).t)} sayfaları">${tabs.map(([h, t]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>` : ''}${nb ? `<div class="nb-m">${nb}</div>` : ''}${body}</main></div></div>${doneToast(ctx)}${guideDialog(ctx)}</body></html>`;
+${guideBtn(ctx)}${sizeMenu(ctx)}${task ? `<a class="btn ghost add-task" href="/gorev/yeni" data-panel data-task-new title="Görev ekle (Ctrl + G)" aria-label="Görev ekle">${icon('gorev')}<span>Görev ekle</span></a>` : ''}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Yeni gönderi</span></a>' : ''}</header><main class="wrap">${sw && brands.length > 1 ? `<div class="sw-m">${sw}</div>` : ''}${banner}${showTabs ? `<nav class="tabs" aria-label="${esc(menu.find(m => m.k === sec).t)} sayfaları">${tabs.map(([h, t]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>` : ''}${nb ? `<div class="nb-m">${nb}</div>` : ''}${guidePanel(ctx)}${body}${taskSection(ctx)}</main></div></div>${doneToast(ctx)}</body></html>`;
 }
 
 // ---------- Sayfa rehberi (0.9) ----------
 const pathOf = (ctx) => ctx.url?.pathname || '/';
 const guideOf = (ctx) => { const k = guideKey(pathOf(ctx)); const g = k && GUIDES[k]; return g && (!g.agency || ctx.admin) ? { k, g } : null; };
-const guideBtn = (ctx) => guideOf(ctx) ? '<button type="button" class="help-btn" data-guide-open aria-haspopup="dialog" aria-controls="guide" title="Bu sayfa nasıl kullanılır"><span aria-hidden="true">?</span><span class="help-t">Nasıl kullanılır</span></button>' : '';
+// Kapatılan rehberler tarayıcıda "ho" çerezinde durur (anahtar.anahtar… ya da * hepsi); sunucu okur, sayfa açılırken zıplamaz
+const guideShut = (ctx, k) => { const v = ctx.req ? String(parseCookies(ctx.req).ho || '').split('.') : []; return { all: v.includes('*'), here: v.includes(k) }; };
+const guideBtn = (ctx) => { const x = guideOf(ctx); if (!x) return ''; const c = guideShut(ctx, x.k); return `<button type="button" class="help-btn" data-guide-open aria-controls="guide" aria-expanded="${!c.all && !c.here}" title="Bu sayfada ne yapabilirsiniz?" aria-label="Bu sayfada ne yapabilirsiniz?"><span aria-hidden="true">?</span></button>`; };
 const samePage = (ctx, href) => { const [p, qs] = String(href).split('#')[0].split('?'); return p === pathOf(ctx) && (!qs || (ctx.url?.search || '').includes(qs)); };
 // Sürekli yönlendirme tek yerdedir: üst çubuktaki hap. Bugün ve Yol haritası aynı işi kendi içinde büyük gösterir.
 function nextBar(ctx) {
@@ -374,16 +374,13 @@ function nextBar(ctx) {
   const n = flowNext(ctx.flow, { admin: ctx.admin }); if (n.done || samePage(ctx, n.href)) return '';
   return `<a class="nb" href="${esc(n.href)}" title="${esc(n.text)}"><span aria-hidden="true">${n.e}</span><span>Sırada: ${esc(n.short || n.text)}</span></a>`;
 }
-function guideDialog(ctx) {
-  const x = guideOf(ctx); if (!x) return ''; const { k, g } = x;
-  const n = ctx.flow && ctx.user?.role !== 'approver' ? flowNext(ctx.flow, { admin: ctx.admin }) : null;
-  const nx = n && !n.done && !samePage(ctx, n.href) ? [n.href, n.label, n.text] : g.n && !samePage(ctx, g.n[0]) ? [g.n[0], g.n[1], ''] : null;
-  const flow = g.flow && ctx.admin ? `<details class="g-flow"${k === 'ajans' ? ' open' : ''}><summary>🗺️ Büyük resim: ajans süreci 8 adım</summary><ol>${FLOW.map(([e, t, d, h]) => `<li><span aria-hidden="true">${e}</span><div><a href="${h}"><b>${esc(t)}</b></a><small>${esc(d)}</small></div></li>`).join('')}</ol></details>` : '';
-  return `<dialog class="guide" id="guide" data-guide="${esc(k)}" aria-labelledby="guide-t"><form method="dialog" class="g-x"><button class="linkbtn" aria-label="Kapat">✕</button></form>
-<div class="g-h"><span class="g-e" aria-hidden="true">${g.e}</span><div><p class="g-k">Bu sayfa nasıl kullanılır</p><h2 id="guide-t" tabindex="-1" autofocus>${esc(g.t)}</h2></div></div><p class="g-d">${esc(g.d)}</p>
-<ol class="g-s">${g.s.map(t => `<li>${esc(t)}</li>`).join('')}</ol>${g.tip ? `<p class="g-tip">💡 ${esc(g.tip)}</p>` : ''}${flow}
-${nx ? `<div class="g-next"><small>Sıradaki adım</small>${nx[2] ? `<p>${esc(nx[2])}</p>` : ''}<a class="btn gold" href="${esc(nx[0])}">${esc(nx[1])} →</a></div>` : ''}
-<div class="g-f"><label class="chk"><input type="checkbox" data-guide-off> Yeni sayfalarda rehberi kendiliğinden açma</label><form method="dialog"><button class="ghost">Anladım</button></form></div></dialog>`;
+function guidePanel(ctx) {
+  const x = guideOf(ctx); if (!x) return ''; const { k, g } = x; const c = guideShut(ctx, k);
+  const nx = g.n && !samePage(ctx, g.n[0]) && !(ctx.user?.role === 'approver' && /^\/(gorev|studyo|planla|dna|strateji|moodboard|istem|marka-kurulum)/.test(g.n[0])) ? g.n : null; // kişiye özel sıradaki iş üst çubukta
+  const flow = g.flow && ctx.admin ? `<details class="more"><summary>🗺️ Büyük resim: ajans süreci ${FLOW.length} adım</summary><ol class="ho-f">${FLOW.map(([e, t, d, h]) => `<li><span aria-hidden="true">${e}</span><div><a href="${h}"><b>${esc(t)}</b></a> <small>${esc(d)}</small></div></li>`).join('')}</ol></details>` : '';
+  return `<section class="ho" id="guide" data-guide="${esc(k)}" aria-labelledby="guide-t"${c.all || c.here ? ' hidden' : ''}><div class="ho-h"><h2 id="guide-t" tabindex="-1">💡 Bu sayfada ne yapabilirsiniz?</h2><button type="button" class="linkbtn" data-guide-close>Kapat ✕</button></div><p class="ho-d"><b>${g.e} ${esc(g.t)}:</b> ${esc(g.d)}</p>
+<ul class="ho-s">${(STEPS[k] || []).map(([e, t, d]) => `<li><span aria-hidden="true">${e}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></li>`).join('')}</ul>${flow}
+<div class="ho-b">${g.tip ? `<span>📌 ${esc(g.tip)}</span>` : ''}${nx ? `<a href="${esc(nx[0])}">Sonraki: ${esc(nx[1])} →</a>` : ''}<label class="chk"><input type="checkbox" data-guide-off${c.all ? ' checked' : ''}> Bütün sayfalarda kapalı tut</label></div></section>`;
 }
 
 // Oturumsuz geniş sayfa (müşteri onay bağlantısı)

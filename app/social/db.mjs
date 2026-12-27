@@ -132,4 +132,22 @@ export async function migrate() {
   await q(`CREATE INDEX IF NOT EXISTS product_scans_brand ON product_scans(brand_id, id)`);
   await q(`UPDATE product_scans SET status='hata', error='Sunucu yeniden başladı; tarama yeniden denenecek.', done_at=now() WHERE status='calisiyor'`);
   await q(`DELETE FROM sessions WHERE expires_at < now()`);
+  // Görevler (0.15): ekip içi iş takibi. Bağlandığı kayıt adresle tutulur (ref_url); geçmiş görev silinse de kalır.
+  await q(`CREATE TABLE IF NOT EXISTS tasks (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT REFERENCES brands(id) ON DELETE SET NULL,
+    title TEXT NOT NULL, notes TEXT, status TEXT NOT NULL DEFAULT 'yapilacak' CHECK (status IN ('yapilacak','yapiliyor','bekliyor','bitti','iptal')), wait_note TEXT,
+    priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('dusuk','normal','yuksek','acil')), due_at TIMESTAMPTZ, remind_at TIMESTAMPTZ, reminded_at TIMESTAMPTZ, overdue_at TIMESTAMPTZ,
+    ref_type TEXT, ref_id INT, ref_url TEXT, ref_label TEXT, checklist JSONB NOT NULL DEFAULT '[]', created_by INT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ, done_by INT REFERENCES users(id) ON DELETE SET NULL)`);
+  await q(`CREATE INDEX IF NOT EXISTS tasks_ws ON tasks(workspace_id, status, due_at)`);
+  await q(`CREATE TABLE IF NOT EXISTS task_people (task_id INT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('sorumlu','izleyen')), PRIMARY KEY (task_id, user_id, role))`);
+  await q(`CREATE INDEX IF NOT EXISTS task_people_user ON task_people(user_id)`);
+  await q(`CREATE TABLE IF NOT EXISTS task_comments (id SERIAL PRIMARY KEY, task_id INT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, user_id INT REFERENCES users(id) ON DELETE SET NULL, author TEXT, body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await q(`CREATE INDEX IF NOT EXISTS task_comments_task ON task_comments(task_id)`);
+  await q(`CREATE TABLE IF NOT EXISTS task_files (id SERIAL PRIMARY KEY, task_id INT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, user_id INT REFERENCES users(id) ON DELETE SET NULL, name TEXT NOT NULL, mime TEXT, size INT NOT NULL, bytes BYTEA NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await q(`CREATE INDEX IF NOT EXISTS task_files_task ON task_files(task_id)`);
+  await q(`CREATE TABLE IF NOT EXISTS task_history (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, task_id INT NOT NULL, task_title TEXT, user_id INT REFERENCES users(id) ON DELETE SET NULL, author TEXT,
+    action TEXT NOT NULL, field TEXT, old_v TEXT, new_v TEXT, at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await q(`CREATE INDEX IF NOT EXISTS task_history_ws ON task_history(workspace_id, id DESC)`);
+  await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS task_digest DATE`); // günlük görev özeti en son hangi gün gitti
+  await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_size TEXT NOT NULL DEFAULT 'kompakt'`); // kompakt | normal | genis
 }
