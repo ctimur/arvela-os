@@ -20,15 +20,17 @@ import { registerAi, migrateAi } from './ext-ai.js';
 import { registerSuggest, migrateSuggest } from './ext-suggest.js';
 import { registerOps, migrateOps } from './ext-ops.js';
 import { registerNotify, migrateNotify } from './ext-notify.js';
-import { registerDecisions, migrateDecisions, parseMultipart, decisionForm, parseRequest, BODY_MAX } from './ext-decisions.js';
+import { registerDecisions, migrateDecisions, parseMultipart, decisionForm, parseRequest, BODY_MAX, VIA } from './ext-decisions.js';
 import { registerGorev, migrateGorev } from './ext-gorev.js';
 import { migrateGorevPlan } from './ext-gorev-plan.js';
 import { GOREV_CSS } from './gorev-ui.js';
+import { registerPuan, migratePuan, PUAN_CSS } from './ext-puan.js';
+import { registerMarka, migrateMarka, MARKA_CSS } from './ext-marka.js';
 import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.43.1';
+const VERSION = '0.44.0';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -386,7 +388,7 @@ function layout(ctx, title, body, active = '') {
   if (u && themeId === 'ufuk') { const c = ufukChrome({ ctx, active, svg, out, langSwitch: langSwitch(ctx, 'dark'), boyut: boyutSec, newMenu, infoBtn, crumb: crumbM?.[1], rol: h(ROLE[u.role]) }); top = c.top; side = c.side; sky = c.sky; main = c.pre + basliktanSonra(main, ctx.band); }
   return `<!doctype html><html lang="tr" data-mode="${mode}"${u ? ` data-boyut="${boyut}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
 <title>${h(title)} · Arvela OS</title>${ICON_LINKS}<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${u && u.role !== 'client' ? GOREV_CSS : ''}${u ? REHBER_CSS : ''}${pageTheme.css}${darkOk ? DARK_CSS : ''}${u ? BOYUT_CSS : ''}</style></head><body${cookies.ayrinti === '1' ? ' class="info-on"' : ''}><a class="skip" href="#icerik">İçeriğe geç</a>${pageTheme.banner}
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${u && u.role !== 'client' ? GOREV_CSS : ''}${u ? REHBER_CSS + PUAN_CSS + MARKA_CSS : ''}${pageTheme.css}${darkOk ? DARK_CSS : ''}${u ? BOYUT_CSS : ''}</style></head><body${cookies.ayrinti === '1' ? ' class="info-on"' : ''}><a class="skip" href="#icerik">İçeriğe geç</a>${pageTheme.banner}
 ${side}<div class="shell${u ? '' : ' bare'}">${sky}${top}
 <main id="icerik" class="${insp ? 'has-insp' : ''}"><div class="page-main">${flash}${main}</div>${insp}</main></div>${staffish ? cmdk(u) : ''}<script src="/app.js?v=${VERSION}" defer></script></body></html>`;
 }
@@ -405,7 +407,7 @@ const csrfField = (ctx) => ctx.session ? `<input type="hidden" name="csrf" value
 function authPage(title, body) {
   const uf = currentTheme(1).id === 'ufuk'; const dil = langSwitch({ url: { pathname: '/giris', search: '' } });
   return `<!doctype html><html lang="tr" data-mode="${uf ? 'koyu' : 'sistem'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0B0D12"><title>${h(title)} · Arvela OS</title>${ICON_LINKS}
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${currentThemeCss(1)}${DARK_CSS}</style></head>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${PUAN_CSS}${currentThemeCss(1)}${DARK_CSS}</style></head>
 <body>${uf ? ufukGiris(body, dil) : `<div class="auth"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><p class="brand" style="color:var(--ink);margin:0">Arvela<span>OS</span></p>${dil}</div>${body}</div></div>`}</body></html>`;
 }
 
@@ -419,7 +421,7 @@ function parseCookies(req) {
   return out;
 }
 // Dosya yüklemesi yalnız karar ve görev formlarında kabul edilir (multipart/form-data, en çok ~26 MB).
-const MULTIPART_PATHS = /^\/(karar\/[^/]+\/onay|portal\/onay|onaylar)\/\d+(\/karar)?$|^\/gorevler\/yeni$|^\/gorev\/\d+\/dosya$/;
+const MULTIPART_PATHS = /^\/(karar\/[^/]+\/onay|portal\/onay|onaylar)\/\d+(\/karar)?$|^\/gorevler\/yeni$|^\/gorev\/\d+\/dosya$|^\/portal\/gorunum$|^\/musteriler\/\d+\/gorunum$/;
 function readMultipart(req) {
   return new Promise((resolve, reject) => {
     const chunks = []; let n = 0;
@@ -465,6 +467,8 @@ async function loadSession(req) {
 }
 let hooks = null; // otomasyon kancaları (ext-automation.js)
 let flow = null; // aşama akışı (ext-flow.js)
+let puan = null; // memnuniyet puanı (ext-puan.js)
+let marka = null; // portalda müşteri logosu ve kapağı (ext-marka.js)
 let decisions = null; // müşteri kararları (ext-decisions.js)
 let ai = null; // yapay zekâ işleri (ext-ai.js)
 let suggest = null; // yapay zekâ önerileri, alt görev, kontrol listesi, hatırlatma (ext-suggest.js)
@@ -608,7 +612,7 @@ route('GET', '/musteriler/:id', async (ctx, res, p) => {
   const f = csrfField(ctx);
   const HEAD = `
 <div class="page-head"><div><h1>${h(c.name)}</h1><div class="chips">${badge(CLIENT_ST[c.status])}${c.is_demo ? badge('Demo verisi', 'warn') : ''}${c.contact_name ? `<span class="muted">${h(c.contact_name)}</span>` : ''}${c.phone ? `<a href="tel:${h(c.phone.replace(/[^+\d]/g, ''))}">${h(c.phone)}</a>` : ''}${c.email ? `<a href="mailto:${h(c.email)}">${h(c.email)}</a>` : ''}</div></div>
-<nav class="jump" aria-label="Sayfa içi"><a href="#hizmetler">Hizmetler</a><a href="#projeler">Projeler</a><a href="#onaylar">Kararlar</a><a href="/musteriler/${c.id}/siteler">Siteler</a><a href="/satis/${c.id}">Satış geçmişi</a><a href="/musteriler/${c.id}/karar">Karar bağlantısı</a></nav></div>
+<nav class="jump" aria-label="Sayfa içi"><a href="#hizmetler">Hizmetler</a><a href="#projeler">Projeler</a><a href="#onaylar">Kararlar</a><a href="/musteriler/${c.id}/siteler">Siteler</a><a href="/satis/${c.id}">Satış geçmişi</a><a href="/musteriler/${c.id}/karar">Karar bağlantısı</a><a href="/musteriler/${c.id}/gorunum">Logo ve kapak</a></nav></div>
 `;
   const DET = `<details class="card"><summary>Firma bilgileri</summary><form class="stack" method="post" action="/musteriler/${c.id}">${f}
 <div class="row"><label>Firma adı<input name="name" value="${h(c.name)}" required></label><label>Sektör<input name="sector" value="${h(c.sector)}"></label><label>Durum<select name="status">${opts(CLIENT_ST, c.status)}</select></label></div>
@@ -645,11 +649,12 @@ ${ctx.user.role === 'admin' ? `<details class="add"${cu.length ? '' : ' open'}><
 <p class="muted">Müşteri bağlantıdan kendi şifresini belirler (${7} gün geçerli). Henüz giriş yapmamış bir e-postayı yeniden davet ederseniz eski bağlantı geçersiz olur.</p></details>` : ''}</section>`;
   if (!splitRecord(ctx)) return send(res, 200, layout(ctx, c.name, `<nav class="crumb"><a href="/musteriler">Müşteriler</a></nav>${HEAD}${DET}${REST}`, '/musteriler'));
   const lastNote = await one('SELECT n.kind, n.body, n.created_at FROM client_notes n WHERE n.client_id=$1 ORDER BY n.created_at DESC LIMIT 1', [c.id]).catch(() => null);
+  const mem = await puan.ortalama(c.id);
   const activeSvc = svcs.filter(x => x.status === 'aktif').length; const openPrj = prjs.filter(x => x.status !== 'tamamlandi').length; const waitAp = aps.filter(x => x.status === 'bekliyor').length;
   const sum = [t`${activeSvc} aktif hizmet · ${openPrj} açık proje · ${waitAp} bekleyen onay`, lastNote ? t`Son temas: ${fmtDate(lastNote.created_at)} — ${String(lastNote.body || '').slice(0, 140)}` : 'Henüz temas kaydı yok.', ...(cu.length ? [] : ['Müşteri portalı hesabı yok.'])];
   const kv = [['Durum', badge(CLIENT_ST[c.status])], ['Yetkili', h(c.contact_name || '—')], ['Telefon', c.phone ? `<a href="tel:${h(c.phone.replace(/[^+\d]/g, ''))}">${h(c.phone)}</a>` : '—'],
-    ['E-posta', c.email ? `<a href="mailto:${h(c.email)}">${h(c.email)}</a>` : '—'], ['Sektör', h(c.sector || '—')], ['Portal', h(t`${cu.length} hesap`)]];
-  const SIDE_HEAD = `<div class="page-head"><div><h1>${h(c.name)}</h1></div><nav class="jump" aria-label="Sayfa içi"><a href="#hizmetler">Hizmetler</a><a href="#projeler">Projeler</a><a href="#onaylar">Kararlar</a><a href="/musteriler/${c.id}/siteler">Siteler</a><a href="/satis/${c.id}">Satış geçmişi</a><a href="/musteriler/${c.id}/karar">Karar bağlantısı</a></nav></div>`;
+    ['E-posta', c.email ? `<a href="mailto:${h(c.email)}">${h(c.email)}</a>` : '—'], ['Sektör', h(c.sector || '—')], ['Portal', h(t`${cu.length} hesap`)], ...(mem ? [['Memnuniyet', h(t`${mem.o.toLocaleString(locale())} / 5 (${mem.n} puan)`)]] : [])];
+  const SIDE_HEAD = `<div class="page-head"><div><h1>${h(c.name)}</h1></div><nav class="jump" aria-label="Sayfa içi"><a href="#hizmetler">Hizmetler</a><a href="#projeler">Projeler</a><a href="#onaylar">Kararlar</a><a href="/musteriler/${c.id}/siteler">Siteler</a><a href="/satis/${c.id}">Satış geçmişi</a><a href="/musteriler/${c.id}/karar">Karar bağlantısı</a><a href="/musteriler/${c.id}/gorunum">Logo ve kapak</a></nav></div>`;
   const SIDE_INFO = `<dl class="kv rec-kv">${kv.map(([k, v]) => `<dt class="muted">${k}</dt><dd>${v}</dd>`).join('')}</dl>${DET}`;
   const SIDE = SIDE_HEAD + '\n' + SIDE_INFO;
   if (['atlas', 'ufuk'].includes(themeOpts(ctx).id)) return send(res, 200, layout(ctx, c.name, `<nav class="crumb"><a href="/musteriler">Müşteriler</a></nav>${SIDE_HEAD}<section class="summary"><h2>Özet</h2>${sum.map(x => `<p>${h(x)}</p>`).join('')}</section>${REST}<aside class="insp"><section><h2>Müşteri bilgileri</h2>${SIDE_INFO}</section></aside>`, '/musteriler'));
@@ -763,10 +768,12 @@ route('GET', '/portal', async (ctx, res) => {
   const prjs = await all(`SELECT p.*, (SELECT count(*) FROM tasks t WHERE t.project_id=p.id)::int total, (SELECT count(*) FROM tasks t WHERE t.project_id=p.id AND t.status='bitti')::int done FROM projects p WHERE p.client_id=$1 ORDER BY (p.status='tamamlandi'), p.created_at DESC`, [cid]);
   const f = csrfField(ctx); const pending = aps.filter(a => a.status === 'bekliyor');
   const todo = await portalActions({ all, cid, h, fmtMoney }) + (flow && themeOpts(ctx).id !== 'ufuk' ? await flow.portalFlow(cid).catch(() => '') : '');
-  if (themeOpts(ctx).id === 'ufuk') return send(res, 200, layout(ctx, 'Portalım', await ufukPortal(ctx, { client: c, svcs, aps, todo, CS_ST, AP_ST, karar: (a) => decisionForm(a, `/portal/onay/${a.id}`, f, h) }), '/portal'));
-  send(res, 200, layout(ctx, 'Portalım', `<div><p class="eyebrow">Müşteri portalı</p><h1>${h(c?.name || 'Portal')}</h1></div>
+  const puanla = await puan.form(cid, '/portal/puan', f); ctx.markaAd = c?.name;
+  if (themeOpts(ctx).id === 'ufuk') return send(res, 200, layout(ctx, 'Portalım', await ufukPortal(ctx, { client: c, svcs, aps, todo: todo + puanla, logo: marka.logo(ctx), CS_ST, AP_ST, karar: (a) => decisionForm(a, `/portal/onay/${a.id}`, f, h) }), '/portal'));
+  send(res, 200, layout(ctx, 'Portalım', `<div class="mk-ust${ctx.marka?.kapak ? ' kapakli' : ''}">${ctx.marka?.kapak ? `<img src="${ctx.marka.kapak}" alt="">` : ''}${marka.logo(ctx)}<p class="eyebrow">Müşteri portalı</p><h1>${h(c?.name || 'Portal')}</h1><a href="/portal/gorunum">Logo ve kapak</a></div>
 ${todo}
 ${pending.length ? `<section class="card" style="border-color:var(--champ)"><h2>Onayınızı bekleyenler (${pending.length})</h2>${pending.map(a => decisionForm(a, `/portal/onay/${a.id}`, f, h)).join('')}</section>` : ''}
+${puanla}
 <section><h2 style="margin-bottom:12px">Hizmetleriniz</h2><div class="grid">${svcs.map(s => `<div class="card"><span class="muted">${h(s.cat)}</span><h3>${h(s.name)}</h3><div>${badge(CS_ST[s.status], s.status === 'aktif' ? 'ok' : 'warn')}</div></div>`).join('') || '<p class="muted">Hizmet kaydı yok.</p>'}</div></section>
 <section class="card"><h2>Projeleriniz</h2>${prjs.length ? `<div class="tbl"><table><tr><th>Proje</th><th>Durum</th><th>İlerleme</th><th>Teslim</th></tr>${prjs.map(p => `<tr><td>${h(p.name)}</td><td>${badge(PR_ST[p.status])}</td><td>${p.total ? Math.round(100 * p.done / p.total) : 0}%</td><td>${fmtDate(p.due_date)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Proje yok.</p>'}</section>
 <section class="card"><h2>Geçmiş onaylar</h2>${aps.filter(a => a.status !== 'bekliyor').map(a => `<p style="margin:0">${badge(AP_ST[a.status], a.status === 'onaylandi' ? 'ok' : 'bad')} ${h(a.title)}${a.choice ? ` · ${h(a.choice)}` : ''} <span class="muted">· ${fmtDate(a.decided_at)}</span></p>`).join('') || '<p class="muted">Henüz yok.</p>'}</section>`, '/portal'));
@@ -813,6 +820,7 @@ const server = http.createServer(async (req, res) => {
       if (r.method !== req.method) continue;
       const m = url.pathname.match(r.re); if (!m) continue;
       if (req.method === 'GET' && ctx.user && themeOpts(ctx).id === 'ufuk') ctx.band = await ufukBand(ctx).catch((e) => { console.error('ufuk bandı', e); return ''; });
+      if (req.method === 'GET' && ctx.user?.role === 'client') ctx.marka = await marka.oku(ctx.user.client_id).catch((e) => { console.error('müşteri görselleri', e); return null; });
       if (req.method === 'GET' && ctx.user) ctx.sayfaGorev = await gorev.sayfaGorevleri(ctx).catch((e) => { console.error('sayfa görevleri', e); return ''; });
       const params = Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]]));
       return await r.fn(ctx, res, params);
@@ -862,7 +870,9 @@ const todayPage = registerToday({ all, one, h, layout, need, STAFF, csrfField, e
 registerSync({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, onSynced: (a, before) => hooks?.onSiteSync(a, before) });
 registerSocial({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, send, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
 registerBooking({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, send, need, layout, h, csrfField, redirect, audit, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
-decisions = registerDecisions({ route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, APP_URL: process.env.APP_URL, cookie, parseCookies,
+puan = registerPuan({ route, one, q, need, h, csrfField, HttpError, int, redirect, STAFF, audit, fmtDate, VIA });
+marka = registerMarka({ route, all, one, q, need, layout, h, csrfField, HttpError, int, redirect, send, STAFF, audit });
+decisions = registerDecisions({ puan, route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, APP_URL: process.env.APP_URL, cookie, parseCookies,
   sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
 ai = registerAi({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, postHook: hooks.postHook, api: hooks.api, apiBody: hooks.body, onResult: (...a) => suggest.onResult(...a) });
 suggest = registerSuggest({ route, all, one, q, need, h, badge, fmtDate, csrfField, HttpError, int, redirect, STAFF, audit, aiDraft: (...a) => ai.draft(...a) });
@@ -871,7 +881,7 @@ registerIcons({ route });
 registerUfuk({ route, all, h, fmtMoney });
 const playbooks = registerPlaybooks({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate });
 const gorev = registerGorev({ route, all, one, q, need, layout, h, badge, csrfField, audit, HttpError, int, nn, opts, ROLE, TK_ST, STAFF, redirect, send, withTx, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false), APP_URL: process.env.APP_URL });
-registerWork({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra: async (ctx, pr) => (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
+registerWork({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, puan, projectExtra: async (ctx, pr) => (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
   taskExtra: async (ctx, tk) => (await flow.taskCard(ctx, tk)) + (await ai.taskCard(ctx, tk)) + (await suggest.taskCards(ctx, tk)), decisions, gorev });
 
-migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });
+migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migratePuan({ q })).then(() => migrateMarka({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });

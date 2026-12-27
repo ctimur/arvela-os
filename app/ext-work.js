@@ -66,7 +66,7 @@ document.querySelectorAll('form[data-confirm]').forEach(function(f){f.addEventLi
 })();`;
 
 export function registerWork(d) {
-  const { route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra, flowBanner, taskExtra, decisions, gorev } = d;
+  const { route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra, flowBanner, taskExtra, decisions, gorev, puan } = d;
   const WORKERS = ['admin', 'staff', 'freelancer'];
   const tkTone = { yapilacak: '', yapiliyor: 'warn', incelemede: 'warn', bitti: 'ok' };
   const prTone = { planlandi: '', surecte: 'warn', onayda: 'warn', tamamlandi: 'ok' };
@@ -178,6 +178,7 @@ ${p.description ? `<p class="desc">${h(p.description)}</p>` : ''}
 ${clients.length ? `<label>Müşteri<select name="client_id">${clients.map(c => `<option value="${c.id}"${c.id === p.client_id ? ' selected' : ''}>${h(c.name)}</option>`).join('')}</select></label>` : ''}
 <label>Açıklama<textarea name="description" rows="4">${h(p.description)}</textarea></label><div><button>Kaydet</button></div></form>
 ${ctx.user.role === 'admin' ? `<details class="danger"><summary>Projeyi sil</summary><form method="post" action="/projeler/${p.id}/sil" data-confirm="Proje ve ${cnt.n} görevi kalıcı olarak silinsin mi?">${f}<p class="muted">Projenin ${cnt.n} görevi ve notları da silinir; bağlı onaylar müşteride kalır.</p><button class="danger">Kalıcı olarak sil</button></form></details>` : ''}</details></section>
+${await puan.projeKutusu(ctx, p)}
 <section><h2>Müşteri kararları</h2>${aps.map(x => `<a class="line" href="/onaylar/${x.id}"><span class="grow"><strong>${h(x.title)}</strong><span class="muted">${fmtDate(x.decided_at || x.created_at)}${x.comment ? ' · ' + h(x.comment) : ''}</span></span>${badge(AP_ST[x.status], apTone(x.status))}</a>`).join('') || '<p class="muted">Bu projeye bağlı onay yok.</p>'}
 <details class="add"><summary>Müşteriden karar iste</summary><form class="stack" method="post" action="/projeler/${p.id}/onay">${f}<label>Konu<input name="title" required></label><label>Açıklama ya da bağlantı<textarea name="body" rows="2"></textarea></label>${decisions ? decisions.requestFields() : ''}<div><button class="gold">Karar iste</button></div></form></details></section></aside>`, '/projeler'));
   });
@@ -188,6 +189,7 @@ ${ctx.user.role === 'admin' ? `<details class="danger"><summary>Projeyi sil</sum
     if (ctx.user.role === 'admin' && int(b.client_id) && int(b.client_id) !== p.client_id && await one('SELECT 1 FROM clients WHERE id=$1 AND agency_id=$2', [int(b.client_id), ctx.user.agency_id])) cid = int(b.client_id);
     await q('UPDATE projects SET name=$1, status=$2, due_date=$3, description=$4, client_id=$5 WHERE id=$6',
       [nn(b.name) || p.name, PR_ST[b.status] ? b.status : p.status, nn(b.due_date), nn(b.description), cid, p.id]);
+    if (b.status === 'tamamlandi' && p.status !== 'tamamlandi') await puan.iste(p);
     if (cid !== p.client_id) await q('UPDATE approvals SET client_id=$1 WHERE project_id=$2 AND status=\'bekliyor\'', [cid, p.id]);
     await audit(ctx, 'project.update', { id: p.id }); redirect(res, `/projeler/${p.id}`);
   });

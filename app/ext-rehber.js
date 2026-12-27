@@ -70,6 +70,9 @@ export const YAP = [
   [/^\/musteriler\/\d+\/siteler$/, [
     S('🌐', 'Site ekleyin', 'Alan adını yazın; sağlık bilgisi eşitlemeyle dolar.', 'Add a site', 'Type the domain; health data fills in with the sync.'),
     S('🛡️', 'Riskleri görün', 'SSL, sürüm ve bilinen açıklar her sitenin yanındadır.', 'See the risks', 'SSL, version and known vulnerabilities are next to each site.')]],
+  [/^\/musteriler\/\d+\/gorunum$/, [
+    S('🎨', 'Müşterinin logosunu yükleyin', 'Müşteri portala ilk girdiğinde kendi markasını görür.', 'Upload the client\'s logo', 'The client sees their own brand on first sign-in.'),
+    S('🌅', 'Kapak fotoğrafı ekleyin', 'Müşterinin iş yerinden yatay bir fotoğraf seçin.', 'Add a cover photo', 'Pick a landscape photo of the client\'s business.')]],
   [/^\/musteriler\/\d+\/karar$/, [
     S('📧', 'Bağlantıyı e-postayla gönderin', 'Müşteri 6 haneli kodla doğrulayıp karar verir.', 'Email the link', 'The client verifies with a 6-digit code and decides.'),
     S('💬', 'WhatsApp\'tan paylaşın', 'Bağlantıyı oluşturup kopyalayın; bir kez gösterilir.', 'Share it on WhatsApp', 'Create and copy the link; it is shown once.'),
@@ -168,6 +171,9 @@ export const YAP = [
   [/^\/portal\/onaylar$/, [
     S('👍', 'Onaylayın', 'Ekibimiz hemen sıradaki aşamaya geçer.', 'Approve', 'Our team moves to the next stage right away.'),
     S('✍️', 'Düzeltme isteyin', 'Notunuz ilgili kişiye gider; düzelince yeniden size gelir.', 'Ask for changes', 'Your note goes to the right person and comes back to you once fixed.')]],
+  [/^\/portal\/gorunum$/, [
+    S('🎨', 'Logonuzu yükleyin', 'Zemini saydam bir PNG en iyi sonucu verir.', 'Upload your logo', 'A PNG with a transparent background works best.'),
+    S('🌅', 'Kapak fotoğrafı seçin', 'İş yerinizin yatay bir fotoğrafı portalınızın arka planı olur.', 'Pick a cover photo', 'A landscape photo of your business becomes the portal background.')]],
   [/^\/portal\/siteler$/, [
     S('🌐', 'Sitenizin sağlığını görün', 'Güvenlik ve bakım durumu renkle gösterilir.', 'See your site\'s health', 'Security and maintenance are shown in colour.')]],
   [/^\/portal\/teklifler(\/\d+)?$/, [

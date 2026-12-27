@@ -146,7 +146,7 @@ export function mailHtml(title, lines, cta) {
 }
 
 export function registerDecisions(d) {
-  const { route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, sendMail, APP_URL, cookie, parseCookies } = d;
+  const { route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, sendMail, APP_URL, cookie, parseCookies, puan } = d;
   const BASE = (APP_URL || 'https://os.arveladigital.com').replace(/\/$/, '');
   const setting = async (a, k) => (await one('SELECT value FROM settings WHERE agency_id=$1 AND key=$2', [a, k]))?.value;
   const shown = new Map();
@@ -180,7 +180,7 @@ export function registerDecisions(d) {
 
   route('GET', '/karar/:token', async (ctx, res, p) => {
     const l = await linkFor(p.token); if (!l) return gone(res);
-    const base = `/karar/${p.token}`; const msg = { gonderildi: 'Kod e-postanıza gönderildi. 10 dakika geçerlidir.', hata: 'Kod yanlış ya da süresi dolmuş. Yeniden deneyin.', cok: 'Çok fazla deneme yapıldı. Bir saat sonra yeniden deneyin.', gonderilemedi: 'Kod şu an gönderilemedi. Arvela ekibinize yazın.', tamam: 'Kararınız kaydedildi. Teşekkürler.' }[ctx.url.searchParams.get('m')];
+    const base = `/karar/${p.token}`; const msg = { gonderildi: 'Kod e-postanıza gönderildi. 10 dakika geçerlidir.', hata: 'Kod yanlış ya da süresi dolmuş. Yeniden deneyin.', cok: 'Çok fazla deneme yapıldı. Bir saat sonra yeniden deneyin.', gonderilemedi: 'Kod şu an gönderilemedi. Arvela ekibinize yazın.', tamam: 'Kararınız kaydedildi. Teşekkürler.', puan: 'Puanınız kaydedildi. Teşekkürler.' }[ctx.url.searchParams.get('m')];
     const flash = msg ? `<div class="${/hata|cok|gonderilemedi/.test(ctx.url.searchParams.get('m')) ? 'err' : 'flash'}">${h(msg)}</div>` : '';
     if (!sessOk(ctx, l)) {
       const sent = l.code_hash && new Date(l.code_expires) > new Date();
@@ -194,6 +194,7 @@ ${sent ? `<form class="stack" method="post" action="${base}/dogrula"><label>6 ha
     await q('UPDATE decision_links SET last_used_at=now() WHERE id=$1', [l.id]);
     page(res, 'Kararlarınız', `<p class="eyebrow">${h(l.client)}</p><h1>Kararlarınız</h1>${flash}
 ${pending.length ? `<p class="muted">Kararınız kaydedildiğinde ekibimiz bir sonraki aşamaya geçer ve size haber verir. Düzeltme isterseniz notunuz ilgili ekibe gider; düzeltme bitince yeniden onayınıza gelir.</p>${pending.map(a => decisionForm(a, `${base}/onay/${a.id}`, '', h)).join('')}` : '<p>Şu an sizden beklenen bir karar yok.</p>'}
+${await puan.form(l.client_id, `${base}/puan`, '')}
 ${done.length ? `<h2>Verdiğiniz son kararlar</h2>${done.map(a => `<p style="margin:0">${badge(AP_ST[a.status], a.status === 'onaylandi' ? 'ok' : 'bad')} ${h(a.title)}${a.choice ? ` · ${h(a.choice)}` : ''} <span class="muted">· ${fmtDate(a.decided_at)}</span></p>`).join('')}` : ''}`);
   });
 
@@ -227,6 +228,13 @@ ${done.length ? `<h2>Verdiğiniz son kararlar</h2>${done.map(a => `<p style="mar
     redirect(res, `/karar/${p.token}?m=tamam`);
   });
 
+  route('POST', '/karar/:token/puan/:id', async (ctx, res, p) => {
+    const l = await linkFor(p.token); if (!l) return gone(res);
+    if (!sessOk(ctx, l)) return redirect(res, `/karar/${p.token}`);
+    const x = await puan.ver(linkCtx(l), int(p.id), l.client_id, ctx.body, 'baglanti', `${l.contact_name || l.client} <${l.email}>`);
+    redirect(res, `/karar/${p.token}${x.gec ? '' : '?m=puan'}`);
+  });
+
   // ---------- ekip: bağlantı oluştur, gönder, iptal ----------
   async function clientFor(ctx, id) { const c = await one('SELECT * FROM clients WHERE id=$1 AND agency_id=$2', [id, ctx.user.agency_id]); if (!c) throw new HttpError(404, 'Müşteri bulunamadı.'); return c; }
   async function createLink(ctx, c, email, via) {
@@ -235,6 +243,9 @@ ${done.length ? `<h2>Verdiğiniz son kararlar</h2>${done.map(a => `<p style="mar
     return `${BASE}/karar/${token}`;
   }
   async function mailLink(agencyId, c, email, url, count) {
+    // Bekleyen karar yok ama teslim edilen iş puan bekliyorsa e-posta onu anlatır.
+    if (!count && await puan.bekleyen(c.id)) return sendMail(agencyId, { to: email, subject: 'Arvela · işiniz nasıldı?', kind: 'baglanti',
+      html: mailHtml(`Merhaba ${c.contact_name || c.name},`, ['İşinizi teslim ettik. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan 1 ile 5 arasında puan verebilirsiniz.', `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Puan ver', url]) }).catch(() => false);
     return sendMail(agencyId, { to: email, subject: `Arvela · kararınız bekleniyor${count ? ` (${count})` : ''}`, kind: 'baglanti',
       html: mailHtml(`Merhaba ${c.contact_name || c.name},`, [`Arvela ile yürüttüğünüz işlerde sizden ${count || 'bazı'} karar bekleniyor. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan karar verebilirsiniz.`, `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Kararlarımı gör', url]) }).catch(() => false);
   }

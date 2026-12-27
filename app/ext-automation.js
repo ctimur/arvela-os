@@ -8,7 +8,7 @@ import { leadScore, OPEN_STAGES } from './ext-crm.js';
 export const EVENTS = {
   'Satış': ['lead.create', 'lead.update', 'lead.stage', 'lead.note', 'lead.won', 'lead.assign'],
   'Müşteri': ['client.create', 'client.update', 'client_service.add', 'client_service.update', 'client_service.delete'],
-  'Proje': ['project.create', 'project.update', 'project.delete'],
+  'Proje': ['project.create', 'project.update', 'project.delete', 'rating.give'],
   'Görev': ['task.create', 'task.update', 'task.status', 'task.note', 'task.delete'],
   'Onay': ['approval.request', 'approval.update', 'approval.decide', 'approval.decide_for_client', 'approval.reopen', 'approval.withdraw'],
   'Teklif': ['quote.create', 'quote.send', 'quote.decide', 'quote.withdraw', 'quote.copy'],
@@ -20,6 +20,7 @@ export const EVENT_LABEL = {
   'lead.create': 'Yeni aday', 'lead.update': 'Aday güncellendi', 'lead.stage': 'Aday aşaması değişti', 'lead.note': 'Adayla iletişim kaydı', 'lead.won': 'Aday kazanıldı', 'lead.assign': 'Aday bir kişiye atandı',
   'client.create': 'Yeni müşteri', 'client.update': 'Müşteri güncellendi', 'client_service.add': 'Hizmet eklendi', 'client_service.update': 'Hizmet güncellendi', 'client_service.delete': 'Hizmet silindi',
   'project.create': 'Yeni proje', 'project.update': 'Proje güncellendi', 'project.delete': 'Proje silindi',
+  'rating.give': 'Müşteri işe puan verdi', 'rating.request': 'Müşteriden puan istendi', 'rating.withdraw': 'Puan isteği geri çekildi', 'client.image': 'Portal logosu ya da kapağı değişti',
   'task.create': 'Yeni görev', 'task.update': 'Görev güncellendi', 'task.status': 'Görev durumu değişti', 'task.note': 'Göreve not eklendi', 'task.delete': 'Görev silindi',
   'task.snooze': 'Görev ertelendi', 'task.people': 'Görevin kişileri değişti', 'task.wait': 'Görev beklemeye alındı ya da sürdürüldü', 'task.file': 'Görev dosyaları değişti', 'task.overdue': 'Görevin süresi geçti', 'task.template': 'Görev şablondan açıldı', 'task.repeat': 'Göreve tekrar kuruldu', 'task_series.update': 'Tekrarlayan görev değişti', 'task_series.delete': 'Tekrarlayan görev silindi',
   'task_template.create': 'Görev şablonu oluşturuldu', 'task_template.update': 'Görev şablonu değişti', 'task_template.apply': 'Görev şablonu kullanıldı', 'task_template.delete': 'Görev şablonu silindi',
