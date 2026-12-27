@@ -1,0 +1,32 @@
+name: Yapay zekâ katmanı canlı test
+
+# Arvela OS'in ortak yapay zekâ katmanını gerçek modellerle dener (Claude ve yedek OpenAI, birer kısa çağrı).
+on:
+  pull_request:
+    branches: [main]
+    paths: ['app/yz-motor.js', 'tests/canli/**', '.github/workflows/yz-motor-live.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yz-motor-live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: İki motoru gerçek modelle dene
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: node tests/canli/yz_motor_canli.mjs

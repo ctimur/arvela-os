@@ -67,6 +67,7 @@
   "\"İş paketine süre kaydedildi\": \"Time logged on work package\",",
   "\"Otomasyon\": \"Automation\",",
   "\"Tüm aşamalar bitti\": \"All stages done\",",
+  "\"Tutar (bütçe için)\": \"Amount (for budget)\",",
   "\"Henüz sonuç yok.\": \"No result yet.\",",
   "\"Durumu tek dokunuşla değiştirin. \\\"Bitti\\\" dediğinizde akıştaki sıradaki aşama açılır ve sorumlusuna haber gider.\": \"Change the status with one tap. When you mark it \\\"Done\\\", the next stage opens and its owner is notified.\",",
   "\"Alan etiketleri\": \"Field labels\",",
@@ -148,8 +149,11 @@
   "    await audit(ctx, 'decision.link_revoke', { id: int(p.id), client: l.client_id }); redirect(res, `/musteriler/${l.client_id}/karar`);"
  ],
  "ext-ai.js": [
+  "Çıktın bir insan tarafından kontrol edilip onaylanacak bir taslaktır; sonunda \"Kontrol listesi:\" başlığıyla 3–6 maddelik bir kontrol listesi ver.`;",
   "    const t = await one(`SELECT t.*, p.name pname, p.description pdesc, p.playbook, p.ai_engine, p.client_id, s.name service FROM tasks t JOIN projects p ON p.id=t.project_id LEFT JOIN services s ON s.id=p.service_id WHERE t.id=$1 AND t.agency_id=$2`, [taskId, a]);",
-  "    return `<section class=\"flowbar small\"><p class=\"eyebrow\">Yapay zekâ · Claude</p><p>${cfg.enabled ? 'Claude bu görevin tanımına, hizmet kitabına ve kabul ölçütüne göre bir taslak hazırlar. Taslak notlara düşer, görev \"İncelemede\" olur; siz kontrol edip \"Bitti\" yapınca akış ilerler.' : 'Yapay zekâ henüz kapalı. Ayarlar → Yapay zekâ\\'dan açınca bu aşamanın taslağı Claude ile hazırlanır.'}${cfg.enabled && !cfg.piiOk ? ' Müşteri adı ve iletişim bilgileri maskelenerek gönderilir.' : ''}</p>"
+  "    if (job.status === 'bitti') return { id: job.id, status: job.status };",
+  "    return `<section class=\"flowbar small\"><p class=\"eyebrow\">Yapay zekâ · Claude</p><p>${cfg.enabled ? 'Claude bu görevin tanımına, hizmet kitabına ve kabul ölçütüne göre bir taslak hazırlar. Taslak notlara düşer, görev \"İncelemede\" olur; siz kontrol edip \"Bitti\" yapınca akış ilerler.' : 'Yapay zekâ henüz kapalı. Ayarlar → Yapay zekâ\\'dan açınca bu aşamanın taslağı Claude ile hazırlanır.'}${cfg.enabled && !cfg.piiOk ? ' Müşteri adı ve iletişim bilgileri maskelenerek gönderilir.' : ''}</p>",
+  "      one(`SELECT count(*)::int n, count(*) FILTER (WHERE status='bitti')::int ok, count(*) FILTER (WHERE status='hata')::int bad FROM ai_jobs WHERE agency_id=$1 AND created_at > now() - interval '30 days'`, [ctx.user.agency_id])]);"
  ],
  "ext-suggest.js": [
   "  await q(`CREATE TABLE IF NOT EXISTS reminders (id SERIAL PRIMARY KEY, agency_id INT NOT NULL, task_id INT REFERENCES tasks(id) ON DELETE CASCADE, project_id INT REFERENCES projects(id) ON DELETE CASCADE,",

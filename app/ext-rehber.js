@@ -161,7 +161,8 @@ export const YAP = [
     S('↔️', 'Yazı ve boşluğu seçin', 'Kompakt, Normal ve Geniş yalnız sizin için geçerlidir; hesap menüsündedir.', 'Choose the size', 'Compact, Normal and Wide apply only to you; find them in the account menu.')]],
   [/^\/ayarlar\/yapay-zeka$/, [
     S('🔛', 'Açın ya da kapatın', 'Kapalıyken hiçbir metin dışarı gönderilmez.', 'Turn it on or off', 'When off, no text is sent out.'),
-    S('🛡️', 'Kişisel veriyi koruyun', 'Kutu işaretli değilken ad ve iletişim bilgisi gizlenir.', 'Protect personal data', 'Names and contact details are masked unless you tick the box.')]],
+    S('🛡️', 'Kişisel veriyi koruyun', 'Kutu işaretli değilken ad ve iletişim bilgisi gizlenir.', 'Protect personal data', 'Names and contact details are masked unless you tick the box.'),
+    S('💵', 'Harcamayı sınırlayın', 'Aylık üst sınır dolunca yeni iş başlamaz; bu ay ne harcandığı üstte yazar.', 'Limit the spending', 'No new job starts once the monthly limit is reached; this month’s total is at the top.')]],
   [/^\/yapay-zeka\/\d+$/, [
     S('🔍', 'Taslağı okuyun', 'Gönderilen metin ve gelen sonuç yan yana durur.', 'Read the draft', 'See what was sent and what came back.')]],
   [/^\/ayarlar\/yedek$/, [
