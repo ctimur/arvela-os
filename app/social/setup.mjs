@@ -136,7 +136,7 @@ ${stepBody(ctx, k, b, st, extra)}
   // 0.13: Ayarlar merkezi — menüden çıkan seyrek sayfalar kartlarla
   route('GET', '/ayarlar', async (ctx, res) => {
     need(ctx); const groups = settingsFor({ admin: ctx.admin && ctx.user.role !== 'approver', owner: ctx.user.role === 'owner' });
-    send(res, 200, layout(ctx, 'Ayarlar', `<div class="page-head"><div><h1>Ayarlar</h1><p>Her gün kullanmadığınız sayfalar burada. Günlük işler soldaki menüde.</p></div></div>
+    send(res, 200, layout(ctx, 'Ayarlar', `<div class="page-head"><div><h1>Ayarlar</h1><p>Her gün kullanmadığınız sayfalar burada. Günlük işler menüdeki altı başlıkta.</p></div></div>
 ${groups.map(([g, items]) => `<section class="set-g"><h2>${esc(g)}</h2><div class="set-grid">${items.map(([href, e, t, d]) => `<a class="set-c" href="${href}"><span class="set-e" aria-hidden="true">${e}</span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></a>`).join('')}</div></section>`).join('')}`, '/ayarlar'));
   });
 }

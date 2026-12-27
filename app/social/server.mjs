@@ -1,6 +1,7 @@
 // Arvela Social — yapay zekâ destekli sosyal medya planlama (SaaS). Arvela OS'ten ayrı servis, ayrı veritabanı.
 // Çalıştırma: node social/server.mjs (PORT, SOCIAL_DATABASE_URL). Bağımlılık yalnız "pg".
 import http from 'node:http';
+import fs from 'node:fs';
 import { HttpError, token, safeEqual, parseCookies, cookie, readBody, esc } from './lib.mjs';
 import { ensureDatabase, migrate, one, all, q } from './db.mjs';
 import { CSS, authPage } from './ui.mjs';
@@ -9,7 +10,7 @@ import { limits } from './plans.mjs';
 import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 
-export const VERSION = '0.13.1';
+export const VERSION = '0.14.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -64,6 +65,9 @@ async function loadSession(req, ctx) {
   ctx.brand = ctx.brands.find(b => b.id === pick) || ctx.brands[0] || null;
 }
 
+// Yazı tipleri (ajans sitesiyle ortak dosyalar) ve tanıtım/giriş fotoğrafları: açılışta belleğe alınır, yalnız bu adlar sunulur
+const files = (dir, re) => { const u = new URL(dir, import.meta.url); return Object.fromEntries(fs.readdirSync(u).filter(f => re.test(f)).map(f => [f, fs.readFileSync(new URL(f, u))])); };
+const STATIC = { font: [files('../web/assets/', /\.woff$/), 'font/woff'], gorsel: [files('./assets/', /\.webp$/), 'image/webp'] };
 const FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14.08" fill="#0B0D12"/><path d="M41.53 15.77 37.53 33.29 25.06 33.29Z" fill="#E2BE7A"/><path d="M20.88 23.94 32.29 51.17 43.12 12.83" fill="none" stroke="#fff" stroke-width="5.18" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SECURITY = { 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://www.facebook.com https://www.linkedin.com https://www.tiktok.com https://www.pinterest.com https://www.canva.com https://accounts.google.com", // OAuth: bağla formu platformun izin sayfasına yönlenir; form-action yönlendirmeyi de denetler
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
@@ -76,6 +80,8 @@ export const server = http.createServer(async (req, res) => {
     if (url.pathname === '/app.css') return send(res, 200, CSS, 'text/css; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
     if (url.pathname === '/app.js') return send(res, 200, CLIENT_JS, 'text/javascript; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
     if (url.pathname === '/favicon.svg') return send(res, 200, FAVICON, 'image/svg+xml', { 'Cache-Control': 'public, max-age=86400' });
+    const st = /^\/(font|gorsel)\/([a-z0-9-]+\.\w+)$/.exec(url.pathname); const file = st && Object.hasOwn(STATIC[st[1]][0], st[2]) && STATIC[st[1]][0][st[2]];
+    if (file) return send(res, 200, file, STATIC[st[1]][1], { 'Cache-Control': 'public, max-age=31536000, immutable' });
     await loadSession(req, ctx);
     if (req.method === 'POST') {
       ctx.body = await readBody(req, url.pathname === '/istem/zip' || url.pathname === '/marka-kurulum' || /^\/d\/[\w-]+\/gorsel$/.test(url.pathname) ? 42 * 1024 * 1024 : undefined); ctx.files = ctx.body.__files || []; delete ctx.body.__files;
@@ -100,7 +106,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 // Rotaları yükle ve başlat
-const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs', './setup.mjs'];
+const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs', './setup.mjs', './studio.mjs'];
 export async function start() {
   await ensureDatabase(); await migrate();
   for (const m of mods) (await import(m)).register();

@@ -3,9 +3,22 @@ export const CLIENT_JS = String.raw`
 (function(){
 var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var csrf=function(){var i=$('input[name=csrf]');return i?i.value:''};
+// telefonda menü çekmecesi: soldan açılır; dışına dokununca ya da Esc ile kapanır, odak menü düğmesine döner
+function drawer(on){var s=$('#side'),b=$('[data-menu]');if(!s||!b)return;s.classList.toggle('open',on);b.setAttribute('aria-expanded',on?'true':'false');document.documentElement.style.overflow=on?'hidden':'';if(on){var a=$('a.rail-n',s);if(a)a.focus()}else b.focus()}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('#side')&&$('#side').classList.contains('open'))drawer(false)});
+// "yapıldı" bildirimi bir kez gösterilir: adresteki kod silinir, sayfa yenilenince tekrar çıkmaz
+if(/[?&]tamam=/.test(location.search)){var lu=new URL(location.href);lu.searchParams.delete('tamam');history.replaceState(null,'',lu.pathname+lu.search+lu.hash)}
+// gönderi yandan panelde açılır; panel gelmezse gönderi sayfasına gidilir
+document.addEventListener('click',function(e){var a=e.target.closest('a[data-panel]');if(!a||e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||!window.HTMLDialogElement)return;e.preventDefault();
+  fetch(a.getAttribute('href')+'/panel?back='+encodeURIComponent(location.pathname+location.search),{credentials:'same-origin'}).then(function(r){if(!r.ok||r.headers.get('X-Panel')!=='1')throw 0;return r.text()}).then(function(h){
+    var d=$('#pan');if(!d){d=document.createElement('dialog');d.id='pan';d.className='pan';d.setAttribute('aria-labelledby','pan-h');$('.app').appendChild(d);
+      d.addEventListener('click',function(ev){if(ev.target===d||ev.target.closest('[data-pan-close]'))close()});
+      d.addEventListener('cancel',function(ev){ev.preventDefault();close()});d.addEventListener('close',function(){document.documentElement.style.overflow=''})}
+    var close=function(){var t=$$('textarea,input[type=datetime-local]',d).some(function(x){return x.value!==x.defaultValue});if(t&&!confirm('Kaydedilmemiş değişiklik var. Kapatılsın mı?'))return;d.close()};
+    d.innerHTML=h;d.scrollTop=0;document.documentElement.style.overflow='hidden';if(!d.open)d.showModal();var t=$('#pan-h');if(t)t.focus()}).catch(function(){location.href=a.href})});
 document.addEventListener('click',function(e){
-  var m=e.target.closest('[data-menu]'); if(m){$('#side').classList.toggle('open');return}
-  if($('#side')&&$('#side').classList.contains('open')&&!e.target.closest('#side')) $('#side').classList.remove('open');
+  var m=e.target.closest('[data-menu]'); if(m){drawer(!$('#side').classList.contains('open'));return}
+  if($('#side')&&$('#side').classList.contains('open')&&!e.target.closest('#side')){e.preventDefault();drawer(false);return}
   var c=e.target.closest('[data-copy]'); if(c){var t=$(c.getAttribute('data-copy'));var v=t?(t.value||t.textContent):'';
     (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){var o=c.textContent;c.textContent='Kopyalandı';setTimeout(function(){c.textContent=o},1500)},function(){if(t&&t.select){t.select();document.execCommand('copy')}});e.preventDefault()}
 });
@@ -68,9 +81,10 @@ if(pv){var form=pv.closest('form')||document;var timer;
       cell.addEventListener('dragleave',function(){cell.classList.remove('drop')});
       cell.addEventListener('drop',function(e){e.preventDefault();cell.classList.remove('drop');if(!drag)return;var id=drag.getAttribute('data-post');var fd=new URLSearchParams();
         fd.append('csrf',csrf());fd.append('gun',cell.getAttribute('data-day'));if(cell.getAttribute('data-time'))fd.append('saat',cell.getAttribute('data-time'));
-        var add=cell.querySelector('.add');cell.insertBefore(drag,add||null);
         fetch('/gonderi/'+id+'/zaman',{method:'POST',body:fd,headers:{'x-csrf':csrf()},credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
-          if(!r.ok){alert(j.error||'Taşınamadı');location.reload()}else if(j.reapprove){location.reload()}})})})})}
+          if(!r.ok)alert(j.error||'Taşınamadı');location.reload()})})})})}
+  // müşteri onay sayfası: ad bir kez yazılır, bu cihazda hatırlanır
+  $$('input[data-remember]').forEach(function(i){var k='as:'+i.getAttribute('data-remember');try{if(!i.value)i.value=localStorage.getItem(k)||'';i.addEventListener('change',function(){localStorage.setItem(k,i.value)})}catch(e){}});
   var cur=$('.su-pills li.cur');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest',inline:'center'});
   // marka kurulumu: logo seçilince önizleme ve renk önerisi (en sık görülen iki belirgin renk ana/vurgu, en açık zemin, en koyu yazı)
   $$('input[data-logo-colors]').forEach(function(inp){inp.addEventListener('change',function(){var x=inp.files&&inp.files[0];if(!x)return;var u=URL.createObjectURL(x);var im=new Image();
