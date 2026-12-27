@@ -13,9 +13,23 @@ document.addEventListener('click',function(e){var a=e.target.closest('a[data-pan
   fetch(a.getAttribute('href')+'/panel?back='+encodeURIComponent(location.pathname+location.search),{credentials:'same-origin'}).then(function(r){if(!r.ok||r.headers.get('X-Panel')!=='1')throw 0;return r.text()}).then(function(h){
     var d=$('#pan');if(!d){d=document.createElement('dialog');d.id='pan';d.className='pan';d.setAttribute('aria-labelledby','pan-h');$('.app').appendChild(d);
       d.addEventListener('click',function(ev){if(ev.target===d||ev.target.closest('[data-pan-close]'))close()});
-      d.addEventListener('cancel',function(ev){ev.preventDefault();close()});d.addEventListener('close',function(){document.documentElement.style.overflow=''})}
+      d.addEventListener('cancel',function(ev){ev.preventDefault();close()});d.addEventListener('close',function(){document.documentElement.style.overflow='';if(d.__dirty)location.reload()})}
     var close=function(){var t=$$('textarea,input[type=datetime-local]',d).some(function(x){return x.value!==x.defaultValue});if(t&&!confirm('Kaydedilmemiş değişiklik var. Kapatılsın mı?'))return;d.close()};
     d.innerHTML=h;d.scrollTop=0;document.documentElement.style.overflow='hidden';if(!d.open)d.showModal();var t=$('#pan-h');if(t)t.focus()}).catch(function(){location.href=a.href})});
+// görev panelindeki küçük işlemler (durum, adım, yorum) paneli kapatmadan kaydeder; panel kapanınca sayfa yenilenir
+document.addEventListener('submit',function(e){var f=e.target,d=f.closest('#pan');if(e.defaultPrevented||!d||!f.hasAttribute('data-live')||!window.fetch)return;
+  e.preventDefault();if(f.__busy)return;f.__busy=1;var fd=new FormData(f);if(e.submitter&&e.submitter.name)fd.append(e.submitter.name,e.submitter.value);
+  var keep={};$$('form:not([data-live]) [name]',d).forEach(function(x){if(/^(title|notes|due_at|remind_at|priority)$/.test(x.name)&&(x.tagName==='SELECT'?!x.options[x.selectedIndex].defaultSelected:x.value!==x.defaultValue))keep[x.name]=x.value});
+  fetch(f.getAttribute('action'),{method:'POST',body:fd,credentials:'same-origin',headers:{'X-Panel':'1','x-csrf':csrf()}}).then(function(r){return r.text().then(function(h){if(!r.ok||r.headers.get('X-Panel')!=='1')throw new Error(($('.err',new DOMParser().parseFromString(h,'text/html'))||{}).textContent||'');return h})}).then(function(h){
+    var y=d.scrollTop;d.innerHTML=h;d.scrollTop=y;d.__dirty=1;for(var k in keep){var i=$('form:not([data-live]) [name='+k+']',d);if(i)i.value=keep[k]}var t=$('#pan-h');if(t)t.focus({preventScroll:true})}).catch(function(x){f.__busy=0;alert(x.message||'Kaydedilemedi. Bağlantınızı kontrol edip yeniden deneyin.')})});
+// Ctrl+G: her sayfada yeni görev; Ctrl+Enter: açık formu kaydeder
+document.addEventListener('keydown',function(e){if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;
+  if(e.key.toLowerCase()==='g'){var a=$('[data-task-new]');if(a&&!$('dialog[open]')){e.preventDefault();a.click()}}
+  if(e.key==='Enter'&&e.target.form&&e.target.form.hasAttribute('data-ctrl-enter')){e.preventDefault();e.target.form.requestSubmit()}});
+// hazır son tarihler (İstanbul saati)
+document.addEventListener('click',function(e){var b=e.target.closest('[data-due]');if(!b)return;var i=b.form.elements.due_at,H=3600e3,n=new Date(Date.now()+3*H),k=b.getAttribute('data-due');
+  var at=function(d,h){return new Date(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+d,h))};
+  var v=k==='2h'?new Date(+n+2*H):k==='eod'?at(n.getUTCHours()>=18?1:0,18):k==='tom'?at(1,10):k==='3d'?at(3,10):at((8-n.getUTCDay())%7||7,10);i.value=v.toISOString().slice(0,16)});
 document.addEventListener('click',function(e){
   var m=e.target.closest('[data-menu]'); if(m){drawer(!$('#side').classList.contains('open'));return}
   if($('#side')&&$('#side').classList.contains('open')&&!e.target.closest('#side')){e.preventDefault();drawer(false);return}
@@ -27,14 +41,14 @@ document.addEventListener('submit',function(e){var f=e.target;var q=f.getAttribu
 document.addEventListener('submit',function(e){var f=e.target;if(e.defaultPrevented||!f.hasAttribute('data-busy'))return;var b=e.submitter||f.querySelector('button');if(!b)return;if(f.__busy){e.preventDefault();return}f.__busy=1;
   if(b.name){var h=document.createElement('input');h.type='hidden';h.name=b.name;h.value=b.value;f.appendChild(h)}b.setAttribute('aria-busy','true');b.textContent=f.getAttribute('data-busy');setTimeout(function(){b.disabled=true},0)});
 $$('[data-reload]').forEach(function(el){setTimeout(function(){location.reload()},(+el.getAttribute('data-reload')||5)*1000)});
-// sayfa rehberi: ilk ziyarette kendiliğinden açılır (her sayfa bir kez); "?" düğmesi her zaman açar
-var gd=$('#guide');
-if(gd&&gd.showModal){var gk='asg:'+gd.getAttribute('data-guide');var ls=function(k,v){try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
-  var off=$('[data-guide-off]',gd);if(off){off.checked=ls('asg:off')==='1';off.addEventListener('change',function(){ls('asg:off',off.checked?'1':'0')})}
-  gd.addEventListener('close',function(){ls(gk,'1')});
-  gd.addEventListener('click',function(e){if(e.target!==gd)return;var r=gd.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)gd.close()});
-  document.addEventListener('click',function(e){if(e.target.closest('[data-guide-open]')){e.preventDefault();if(!gd.open)gd.showModal()}});
-  if(ls(gk)!=='1'&&ls('asg:off')!=='1'&&!location.hash)setTimeout(function(){if(!gd.open)gd.showModal()},350)}
+// "Bu sayfada ne yapabilirsiniz?": kapatılan sayfalar "ho" çerezinde tutulur; "?" düğmesi yeniden açar
+var gd=$('#guide'),gb=$('[data-guide-open]');
+if(gd){var gk=gd.getAttribute('data-guide'),off=$('[data-guide-off]',gd);
+  var shut=function(){var m=/(?:^|; )ho=([^;]*)/.exec(document.cookie);return m&&m[1]?decodeURIComponent(m[1]).split('.'):[]};
+  var keep=function(k,on){var v=shut().filter(function(x){return x&&x!==k});if(on)v.push(k);document.cookie='ho='+encodeURIComponent(v.join('.'))+'; Path=/; SameSite=Lax; Max-Age='+(v.length?31536000:0)+(location.protocol==='https:'?'; Secure':'')};
+  var show=function(on){gd.hidden=!on;if(gb)gb.setAttribute('aria-expanded',on?'true':'false');keep(gk,!on);if(on){$('#guide-t').focus();gd.scrollIntoView({block:'nearest'})}else if(gb)gb.focus()};
+  if(gb)gb.addEventListener('click',function(){show(gd.hidden)});$('[data-guide-close]',gd).addEventListener('click',function(){show(false)});
+  if(off)off.addEventListener('change',function(){keep('*',off.checked);if(off.checked)show(false)})}
 // toplu seçim: başlıktaki kutu tüm satırları işaretler
 $$('[data-check-all]').forEach(function(a){a.addEventListener('change',function(){$$(a.getAttribute('data-check-all')).forEach(function(x){x.checked=a.checked})})});
 $$('[data-autosubmit]').forEach(function(s){s.addEventListener('change',function(){s.form.submit()})});
@@ -83,6 +97,18 @@ if(pv){var form=pv.closest('form')||document;var timer;
         fd.append('csrf',csrf());fd.append('gun',cell.getAttribute('data-day'));if(cell.getAttribute('data-time'))fd.append('saat',cell.getAttribute('data-time'));
         fetch('/gonderi/'+id+'/zaman',{method:'POST',body:fd,headers:{'x-csrf':csrf()},credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
           if(!r.ok)alert(j.error||'Taşınamadı');location.reload()})})})})}
+  // görev panosu ve takvimi: kart bırakılan sütunun durumunu ya da günün tarihini alır
+  if($('[data-drop]')){var tk=null;
+    document.addEventListener('dragstart',function(e){var x=e.target.closest&&e.target.closest('[data-task]');if(!x)return;tk=x;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',x.getAttribute('data-task'));x.classList.add('dragging')});
+    document.addEventListener('dragend',function(){if(tk)tk.classList.remove('dragging');tk=null;$$('.drop').forEach(function(x){x.classList.remove('drop')})});
+    $$('[data-drop]').forEach(function(z){z.addEventListener('dragover',function(e){if(!tk)return;e.preventDefault();z.classList.add('drop')});z.addEventListener('dragleave',function(e){if(!z.contains(e.relatedTarget))z.classList.remove('drop')});
+      z.addEventListener('drop',function(e){if(!tk)return;e.preventDefault();if(z.contains(tk))return;var fd=new URLSearchParams();fd.append('csrf',csrf());fd.append(z.getAttribute('data-drop'),z.getAttribute('data-value'));
+        fetch('/gorev/'+tk.getAttribute('data-task')+'/tasi',{method:'POST',body:fd,headers:{'x-csrf':csrf(),'Accept':'application/json'},credentials:'same-origin'}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)alert(j.error||'Taşınamadı');location.reload()})})})})}
+  // görev uyarısı: süresi dolan ya da hatırlatma zamanı gelen görev; kapatılan uyarı o tarih için bir daha çıkmaz
+  if($('[data-tasks]')&&!/^\/gorev/.test(location.pathname)){var AK='as:gorev-uyari';var shutA=function(v){try{if(v)localStorage.setItem(AK,JSON.stringify(v.slice(-40)));return JSON.parse(localStorage.getItem(AK)||'[]')}catch(e){return[]}};
+    var look=function(){if(document.hidden||$('dialog[open]'))return;fetch('/gorevler/uyari?kapali='+encodeURIComponent(shutA().join(',')),{credentials:'same-origin'}).then(function(r){return r.ok&&!r.redirected?r.text():''}).then(function(h){var o=$('.tk-al');if(o)o.remove();if(h)$('.app').insertAdjacentHTML('beforeend',h)}).catch(function(){})};
+    setTimeout(look,1500);setInterval(look,120000);
+    document.addEventListener('click',function(e){var a=e.target.closest('.tk-al');if(!a||!e.target.closest('[data-alert-x],a[data-panel]'))return;shutA(shutA().concat(a.getAttribute('data-alert')));if(e.target.closest('[data-alert-x]')){a.remove();look()}else setTimeout(function(){a.remove()},0)})}
   // müşteri onay sayfası: ad bir kez yazılır, bu cihazda hatırlanır
   $$('input[data-remember]').forEach(function(i){var k='as:'+i.getAttribute('data-remember');try{if(!i.value)i.value=localStorage.getItem(k)||'';i.addEventListener('change',function(){localStorage.setItem(k,i.value)})}catch(e){}});
   var cur=$('.su-pills li.cur');if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:'nearest',inline:'center'});

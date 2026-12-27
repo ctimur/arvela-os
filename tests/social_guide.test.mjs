@@ -1,18 +1,20 @@
 // Arvela Social 0.9 — sayfa rehberi ve "Sıradaki adım" yönlendirmesi. Veritabanı gerektirmez.
 import assert from 'node:assert';
 import { GUIDES, FLOW, guideKey, flowNext } from '../app/social/guide.mjs';
+import { STEPS } from '../app/social/guide-steps.mjs';
 import { pipeline } from '../app/social/agents-core.mjs';
 
 // Her rehberin başlığı, açıklaması ve en az iki adımı var; sonraki sayfa yolu "/" ile başlar
 for (const [k, g] of Object.entries(GUIDES)) {
-  assert.ok(g.e && g.t && g.d, `${k} başlık/açıklama`); assert.ok(g.s.length >= 2, `${k} adımlar`);
+  assert.ok(g.e && g.t && g.d, `${k} başlık/açıklama`); assert.ok(STEPS[k]?.length >= 2 && STEPS[k].every(x => x.length === 3 && x.every(Boolean)), `${k} maddeler`);
   if (g.n) assert.ok(g.n[0].startsWith('/'), `${k} sonraki sayfa`);
 }
+for (const k of Object.keys(STEPS)) assert.ok(GUIDES[k], `${k} rehberi yok`);
 assert.equal(FLOW.length, 9);
 
 // Yoldan anahtar: ana sayfalar, ayrıntı sayfaları; dosya/görsel yanıtları rehbersiz
 const keys = { '/': 'bugun', '/ajans': 'ajans', '/ajans/kurulum': 'kurulum', '/ajans/is/12': 'is', '/belge/4': 'belge', '/gonderi/yeni': 'gonderi-yeni', '/gonderi/9': 'gonderi',
-  '/gonderi/9/paylas': 'paylas', '/gonderi/9/sablon': 'sablon', '/markalar': 'markalar', '/markalar/3': 'marka', '/yonetim/5': 'yonetim', '/yapay-zeka': 'yapay-zeka', '/takvim/': 'takvim' };
+  '/gonderi/9/paylas': 'paylas', '/gonderi/9/sablon': 'sablon', '/markalar': 'markalar', '/markalar/3': 'marka', '/yonetim/5': 'yonetim', '/yapay-zeka': 'yapay-zeka', '/takvim/': 'takvim', '/gorevler': 'gorevler', '/gorev/8': 'gorev', '/gorev/yeni': 'gorev' };
 for (const [p, k] of Object.entries(keys)) assert.equal(guideKey(p), k, p);
 for (const p of ['/medya/3', '/gonderi/9/sablon.svg', '/belge/4/indir', '/urun-gorsel/2', '/bilinmeyen']) assert.equal(guideKey(p), null, p);
 for (const p of ['/', '/dna', '/strateji', '/moodboard', '/istem', '/urunler', '/ajanlar', '/takvim', '/gonderiler', '/kanallar', '/medya', '/analitik', '/rapor', '/entegrasyonlar', '/ekip', '/paket', '/baglantilar', '/hesabim', '/planla', '/gelistirici', '/baslangic', '/marka-kurulum', '/sozluk', '/ayarlar'])
