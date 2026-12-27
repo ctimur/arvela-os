@@ -66,7 +66,7 @@ document.querySelectorAll('form[data-confirm]').forEach(function(f){f.addEventLi
 })();`;
 
 export function registerWork(d) {
-  const { route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra, flowBanner, taskExtra, decisions, gorev, puan } = d;
+  const { route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra, flowBanner, taskExtra, decisions, gorev, puan, hatirlat } = d;
   const WORKERS = ['admin', 'staff', 'freelancer'];
   const tkTone = { yapilacak: '', yapiliyor: 'warn', incelemede: 'warn', bitti: 'ok' };
   const prTone = { planlandi: '', surecte: 'warn', onayda: 'warn', tamamlandi: 'ok' };
@@ -316,7 +316,7 @@ ${x.comment ? `<div class="flash"><strong>Müşteri notu:</strong> ${h(x.comment
 <label>Proje<select name="project_id"><option value="">—</option>${prjs.map(p => `<option value="${p.id}"${p.id === x.project_id ? ' selected' : ''}>${h(p.name)}</option>`).join('')}</select></label>
 <label>Açıklama ya da bağlantı<textarea name="body" rows="5">${h(x.body)}</textarea></label>${decisions ? decisions.requestFields(x) : ''}<div><button>Kaydet</button></div></form>` : `<p class="muted" style="margin:0">${h(KINDS[x.kind] || KINDS.onay)}</p>${x.body ? `<p class="desc">${h(x.body)}</p>` : '<p class="muted">Açıklama yok.</p>'}`}${decisions ? await decisions.summary(x) : ''}</section>
 <section class="card"><h2>Karar</h2>${open ? `<p class="muted">Müşteri portaldan ya da karar bağlantısından karar verir. Kararı telefonda ya da WhatsApp'ta aldıysanız aşağıdaki formla müşteri adına işleyin; kayıtta "Ekip işledi" olarak görünür.</p>
-<p><a class="btn ghost" href="/musteriler/${x.client_id}/karar">Müşteriye karar bağlantısı gönder</a></p>
+<p><a class="btn ghost" href="/musteriler/${x.client_id}/karar">Müşteriye karar bağlantısı gönder</a> ${hatirlat ? await hatirlat.musteriye(ctx, 'onay', x.id) : ''}</p>
 ${decisionForm(x, `/onaylar/${x.id}/karar`, f, h)}
 <details class="danger"><summary>İsteği geri çek</summary><form method="post" action="/onaylar/${x.id}/sil" data-confirm="Onay isteği silinsin mi?">${f}<p class="muted">Müşterinin portalından da kalkar.</p><button class="danger">Geri çek ve sil</button></form></details>`
       : `<form method="post" action="/onaylar/${x.id}/yeniden">${f}<p class="muted">Karar verildi. Gerekirse yeniden onaya açabilirsiniz.</p><button class="ghost">Yeniden onaya aç</button></form>`}</section></div>`, '/onaylar'));

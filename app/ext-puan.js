@@ -41,14 +41,15 @@ export function registerPuan(d) {
 <div class="row"><button class="gold">Puanı gönder</button><button class="ghost" name="gec" value="1" formnovalidate>Şimdi değil</button></div></form></section>`;
   }
 
+  // Yalnız açık istek puanlanır: verilmiş, geri çekilmiş ya da projesi yeniden açılmışsa 409.
   // Portal ve karar bağlantısı ortak: puanı yazar, müşteri geçmişine ve kayda işler.
   async function ver(ctx, id, cid, b, yol, veren) {
     const r = await one(`SELECT r.id, r.project_id, p.name FROM project_ratings r JOIN projects p ON p.id=r.project_id WHERE r.id=$1 AND p.client_id=$2 AND r.agency_id=$3`, [id, cid, ctx.user.agency_id]);
     if (!r) throw new HttpError(404, 'İstek bulunamadı.');
     const x = puanOku(b); if (x.error) throw new HttpError(400, x.error);
     if (x.gec) { await q('UPDATE project_ratings SET kapandi=now() WHERE id=$1 AND puan IS NULL AND kapandi IS NULL', [r.id]); return x; }
-    const ok = await one(`UPDATE project_ratings SET puan=$1, yorum=$2, yol=$3, veren=$4, verildi=now() WHERE id=$5 AND puan IS NULL RETURNING id`, [x.puan, x.yorum, yol, veren || null, r.id]);
-    if (!ok) throw new HttpError(409, 'Bu iş için puan zaten verilmiş.');
+    const ok = await one(`UPDATE project_ratings SET puan=$1, yorum=$2, yol=$3, veren=$4, verildi=now() WHERE id=$5 AND puan IS NULL AND kapandi IS NULL AND EXISTS (SELECT 1 FROM projects p WHERE p.id=project_id AND p.status='tamamlandi') RETURNING id`, [x.puan, x.yorum, yol, veren || null, r.id]);
+    if (!ok) throw new HttpError(409, 'Bu puan isteği artık açık değil.');
     await q('INSERT INTO client_notes (client_id, user_id, kind, body) VALUES ($1,NULL,$2,$3)', [cid, 'puan', `${r.name}: ${x.puan}/5${x.yorum ? ` · ${x.yorum}` : ''}`.slice(0, 4000)]);
     await audit(ctx, 'rating.give', { id: r.project_id, puan: x.puan, via: yol });
     return x;
@@ -75,7 +76,7 @@ export function registerPuan(d) {
     const dugme = (ad, cek) => `<form method="post" action="/projeler/${p.id}/puan">${csrfField(ctx)}<button class="ghost"${cek ? ' name="cek" value="1"' : ''}>${ad}</button></form>`;
     const ic = r?.puan ? `<p style="margin:0"><span aria-hidden="true">${yuz(r.puan)}</span> <strong>${r.puan}/5</strong> <span class="muted">· ${fmtDate(r.verildi)} · ${h(VIA[r.yol] || r.yol || '')}</span></p>${r.yorum ? `<p style="white-space:pre-wrap;margin:0">${h(r.yorum)}</p>` : ''}`
       : p.status !== 'tamamlandi' ? '<p class="muted" style="margin:0">Puan, proje tamamlanınca istenir.</p>'
-        : r && !r.kapandi ? `<p class="muted" style="margin:0">Puan bekleniyor. Müşteri portala girince ya da <a href="/musteriler/${p.client_id}/karar">karar bağlantısını</a> açınca görür; kendiliğinden e-posta gitmez.</p>${dugme('İsteği geri çek', true)}`
+        : r && !r.kapandi ? `<p class="muted" style="margin:0">Puan bekleniyor. Müşteri portala girince ya da <a href="/musteriler/${p.client_id}/karar">karar bağlantısını</a> açınca görür; kendiliğinden e-posta gitmez.</p>${d.hatirlat ? `<p style="margin:0">${await d.hatirlat.musteriye(ctx, 'puan', p.id)}</p>` : ''}${dugme('İsteği geri çek', true)}`
           : `<p class="muted" style="margin:0">${r ? 'Müşteri puan vermeden geçti ya da istek geri çekildi.' : 'Bu proje için puan istenmedi.'}</p>${dugme(r ? 'Yeniden iste' : 'Müşteriden puan iste')}`;
     return `<section id="memnuniyet"><h2>Memnuniyet puanı</h2><div class="stack">${ic}</div></section>`;
   }
