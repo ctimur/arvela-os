@@ -6,6 +6,7 @@ import { checkFile, FILES_PER } from './ext-decisions.js';
 import { likeArg } from './ext-work.js';
 import { t, locale } from './i18n.js';
 import * as K from './gorev-kural.js';
+import { registerGorevPlan } from './ext-gorev-plan.js';
 
 export const DOSYA_SINIRI = 20;
 // İstanbul'un bugünü ve görevin gecikip gecikmediği (saat yoksa gün sonu).
@@ -100,22 +101,24 @@ export function registerGorev(d) {
     const alt = [!sade && x.project ? `📁 ${h(x.project)}` : '', !sade && ekipten && x.client && !x.project ? `👤 ${h(x.client)}` : '', !sade && ekipten && x.ref_type !== 'musteri' ? refYaz(x) : '', x.bekliyor ? `<b class="g-bek">⏳ ${h(x.bekliyor)}</b>` : '',
       x.madde ? `☑️ ${x.madde_ok}/${x.madde}` : '', x.notlar ? `💬 ${x.notlar}` : '', x.dosyalar ? `📎 ${x.dosyalar}` : '', x.etiket ? `#${h(x.etiket.replace(/, /g, ' #'))}` : ''].filter(Boolean).join(' · ');
     return `<div class="r g-r${K.vade(x).ton === 'bad' && !bekler ? ' is-late' : ''}${x.status === 'bitti' ? ' g-ok' : ''}">${sec ? `<input class="g-sec" type="checkbox" form="toplu" name="g_${x.id}" value="1" aria-label="${h(t`Seç: ${x.title}`)}">` : ''}${bekler ? '<span class="g-kilit" title="Önceki aşama bitince sıra buna gelir">🔒</span>' : tik(ctx, x)}
-<div class="rt"><a class="t" href="/gorev/${x.id}">${oncelik(x)}${x.sistem ? '<span role="img" aria-label="Sistem işi" title="Sistem işi">🛠️</span> ' : ''}${h(x.title)}</a>${alt ? `<span class="rs">${alt}</span>` : ''}</div>
+<div class="rt"><a class="t" href="/gorev/${x.id}">${oncelik(x)}${x.sistem ? '<span role="img" aria-label="Sistem işi" title="Sistem işi">🛠️</span> ' : ''}${x.seri_id ? '<span role="img" aria-label="Tekrarlayan görev" title="Tekrarlayan görev">🔁</span> ' : ''}${h(x.title)}</a>${alt ? `<span class="rs">${alt}</span>` : ''}</div>
 <div class="ra">${kisiRozet(x.kisiler || [])}${x.status !== 'bitti' && x.status !== 'yapilacak' ? badge(TK_ST[x.status], 'warn') : ''}${x.due_d || !bekler ? vadeCip(x) : ''}${ekipten && x.status !== 'bitti' && !bekler ? erteleMenu(ctx, x) : ''}</div></div>`;
   }
 
+  const sistem = (a) => ({ user: { id: null, agency_id: a, role: 'api', name: 'Arvela OS' } });
+  const kisiKutu = (ctx, k, on, sel) => `<label class="g-kisi"><input type="checkbox" name="${on}${k.id}" value="1"${sel ? ' checked' : ''}><i aria-hidden="true">${h(harf(k.name))}</i><span>${k.id === ctx.user.id ? 'Ben' : h(k.name)}${k.role === 'freelancer' ? ' <small>Freelancer</small>' : ''}</span></label>`;
   // Yeni görev formu: hem penceredeki hem /gorevler/yeni sayfasındaki form.
   async function form(ctx, { yol = '', gun = '', kisi = null }) {
     const a = ctx.user.agency_id; const [kisiler, projeler, ref] = await Promise.all([ekip(a), all(`SELECT p.id, p.name, p.client_id, c.name client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.agency_id=$1 AND p.status<>'tamamlandi' ORDER BY c.name, p.name`, [a]), refCoz(ctx, yol)]);
     const cid = ref?.client_id; const prj = ref?.tur === 'proje' ? ref.id : null; const ilk = projeler.filter(p => p.client_id === cid), diger = projeler.filter(p => p.client_id !== cid);
     const po = (l) => l.map(p => `<option value="${p.id}"${p.id === prj ? ' selected' : ''}>${h(p.client)} › ${h(p.name)}</option>`).join('');
     const sirali = [...kisiler.filter(k => k.id === ctx.user.id), ...kisiler.filter(k => k.id !== ctx.user.id)]; const secili = kisi || ctx.user.id;
-    const kutu = (k, on, sel) => `<label class="g-kisi"><input type="checkbox" name="${on}${k.id}" value="1"${sel ? ' checked' : ''}><i aria-hidden="true">${h(harf(k.name))}</i><span>${k.id === ctx.user.id ? 'Ben' : h(k.name)}${k.role === 'freelancer' ? ' <small>Freelancer</small>' : ''}</span></label>`;
+    const kutu = (k, on, sel) => kisiKutu(ctx, k, on, sel);
     return `<form class="g-form" method="post" action="/gorevler/yeni" enctype="multipart/form-data">${csrfField(ctx)}<input type="hidden" name="back" value="${h(K.guvenliYol(yol))}">
 <label>Ne yapılacak?<input name="title" required maxlength="200" autocomplete="off" placeholder="Örn. Ana sayfa görselini yenile" autofocus></label>
 <fieldset><legend>Kim yapacak?</legend>${kisiler.length > 8 ? '<input type="search" data-g-ara placeholder="Kişi ara" aria-label="Kişi ara">' : ''}<div class="g-kisiler">${sirali.map(k => kutu(k, 'k_', k.id === secili)).join('')}</div></fieldset>
 <fieldset><legend>Ne zamana?</legend><div class="g-hizli">${K.hizliTarih().map(([ad, g, s]) => `<button type="button" class="ghost" data-g-tarih="${g}" data-g-saat="${s}">${ad}</button>`).join('')}</div>
-<div class="g-iki"><label>Tarih<input type="date" name="due_date" value="${h(K.tarihMi(gun) || '')}"></label><label>Saat<input type="time" name="due_time"></label><label>Hatırlat<select name="hatirlat">${secenek({ '': K.HATIRLAT[''], 0: K.HATIRLAT[0], 15: K.HATIRLAT[15], 60: K.HATIRLAT[60], 180: K.HATIRLAT[180], 1440: K.HATIRLAT[1440], 2880: K.HATIRLAT[2880] }, '')}</select></label><label>Öncelik<select name="priority">${secenek(K.ONCELIK, 'normal')}</select></label></div></fieldset>
+<div class="g-iki"><label>Tarih<input type="date" name="due_date" value="${h(K.tarihMi(gun) || '')}"></label><label>Saat<input type="time" name="due_time"></label><label>Hatırlat<select name="hatirlat">${secenek({ '': K.HATIRLAT[''], 0: K.HATIRLAT[0], 15: K.HATIRLAT[15], 60: K.HATIRLAT[60], 180: K.HATIRLAT[180], 1440: K.HATIRLAT[1440], 2880: K.HATIRLAT[2880] }, '')}</select></label><label>Öncelik<select name="priority">${secenek(K.ONCELIK, 'normal')}</select></label><label>Tekrarla${plan.tekrarSec('Tekrar yok')}</label></div></fieldset>
 ${ref ? `<label class="chk g-bagla"><input type="checkbox" name="bagla" value="${h(ref.url)}" checked><span>${K.REF_AD[ref.tur][0]} ${K.REF_AD[ref.tur][1]}: <b>${h(ref.ad)}</b><small>Görev bu sayfaya bağlansın, burada da görünsün</small></span></label>` : ''}
 <details class="g-ek"><summary>Açıklama, kontrol listesi, dosya ve diğerleri</summary><div class="g-form">
 <label>Açıklama<textarea name="description" rows="3" maxlength="8000" placeholder="Kapsam, bağlantı, kabul ölçütü"></textarea></label>
@@ -127,13 +130,14 @@ ${ref ? `<label class="chk g-bagla"><input type="checkbox" name="bagla" value="$
 <label class="chk"><input type="checkbox" name="sistem" value="1"> 🛠️ Sistem geliştirme işi (hata ya da yeni özellik)</label></div></details>
 <div class="g-son"><button class="gold">Görevi ekle</button><span class="muted">Ctrl + Enter kaydeder</span></div></form>`;
   }
+  const plan = registerGorevPlan({ ...d, ekip, secenek, kisiSec, kisiKutu, gorev, sistem });
   route('GET', '/gorevler/form', async (ctx, res) => { need(ctx, ...STAFF); send(res, 200, await form(ctx, { yol: qp(ctx, 'yol'), gun: qp(ctx, 'gun') }), { 'Cache-Control': 'no-store' }); });
   route('GET', '/gorevler/yeni', async (ctx, res) => {
     need(ctx, ...STAFF); send(res, 200, layout(ctx, 'Yeni görev', `<nav class="crumb"><a href="/gorevler">Görevler</a></nav><div class="page-head"><h1>Yeni görev</h1></div><section class="card g-sayfa">${await form(ctx, { yol: qp(ctx, 'yol'), gun: qp(ctx, 'gun') })}</section>`, '/gorevler'));
   });
   route('POST', '/gorevler/yeni', async (ctx, res) => {
     need(ctx, ...STAFF); const b = ctx.body; const a = ctx.user.agency_id; const baslik = nn(b.title); if (!baslik) throw new HttpError(400, 'Görev adı gerekli.');
-    const dosyalar = dosyaBak(ctx.files);
+    const dosyalar = dosyaBak(ctx.files); if (b.tekrar && !Object.hasOwn(K.TEKRAR, b.tekrar)) throw new HttpError(400, 'Tekrar aralığını seçin.'); if (b.tekrar && !K.tarihMi(b.due_date)) throw new HttpError(400, 'Tekrar için önce bir tarih seçin.');
     const ref = b.bagla ? await refCoz(ctx, b.bagla) : null; const pid = int(b.project_id);
     const prj = pid ? await one('SELECT id, client_id FROM projects WHERE id=$1 AND agency_id=$2', [pid, a]) : null; if (pid && !prj) throw new HttpError(400, 'Proje bulunamadı.');
     const g = K.tarihMi(b.due_date), s = g ? K.saatMi(b.due_time) : null; const kisiler = await kisiSec(ctx, b, 'k_'), izleyen = (await kisiSec(ctx, b, 'i_')).filter(x => x.role !== 'freelancer');
@@ -146,7 +150,7 @@ ${ref ? `<label class="chk g-bagla"><input type="checkbox" name="bagla" value="$
     for (const x of izleyen) if (!kisiler.some(k => k.id === x.id)) await kisiYaz(r.id, x.id, 'izleyen');
     for (const [i, m] of K.maddeler(b.maddeler).entries()) await q('INSERT INTO task_checklist (task_id, body, sort) VALUES ($1,$2,$3)', [r.id, m, i + 1]);
     const hat = K.hatirlatAn(g, s, b.hatirlat); if (hat) await q(`INSERT INTO reminders (agency_id, task_id, project_id, title, due_at, repeat_days, cond, created_by) VALUES ($1,$2,$3,$4,$5,0,'gorev_bitmediyse',$6)`, [a, r.id, prj?.id || null, baslik.slice(0, 160), hat, ctx.user.id]);
-    await dosyaEkle(ctx, r.id, dosyalar);
+    await dosyaEkle(ctx, r.id, dosyalar); if (b.tekrar) await plan.seriKur(ctx, r.id, b.tekrar, b.hatirlat);
     await audit(ctx, 'task.create', { id: r.id, project: prj?.id || null });
     if (ctx.req?.headers['x-gorev']) { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ id: r.id, url: `/gorev/${r.id}` })); }
     const y = K.guvenliYol(b.back); redirect(res, /^\/gorevler\/(yeni|form)/.test(y) ? `/gorev/${r.id}` : y);
@@ -205,7 +209,7 @@ ${tarihsiz.length ? `<section><h2 class="g-bas">📌 Tarihi olmayanlar</h2><div 
       govde = rows.length ? `${gr.map(grup).join('')}${fl ? '' : `<form class="g-toplu" id="toplu" method="post" action="/gorevler/toplu">${f}<input type="hidden" name="back" value="${geri(ctx)}"><b>Seçilenleri</b><button class="gold" name="islem" value="bitti">✅ Bitir</button><button class="ghost" name="islem" value="1g">🌙 Yarına</button><button class="ghost" name="islem" value="1h">📅 1 hafta</button><label><span class="g-gizli">Kişiye ver</span><select name="kisi"><option value="">Kişiye ver…</option>${kisiler.map(k => `<option value="${k.id}">${h(k.name)}</option>`).join('')}</select></label><button class="ghost" name="islem" value="ata">Ver</button></form>`}` : '';
     }
     const kisiAd = int(kim) ? kisiler.find(k => k.id === int(kim))?.name : '';
-    send(res, 200, layout(ctx, fl ? 'Görevlerim' : 'Görevler', `<div class="page-head"><div><h1>${fl ? 'Görevlerim' : kisiAd ? h(kisiAd) : 'Görevler'}</h1></div><div class="act-btns"><nav class="viewseg" aria-label="Görünüm">${vseg('liste', 'Liste')}${vseg('pano', 'Pano')}${vseg('takvim', 'Takvim')}</nav>${fl ? '' : '<a class="btn gold g-ekle" href="/gorevler/yeni" data-gorev>+ Görev</a>'}</div></div>
+    send(res, 200, layout(ctx, fl ? 'Görevlerim' : 'Görevler', `<div class="page-head"><div><h1>${fl ? 'Görevlerim' : kisiAd ? h(kisiAd) : 'Görevler'}</h1></div><div class="act-btns"><nav class="viewseg" aria-label="Görünüm">${vseg('liste', 'Liste')}${vseg('pano', 'Pano')}${vseg('takvim', 'Takvim')}</nav>${fl ? '' : '<a class="btn ghost" href="/gorevler/sablonlar">📋 Şablonlar</a><a class="btn ghost" href="/gorevler/tekrar">🔁 Tekrarlar</a><a class="btn gold g-ekle" href="/gorevler/yeni" data-gorev>+ Görev</a>'}</div></div>
 ${fl ? '' : `<nav class="viewseg g-kapsam" aria-label="Kimin işi">${seg('ben', 'Bana atanan')}${seg('verdigim', 'Benim verdiğim')}${seg('izledigim', 'İzlediğim')}${seg('hepsi', 'Tüm ekip')}${seg('atanmadi', 'Atanmamış')}</nav>`}${kpi}${suzgec}${yukKart}${govde || (gorunum === 'liste' ? bosluk : '')}
 <form class="g-ozet" method="post" action="/gorevler/ozet">${f}<input type="hidden" name="ac" value="${ozet?.gorev_ozet ? '0' : '1'}"><span class="muted">${ozet?.gorev_ozet ? '📬 Günlük özet açık: hafta içi sabah 08.00’de bugünkü ve geciken işleriniz e-postanıza gelir.' : '📭 İsterseniz bugünkü ve geciken işleriniz hafta içi her sabah 08.00’de e-postanıza gelsin.'}</span><button class="ghost">${ozet?.gorev_ozet ? 'Özeti kapat' : 'Özeti aç'}</button></form>`, '/gorevler'));
   });
@@ -263,7 +267,7 @@ ${fl ? '' : `<nav class="viewseg g-kapsam" aria-label="Kimin işi">${seg('ben', 
 
   // ---------- görev sayfasının parçaları (ext-work.js çağırır) ----------
   const ALAN = { baslik: 'Ad', durum: 'Durum', sorumlu: 'Sorumlu', teslim: 'Teslim', oncelik: 'Öncelik', aciklama: 'Açıklama', bekliyor: 'Bekliyor', etiket: 'Etiket' };
-  const OLAY = { 'task.create': ['✨', 'Görevi açtı'], 'task.update': ['✏️', 'Düzenledi'], 'task.status': ['🔄', 'Durumu değiştirdi'], 'task.note': ['💬', 'Not yazdı'], 'task.snooze': ['⏰', 'Erteledi'], 'task.people': ['👥', 'Kişileri değiştirdi'], 'task.file': ['📎', 'Dosyaları değiştirdi'], 'task.wait': ['⏳', 'Bekleme durumunu değiştirdi'], 'task.overdue': ['🚨', 'Süresi geçti, haber verildi'] };
+  const OLAY = { 'task.create': ['✨', 'Görevi açtı'], 'task.template': ['📋', 'Şablondan açtı'], 'task.repeat': ['🔁', 'Tekrar kurdu'], 'task.update': ['✏️', 'Düzenledi'], 'task.status': ['🔄', 'Durumu değiştirdi'], 'task.note': ['💬', 'Not yazdı'], 'task.snooze': ['⏰', 'Erteledi'], 'task.people': ['👥', 'Kişileri değiştirdi'], 'task.file': ['📎', 'Dosyaları değiştirdi'], 'task.wait': ['⏳', 'Bekleme durumunu değiştirdi'], 'task.overdue': ['🚨', 'Süresi geçti, haber verildi'] };
   async function sayfa(ctx, x) {
     const y = K.yetki(ctx.user, x); const f = csrfField(ctx); const ekipten = STAFF.includes(ctx.user.role);
     const [kis, dos, gec, kisiler, acan] = await Promise.all([all(`SELECT x.user_id, x.rol, u.name FROM task_people x JOIN users u ON u.id=x.user_id WHERE x.task_id=$1 ORDER BY u.name`, [x.id]), all('SELECT f.id, f.name, f.size, f.user_id, f.created_at, u.name kim FROM task_files f LEFT JOIN users u ON u.id=f.user_id WHERE f.task_id=$1 ORDER BY f.id', [x.id]),
@@ -272,7 +276,7 @@ ${fl ? '' : `<nav class="viewseg g-kapsam" aria-label="Kimin işi">${seg('ben', 
     const takvimAn = (e) => new Date(e).toISOString().replace(/[-:]|\.\d{3}/g, ''); const g = x.due_d && (x.due_h ? `${takvimAn(K.an(x.due_d, x.due_h))}/${takvimAn(K.an(x.due_d, x.due_h) + 1800e3)}` : `${x.due_d.replace(/-/g, '')}/${K.gunEkle(x.due_d, 1).replace(/-/g, '')}`);
     const ust = `<div class="g-arac">${ekipten && x.status !== 'bitti' ? `<form class="g-ert" method="post" action="/gorev/${x.id}/ertele">${f}<span>⏰ Ertele</span>${Object.entries(K.ERTELE).map(([k, ad]) => `<button class="ghost" name="adim" value="${k}">${ad}</button>`).join('')}</form>` : ''}
 ${ekipten && !sorumlu ? `<form method="post" action="/gorev/${x.id}/izle">${f}<button class="ghost">${izliyor ? '👁️ İzlemeyi bırak' : '👁️ İzle'}</button></form>` : ''}${g ? `<a class="btn ghost" href="https://calendar.google.com/calendar/render?${h(new URLSearchParams({ action: 'TEMPLATE', text: x.title, dates: g }).toString())}" target="_blank" rel="noopener noreferrer">📆 Google Takvim’e ekle</a>` : ''}</div>
-${x.bekliyor ? `<form class="g-bekk" method="post" action="/gorev/${x.id}/bekliyor">${f}<span>⏳ <b>Bekliyor:</b> ${h(x.bekliyor)}</span><button class="ghost" name="kaldir" value="1">Bekleme bitti</button></form>` : x.status !== 'bitti' ? `<details class="add g-bekle"><summary>Bir şey bekliyorsanız işaretleyin</summary><form class="row" method="post" action="/gorev/${x.id}/bekliyor">${f}<label class="wide">Neyi bekliyorsunuz?<input name="neden" required maxlength="120" placeholder="Örn. müşteriden logo dosyası"></label><button>Bekliyor yap</button></form></details>` : ''}`;
+${x.bekliyor ? `<form class="g-bekk" method="post" action="/gorev/${x.id}/bekliyor">${f}<span>⏳ <b>Bekliyor:</b> ${h(x.bekliyor)}</span><button class="ghost" name="kaldir" value="1">Bekleme bitti</button></form>` : x.status !== 'bitti' ? `<details class="add g-bekle"><summary>Bir şey bekliyorsanız işaretleyin</summary><form class="row" method="post" action="/gorev/${x.id}/bekliyor">${f}<label class="wide">Neyi bekliyorsunuz?<input name="neden" required maxlength="120" placeholder="Örn. müşteriden logo dosyası"></label><button>Bekliyor yap</button></form></details>` : ''}${await plan.gorevSatiri(ctx, x)}`;
     const dosyaKart = `<section class="card" id="dosyalar"><h2>Dosyalar <span class="muted">${dos.length}</span></h2>${dos.map(k => `<div class="line"><span class="grow"><a href="/gorev-dosya/${k.id}"><strong>📎 ${h(k.name)}</strong></a><span class="muted">${boyutYaz(k.size)} · ${h(k.kim || 'Silinmiş kullanıcı')} · ${saatli(k.created_at)}</span></span>${k.user_id === ctx.user.id || ctx.user.role === 'admin' ? `<form method="post" action="/gorev-dosya/${k.id}/sil" data-confirm="Dosya silinsin mi?">${f}<button class="textbtn" aria-label="${h(t`Sil: ${k.name}`)}">Sil</button></form>` : ''}</div>`).join('')}
 <form class="row" method="post" action="/gorev/${x.id}/dosya" enctype="multipart/form-data">${f}<label class="wide">Dosya ekle<input type="file" name="files" multiple required accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.pptx,.zip,.txt,.csv"></label><button class="ghost">Yükle</button></form></section>`;
     const rolSec = (k) => { const r = kis.find(o => o.user_id === k.id)?.rol || ''; return `<label class="g-rol"><span>${h(k.name)}<small>${ROLE[k.role]}</small></span><select name="r_${k.id}"><option value="">Yok</option><option value="sorumlu"${r === 'sorumlu' ? ' selected' : ''}>Sorumlu</option>${k.role === 'freelancer' ? '' : `<option value="izleyen"${r === 'izleyen' ? ' selected' : ''}>İzleyen</option>`}</select></label>`; };
@@ -291,11 +295,10 @@ ${y.gecmis ? `<section><details><summary><h2 class="g-ici">Geçmiş <span class=
     const l = await all(`SELECT ${SECIM} ${KAYNAK} WHERE t.agency_id=$1 AND ${kosul} AND (t.status<>'bitti' OR t.done_at > now() - interval '30 days') ${SIRA} LIMIT 60`, [a, r.tur === 'sayfa' ? r.url : r.id]);
     const acik = l.filter(x => x.status !== 'bitti'), biten = l.filter(x => x.status === 'bitti'); if (r.tur === 'sayfa' && !acik.length) return '';
     const ad = { musteri: 'Bu müşterinin görevleri', aday: 'Bu adayın görevleri', teklif: 'Bu teklifin görevleri', fatura: 'Bu faturanın görevleri', paket: 'Bu paketin görevleri', karar: 'Bu kararın görevleri', katalog: 'Bu hizmetin görevleri', sayfa: 'Bu sayfanın görevleri' }[r.tur];
-    return `<section class="g-kutu" id="sayfa-gorev"><div class="g-gb"><h2 class="g-bas">✅ ${ad} <span class="muted">${acik.length}</span></h2><a class="btn ghost" href="/gorevler/yeni?yol=${encodeURIComponent(r.url)}" data-gorev>+ Görev ekle</a></div>${acik.length ? `<div class="rows g-rows">${acik.map(x => satir(ctx, x, { sade: true })).join('')}</div>` : '<p class="muted">Açık görev yok. Buradan ya da Ctrl + G ile eklediğiniz görev bu sayfaya bağlanır.</p>'}${biten.length ? `<details><summary>${t`Son 30 günde biten ${biten.length} iş`}</summary><div class="rows g-rows">${biten.map(x => satir(ctx, x, { sade: true })).join('')}</div></details>` : ''}</section>`;
+    return `<section class="g-kutu" id="sayfa-gorev"><div class="g-gb"><h2 class="g-bas">✅ ${ad} <span class="muted">${acik.length}</span></h2><div class="g-gbd">${r.tur === 'musteri' ? `<a class="btn ghost" href="/gorevler/sablonlar?yer=m${r.id}">📋 Şablondan</a>` : ''}<a class="btn ghost" href="/gorevler/yeni?yol=${encodeURIComponent(r.url)}" data-gorev>+ Görev ekle</a></div></div>${acik.length ? `<div class="rows g-rows">${acik.map(x => satir(ctx, x, { sade: true })).join('')}</div>` : '<p class="muted">Açık görev yok. Buradan ya da Ctrl + G ile eklediğiniz görev bu sayfaya bağlanır.</p>'}${biten.length ? `<details><summary>${t`Son 30 günde biten ${biten.length} iş`}</summary><div class="rows g-rows">${biten.map(x => satir(ctx, x, { sade: true })).join('')}</div></details>` : ''}</section>`;
   }
 
   // ---------- zamanlı işler ----------
-  const sistem = (a) => ({ user: { id: null, agency_id: a, role: 'api', name: 'Arvela OS' } });
   async function gecikmeler() {
     const l = await all(`UPDATE tasks t SET gecikme_bildirildi=now() WHERE t.gecikme_bildirildi IS NULL AND ${GEC} RETURNING t.id, t.agency_id`);
     for (const x of l) await audit(sistem(x.agency_id), 'task.overdue', { id: x.id }); return l.length;
@@ -310,6 +313,6 @@ ${y.gecmis ? `<section><details><summary><h2 class="g-ici">Geçmiş <span class=
     }
     return n;
   }
-  if (!d.noTimer) setInterval(() => gecikmeler().then(() => ozetler()).catch((e) => console.error('görev zamanlayıcı:', e.message)), 5 * 60e3).unref?.();
-  return { bul: gorev, sayfa, sayfaGorevleri, gecikmeler, ozetler };
+  if (!d.noTimer) setInterval(() => gecikmeler().then(() => plan.tekrarlar()).then(() => ozetler()).catch((e) => console.error('görev zamanlayıcı:', e.message)), 5 * 60e3).unref?.();
+  return { bul: gorev, sayfa, sayfaGorevleri, gecikmeler, ozetler, tekrarlar: plan.tekrarlar };
 }
