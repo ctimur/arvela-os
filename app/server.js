@@ -26,12 +26,13 @@ import { migrateGorevPlan } from './ext-gorev-plan.js';
 import { GOREV_CSS } from './gorev-ui.js';
 import { registerPuan, migratePuan, PUAN_CSS } from './ext-puan.js';
 import { registerHatirlat, migrateHatirlat } from './ext-hatirlat.js';
+import { registerUygulama, migrateUygulama } from './ext-uygulama.js';
 import { registerMarka, migrateMarka, MARKA_CSS } from './ext-marka.js';
 import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.45.0';
+const VERSION = '0.46.0';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -778,7 +779,7 @@ route('GET', '/portal', async (ctx, res) => {
   const todo = await portalActions({ all, cid, h, fmtMoney }) + (flow && themeOpts(ctx).id !== 'ufuk' ? await flow.portalFlow(cid).catch(() => '') : '');
   const puanla = await puan.form(cid, '/portal/puan', f); ctx.markaAd = c?.name;
   if (themeOpts(ctx).id === 'ufuk') return send(res, 200, layout(ctx, 'Portalım', await ufukPortal(ctx, { client: c, svcs, aps, todo: todo + puanla, logo: marka.logo(ctx), CS_ST, AP_ST, karar: (a) => decisionForm(a, `/portal/onay/${a.id}`, f, h) }), '/portal'));
-  send(res, 200, layout(ctx, 'Portalım', `<div class="mk-ust${ctx.marka?.kapak ? ' kapakli' : ''}">${ctx.marka?.kapak ? `<img src="${ctx.marka.kapak}" alt="">` : ''}${marka.logo(ctx)}<p class="eyebrow">Müşteri portalı</p><h1>${h(c?.name || 'Portal')}</h1><a href="/portal/gorunum">Logo ve kapak</a></div>
+  send(res, 200, layout(ctx, 'Portalım', `<div class="mk-ust${ctx.marka?.kapak ? ' kapakli' : ''}">${ctx.marka?.kapak ? `<img src="${ctx.marka.kapak}" alt="">` : ''}${marka.logo(ctx)}<p class="eyebrow">Müşteri portalı</p><h1>${h(c?.name || 'Portal')}</h1><a href="/portal/gorunum">Logo ve kapak</a> · <a href="/uygulama">Telefona kurun</a></div>
 ${todo}
 ${pending.length ? `<section class="card" style="border-color:var(--champ)"><h2>Onayınızı bekleyenler (${pending.length})</h2>${pending.map(a => decisionForm(a, `/portal/onay/${a.id}`, f, h)).join('')}</section>` : ''}
 ${puanla}
@@ -873,7 +874,8 @@ registerInvite({ route, one, q, need, layout, authPage, h, csrfField, HttpError,
 const demo = registerDemo({ route, one, all, q, need, layout, h, csrfField, redirect, send, HttpError, audit, withTx, hashPassword });
 settingsApi = registerSettings({ route, all, q, need, layout, h, csrfField, redirect, send, audit });
 const ops = registerOps({ route, all, need, layout, h, send });
-notify = registerNotify({ route, all, one, q, need, layout, h, csrfField, redirect, send });
+const uygulama = registerUygulama({ route, all, one, q, need, layout, h, csrfField, HttpError, int, redirect, send, audit, fmtDate, APP_URL: process.env.APP_URL });
+notify = registerNotify({ route, all, one, q, need, layout, h, csrfField, redirect, send, anlik: uygulama.kisiye });
 const todayPage = registerToday({ all, one, h, layout, need, STAFF, csrfField, extraActions: async (a) => [...crmActions(await crm.openLeads(a)), ...packageActions(await freelance.awaitingReview(a)), ...(await flow.todayActions(a)), ...(await ops.todayActions().catch(() => []))] });
 registerSync({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, onSynced: (a, before) => hooks?.onSiteSync(a, before) });
 registerSocial({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, send, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
@@ -893,4 +895,4 @@ const gorev = registerGorev({ hatirlat, route, all, one, q, need, layout, h, bad
 registerWork({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, puan, hatirlat, projectExtra: async (ctx, pr) => (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
   taskExtra: async (ctx, tk) => (await flow.taskCard(ctx, tk)) + (await ai.taskCard(ctx, tk)) + (await suggest.taskCards(ctx, tk)), decisions, gorev });
 
-migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migratePuan({ q })).then(() => migrateMarka({ q })).then(() => migrateHatirlat({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });
+migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateUygulama({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migratePuan({ q })).then(() => migrateMarka({ q })).then(() => migrateHatirlat({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });

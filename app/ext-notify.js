@@ -1,6 +1,6 @@
 // Arvela OS — uygulama içi bildirimler. İşlem kaydından (audit) türetilir: kim neyi bilmeli?
 // Kural: işlemi yapan kişiye kendi işi için bildirim gitmez; aynı olay için aynı kişiye tekrar bildirim üretilmez.
-import { t } from './i18n.js';
+import { t, strip } from './i18n.js';
 import { vade } from './gorev-kural.js';
 
 export async function migrateNotify({ q }) {
@@ -92,13 +92,16 @@ export async function plan(action, detail, actorId, agencyId, { one, all }) {
   return out.filter(n => n.to.length);
 }
 
-export function registerNotify({ route, all, one, q, need, layout, h, csrfField, redirect, send }) {
+export function registerNotify({ route, all, one, q, need, layout, h, csrfField, redirect, send, anlik }) {
   const WORKERS = ['admin', 'staff', 'freelancer'];
   async function onAudit(ctx, action, detail) {
     const a = ctx.user?.agency_id; if (!a) return;
     for (const n of await plan(action, detail, ctx.user?.id || null, a, { one, all }))
-      for (const u of n.to) await q(`INSERT INTO notifications (agency_id, user_id, kind, title, body, href, ref) SELECT $1,$2,$3,$4,$5,$6,$7 WHERE EXISTS (SELECT 1 FROM users WHERE id=$2 AND agency_id=$1 AND active AND role<>'client')
-        ON CONFLICT (user_id, ref) WHERE ref IS NOT NULL DO NOTHING`, [a, u, n.kind, clip(n.title, 200), clip(n.body, 300) || null, n.href || null, n.ref || null]);
+      for (const u of n.to) {
+        const r = await one(`INSERT INTO notifications (agency_id, user_id, kind, title, body, href, ref) SELECT $1,$2,$3,$4,$5,$6,$7 WHERE EXISTS (SELECT 1 FROM users WHERE id=$2 AND agency_id=$1 AND active AND role<>'client')
+        ON CONFLICT (user_id, ref) WHERE ref IS NOT NULL DO NOTHING RETURNING id`, [a, u, n.kind, clip(n.title, 200), clip(n.body, 300) || null, n.href || null, n.ref || null]);
+        if (r && anlik) anlik(u, { baslik: strip(clip(n.title, 120)), metin: strip(clip(n.body, 160)), yol: `/bildirim/${r.id}`, tag: `b${r.id}` }).catch((e) => console.error('anlık bildirim:', e.message)); // beklemez: bildirim servisi isteği yavaşlatmasın
+      }
   }
   const unread = async (uid) => (await one(`SELECT count(*)::int n FROM notifications WHERE user_id=$1 AND read_at IS NULL`, [uid]).catch(() => null))?.n || 0;
   const when = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'şimdi' : m < 60 ? t`${m} dk önce` : m < 1440 ? t`${Math.floor(m / 60)} sa önce` : new Date(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'Europe/Istanbul' }); };
@@ -113,7 +116,7 @@ export function registerNotify({ route, all, one, q, need, layout, h, csrfField,
     const grp = [['Bugün', rows.filter(r => new Date(r.created_at).toDateString() === today)], ['Daha önce', rows.filter(r => new Date(r.created_at).toDateString() !== today)]];
     const row = (r) => `<a class="r nt${r.read_at ? '' : ' unread'}" href="/bildirim/${r.id}"><span class="dot ${r.read_at ? '' : 'warn'}" aria-hidden="true"></span><span class="rt"><b>${h(r.title)}</b><span class="rs">${h(KINDS[r.kind] || '')}${r.body ? ' · ' + h(r.body) : ''}</span></span><span class="chipd">${h(when(r.created_at))}</span></a>`;
     send(res, 200, layout(ctx, 'Bildirimler', `<div class="page-head"><div><h1>Bildirimler</h1><p class="ph-meta">${n ? t`${n} okunmamış` : 'Hepsi okundu.'}</p></div>
-<div class="act-btns">${n ? `<form method="post" action="/bildirimler/okundu">${f}<button class="ghost">Tümünü okundu yap</button></form>` : ''}</div></div>${seg}
+<div class="act-btns"><a class="btn ghost" href="/uygulama">📱 Telefona anlık bildirim</a>${n ? `<form method="post" action="/bildirimler/okundu">${f}<button class="ghost">Tümünü okundu yap</button></form>` : ''}</div></div>${seg}
 ${rows.length ? `<div class="rows">${grp.filter(([, l]) => l.length).map(([g, l]) => `<div class="rh">${g}</div>${l.map(row).join('')}`).join('')}</div>` : '<div class="rows"><div class="r"><span class="rt"><b>Bildirim yok</b><span class="rs">Size görev atandığında, sıra size geldiğinde ya da müşteri karar verdiğinde burada görürsünüz.</span></span></div></div>'}`, '/bildirimler'));
   });
   route('GET', '/bildirim/:id', async (ctx, res, p) => {

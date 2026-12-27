@@ -129,6 +129,9 @@ export const YAP = [
   [/^\/otomasyonlar$/, [
     S('🔌', 'n8n\'i bağlayın', 'Adımlar sayfada; kurulum bir kez yapılır.', 'Connect n8n', 'The steps are on the page; you set it up once.'),
     S('🧾', 'Gönderimleri kontrol edin', 'Başarısız olan satır nedeniyle birlikte görünür.', 'Check deliveries', 'Failed rows show the reason.')]],
+  [/^\/uygulama$/, [
+    S('📱', 'Ana ekrana ekleyin', 'Telefonunuzun adımları açık gelir; mağazadan indirme yok.', 'Add it to your home screen', 'The steps for your phone are already open; no app store needed.'),
+    S('🔔', 'Bildirimi açın', 'Yeni görev ve müşteri kararı uygulama kapalıyken de gelir.', 'Turn on notifications', 'New tasks and client decisions reach you even when the app is closed.', 'ekip')]],
   [/^\/bildirimler$/, [
     S('🔔', 'Size gelenleri okuyun', 'Satıra dokununca ilgili kayda gider ve okundu olur.', 'Read what came in', 'Open a row to go to the record; it is marked as read.'),
     S('🧹', 'Türüne göre süzün', 'Görev, karar, para ve satış ayrı ayrı görünür.', 'Filter by type', 'See tasks, decisions, money and sales separately.')]],

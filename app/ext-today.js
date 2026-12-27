@@ -145,7 +145,7 @@ export function registerToday({ all, one, h, layout, need, STAFF, extraActions, 
       one(`SELECT count(*)::int n FROM tasks WHERE agency_id=$1 AND assignee_id=$2 AND status='bitti'`, [a, ctx.user.id]),
     ]);
     const teamLate = admin ? await all(`SELECT t.id, t.title, u.id kisi, u.name kim, u.telefon, c.name client, (SELECT max(w.created_at) FROM wa_hatirlatma w WHERE w.tur='gorev' AND w.kayit_id=t.id) hatirlatildi FROM tasks t JOIN users u ON u.id=t.assignee_id AND u.active LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN clients c ON c.id=COALESCE(p.client_id, t.client_id)
-      WHERE t.agency_id=$1 AND t.assignee_id<>$2 AND NOT EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$2 AND x.rol='sorumlu') AND t.status<>'bitti' AND t.bekliyor IS NULL AND t.due_date < CURRENT_DATE ORDER BY t.due_date LIMIT 5`, [a, ctx.user.id]) : [];
+      WHERE t.agency_id=$1 AND t.assignee_id<>$2 AND NOT EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$2 AND x.rol='sorumlu') AND t.status<>'bitti' AND (t.stage_no IS NULL OR t.ready_at IS NOT NULL) AND t.bekliyor IS NULL AND t.due_date < CURRENT_DATE ORDER BY t.due_date LIMIT 5`, [a, ctx.user.id]) : [];
     const snooze = (await one(`SELECT value FROM settings WHERE agency_id=$1 AND key='today.sites_snooze'`, [a]).catch(() => null))?.value;
     const d = { sites, tasks, approvals, clients, overdue, notified, draftQuotes, draftInvoices, monthlyDue: md?.n || 0, period, teamLate, sitesSnoozed: !!snooze && new Date(snooze) > new Date() };
     const extra = (extraActions ? await extraActions(a).catch(() => []) : []).filter(x => admin || !x.adminOnly);

@@ -6,6 +6,7 @@ import { themeOpts } from './ext-settings.js';
 import { ufukProje } from './ext-ufuk.js';
 import { ONCELIK, saatMi, etiketler, guvenliYol, yetki } from './gorev-kural.js';
 import { GOREV_JS } from './gorev-ui.js';
+import { UYGULAMA_JS } from './ext-uygulama.js';
 import { REHBER_JS } from './ext-rehber.js';
 // Yönetici ve çalışan tüm iş ayrıntılarını görüp düzenler; freelancer yalnız kendine atanan görevi görür,
 // durumunu değiştirir ve not yazar.
@@ -87,7 +88,7 @@ export function registerWork(d) {
   const onRozet = (t) => t.priority === 'acil' ? '<span class="badge bad">🔥 Acil</span> ' : t.priority === 'yuksek' ? '<span class="badge bad">Öncelikli</span> ' : '';
   const dueTxt = (t) => t.due_date ? `<span class="${isLate(t) ? 'late' : ''}">${fmtDate(t.due_date)}${isLate(t) ? ' · gecikti' : ''}</span>` : '—';
 
-  route('GET', '/app.js', async (ctx, res) => { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }); res.end(APP_JS + LOOK_JS + REHBER_JS + GOREV_JS); });
+  route('GET', '/app.js', async (ctx, res) => { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }); res.end(APP_JS + LOOK_JS + REHBER_JS + GOREV_JS + UYGULAMA_JS); });
 
   // ---------- projeler ----------
   async function projectFor(ctx, id) {

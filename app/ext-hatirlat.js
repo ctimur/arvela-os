@@ -15,7 +15,7 @@ export const METIN = {
   onay: (x, kok) => `Merhaba, "${x.title}" kararınızı bekliyor. ${x.portal ? `Portalınızdan bakabilirsiniz: ${kok}/portal/onaylar` : 'Müsait olduğunuzda dönüş yapabilir misiniz?'}`,
   fatura: (x, kok) => `Merhaba, ${x.title} numaralı faturanın vadesi geçti. ${x.portal ? `Ödeme bilgileri portalınızda: ${kok}/portal/faturalar` : 'Müsait olduğunuzda bakabilir misiniz?'}`,
   gorev: (x, kok) => `Merhaba ${String(x.ad || '').split(' ')[0]}, "${x.title}" ${x.gecti ? 'görevinin teslim tarihi geçti. Bakabilir misin?' : 'görevini hatırlatmak istedim.'} ${kok}/gorev/${x.id}`,
-  puan: (x, kok) => `Merhaba, "${x.title}" işinizi teslim ettik. Nasıl bulduğunuzu 1 ile 5 arasında puanlar mısınız? ${kok}/portal`,
+  puan: (x, kok) => `Merhaba, "${x.title}" işinizi teslim ettik. Nasıl bulduğunuzu 1 ile 5 arasında puanlar mısınız? ${x.portal ? `${kok}/portal` : 'Puanınızı bu mesaja yanıt olarak yazabilirsiniz.'}`,
 };
 
 export function registerHatirlat(d) {
