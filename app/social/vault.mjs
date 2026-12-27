@@ -5,14 +5,14 @@ import crypto from 'node:crypto';
 const key = () => { const k = process.env.SOCIAL_TOKEN_KEY || ''; return /^[0-9a-f]{64}$/i.test(k) ? Buffer.from(k, 'hex') : null; };
 export const vaultReady = () => !!key();
 
-export function seal(text) {
-  const k = key(); if (!k) throw new Error('Sunucu şifreleme anahtarı tanımlı değil.');
+export function seal(text, k = key()) {
+  if (!k) throw new Error('Sunucu şifreleme anahtarı tanımlı değil.');
   const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', k, iv);
   const ct = Buffer.concat([c.update(String(text), 'utf8'), c.final()]);
   return 'v1:' + Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64');
 }
-export function open(sealed) {
-  const k = key(); if (!k || !sealed || !String(sealed).startsWith('v1:')) return null;
+export function open(sealed, k = key()) {
+  if (!k || !sealed || !String(sealed).startsWith('v1:')) return null;
   try {
     const b = Buffer.from(String(sealed).slice(3), 'base64');
     const d = crypto.createDecipheriv('aes-256-gcm', k, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28));

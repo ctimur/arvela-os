@@ -4,7 +4,7 @@ import { BOYUT_CSS, boyutOf } from '../app/boyut.js';
 import fs from 'node:fs';
 import assert from 'node:assert';
 
-const ORNEK = ['/ozetler', '/ozetler/3', '/portal/ozet/3', '/toplanti', '/toplanti/3', '/panel', '/portal/faturalar', '/portal/teklifler', '/hizmet/1/kitap', '/projeler/1/kitap', '/gorevler/tekrar', '/gorevler/sablonlar'], MUAF = [];
+const ORNEK = ['/takvim', '/ozetler', '/ozetler/3', '/portal/ozet/3', '/toplanti', '/toplanti/3', '/panel', '/portal/faturalar', '/portal/teklifler', '/hizmet/1/kitap', '/projeler/1/kitap', '/gorevler/tekrar', '/gorevler/sablonlar'], MUAF = [];
 
 // her sayfa rehberi iki dilde, "ne işe yarar" ve "sonra ne olur" ile
 for (const g of PAGES) { for (const k of ['ne', 'sonra']) { assert.equal(g[k].length, 2); assert.ok(g[k][0].length > 10 && g[k][1].length > 10, String(g.m)); } }
