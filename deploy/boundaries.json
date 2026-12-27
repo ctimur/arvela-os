@@ -48,7 +48,7 @@
   "inp.addEventListener('keydown',function(e){var v=vis();if(e.key==='ArrowDown'){sel=Math.min(sel+1,v.length-1);mark();e.preventDefault();}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);mark();e.preventDefault();}else if(e.key==='Enter'&&v.length&&(inp.value.trim()===''||v.length<links.length)){e.preventDefault();location.href=v[sel].getAttribute('href');}});",
   "  // Görev durumu için tek dokunuşluk düğmeler (seçili olan vurgulu)",
   "    const c = await one('SELECT id FROM clients WHERE id=$1 AND agency_id=$2', [int(b.client_id), ctx.user.agency_id]);",
-  "<div class=\"act-btns\"><nav class=\"viewseg\" aria-label=\"Görünüm\">${vlink('liste', 'Liste')}${vlink('pano', 'Pano')}${vlink('tablo', 'Tablo')}</nav><a class=\"btn gold\" href=\"#yeni-gorev\" data-open=\"yeni-gorev\">+ Görev</a></div></div>",
+  "    const crew = [...new Set(tasks.map(t => t.assignee).filter(Boolean))];",
   "    await audit(ctx, 'project.delete', { id: p.id, name: p.name }); redirect(res, `/musteriler/${p.client_id}`);",
   "      : descView(t.description);",
   "    await q('UPDATE tasks SET status=$1 WHERE id=$2', [st, t.id]);",
@@ -68,7 +68,8 @@
   "\"Henüz sonuç yok.\": \"No result yet.\",",
   "\"Durumu tek dokunuşla değiştirin. \\\"Bitti\\\" dediğinizde akıştaki sıradaki aşama açılır ve sorumlusuna haber gider.\": \"Change the status with one tap. When you mark it \\\"Done\\\", the next stage opens and its owner is notified.\",",
   "\"Alan etiketleri\": \"Field labels\",",
-  "\"Sırası gelmeyenler\": \"Not up yet\","
+  "\"Sırası gelmeyenler\": \"Not up yet\",",
+  "\"Dosyayı yalnız ekleyen kişi ya da yönetici silebilir.\": \"Only the person who added the file or an admin can delete it.\","
  ],
  "ext-sync.js": [],
  "ext-automation.js": [

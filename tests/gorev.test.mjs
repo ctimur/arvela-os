@@ -44,4 +44,16 @@ assert.equal(K.yetki({ id: 3, role: 'staff' }, is).sil, false); assert.equal(K.y
 // takvim
 const gun = K.ayGunleri('2026-12'); assert.equal(gun[0].d, '2026-11-30'); assert.equal(gun.length % 7, 0); assert.ok(gun.some(x => x.d === '2026-12-31')); assert.equal(K.ayGunleri('2027-02').length, 28);
 assert.equal(K.ayKaydir('2026-12', 1), '2027-01'); assert.equal(K.ayKaydir('2027-01', -1), '2026-12');
+// tekrar: ay sonu, yıl, hafta içi, seri başlangıcı
+const T = (k, ilk, n) => { let d = ilk; const o = []; for (let i = 0; i < n; i++) o.push(d = K.sonrakiTekrar(k, ilk, d)); return o; };
+assert.deepEqual(T('ay', '2026-12-31', 3), ['2027-01-31', '2027-02-28', '2027-03-31'], 'kısa aydan sonra yine 31');
+assert.deepEqual(T('uc_ay', '2026-11-30', 2), ['2027-02-28', '2027-05-30']); assert.deepEqual(T('yil', '2028-02-29', 4).at(-1), '2032-02-29');
+assert.deepEqual(T('haftaici', '2027-01-01', 2), ['2027-01-04', '2027-01-05']); assert.deepEqual(T('iki_hafta', '2026-12-28', 2), ['2027-01-11', '2027-01-25']); assert.deepEqual(T('gun', '2026-12-31', 1), ['2027-01-01']);
+assert.equal(K.sonrakiTekrar('hafta', '2026-12-28', '2027-01-20'), '2027-01-25', 'uzun aradan sonra gün kaymaz'); assert.equal(K.sonrakiTekrar('ay', '2027-01-05', '2026-12-01'), '2027-01-05'); assert.equal(K.sonrakiTekrar('constructor', '2027-01-05', '2027-01-05'), null);
+for (const k of Object.keys(K.TEKRAR)) { assert.ok(K.tekrarYaz(k, '2026-12-31')); assert.ok(Object.hasOwn(K.TEKRAR_ONCE, k)); }
+assert.equal(K.tekrarYaz('hafta', '2026-12-28'), 'Her hafta pazartesi');
+// şablon adımları: boş ad atılır, güne göre dizilir, sınırlar tutulur
+assert.deepEqual(K.adimlar({ t_0: 'Son', g_0: '9', t_1: ' ', t_2: 'İlk', g_2: '-4', k_2: '7', o_2: 'acil', m_2: '- a\n- b', t_3: 'Uzak', g_3: '9999', o_3: 'bozuk' }),
+  [{ ad: 'İlk', gun: 0, kisi: 7, oncelik: 'acil', maddeler: ['a', 'b'] }, { ad: 'Son', gun: 9 }, { ad: 'Uzak', gun: 365 }]);
+for (const [ad, ac, l] of K.HAZIR_SABLON) { assert.ok(ad && ac && l.length > 3); assert.deepEqual(l.map(x => x.gun), l.map(x => x.gun).sort((a, b) => a - b), ad); for (const x of l) assert.ok(!x.oncelik || K.ONCELIK[x.oncelik]); }
 console.log('gorev: ok');

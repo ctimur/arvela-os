@@ -76,3 +76,62 @@ export function ayGunleri(ay) {
   return out;
 }
 export const ayKaydir = (ay, n) => { const [y, m] = ay.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+
+// ---------- tekrarlayan görevler (0.43) ----------
+export const TEKRAR = { gun: 'Her gün', haftaici: 'Hafta içi her gün', hafta: 'Her hafta', iki_hafta: 'İki haftada bir', ay: 'Her ay', uc_ay: 'Üç ayda bir', yil: 'Her yıl' };
+// Görev, teslim gününden kaç gün önce kendiliğinden açılır.
+export const TEKRAR_ONCE = { gun: 0, haftaici: 0, hafta: 2, iki_hafta: 3, ay: 7, uc_ay: 14, yil: 30 };
+// Günlük işte öncekisi bitmeden yenisi açılmaz; yoksa bir hafta bakılmayan iş yedi göreve dönüşür.
+export const TEKRAR_BIRIKMEZ = ['gun', 'haftaici'];
+const haftaSonu = (d) => [0, 6].includes(new Date(d + 'T00:00:00Z').getUTCDay());
+// Ay adımı ilk güne göre sayılır: ayın 31'inde başlayan iş şubatta son güne, martta yine 31'ine düşer.
+const ayAdim = (ilk, n) => { const ay = ayKaydir(ilk.slice(0, 7), n); const son = Number(gunEkle(ayKaydir(ay, 1) + '-01', -1).slice(8)); return `${ay}-${String(Math.min(Number(ilk.slice(8)), son)).padStart(2, '0')}`; };
+// `sonra` gününden sonraki ilk tekrar; `ilk` günden önceye düşmez.
+export function sonrakiTekrar(kural, ilk, sonra) {
+  if (!Object.hasOwn(TEKRAR, kural)) return null; if (sonra < ilk) return ilk;
+  if (kural === 'gun') return gunEkle(sonra, 1);
+  if (kural === 'haftaici') { let d = gunEkle(sonra, 1); while (haftaSonu(d)) d = gunEkle(d, 1); return d; }
+  const hafta = { hafta: 7, iki_hafta: 14 }[kural]; if (hafta) return gunEkle(ilk, (Math.floor(gunFark(ilk, sonra) / hafta) + 1) * hafta);
+  const ay = { ay: 1, uc_ay: 3, yil: 12 }[kural]; const [y1, m1] = ilk.split('-').map(Number), [y2, m2] = sonra.split('-').map(Number);
+  let n = Math.floor(((y2 - y1) * 12 + m2 - m1) / ay) * ay; while (ayAdim(ilk, n) <= sonra) n += ay; return ayAdim(ilk, n);
+}
+export function tekrarYaz(kural, ilk) {
+  const en = lang() === 'en'; const ad = TEKRAR[kural]; if (!ad) return '';
+  const tr = (o) => new Date(ilk + 'T12:00:00Z').toLocaleDateString(en ? 'en-GB' : 'tr-TR', { ...o, timeZone: 'UTC' }); const g = Number(ilk.slice(8));
+  if (kural === 'hafta' || kural === 'iki_hafta') return en ? `${kural === 'hafta' ? 'Every' : 'Every other'} ${tr({ weekday: 'long' })}` : `${ad} ${tr({ weekday: 'long' }).toLocaleLowerCase('tr')}`;
+  if (kural === 'ay' || kural === 'uc_ay') return en ? `${kural === 'ay' ? 'Every month' : 'Every 3 months'}, day ${g}` : `${ad}, ayın ${g}. günü`;
+  if (kural === 'yil') return en ? `Every year, ${tr({ day: 'numeric', month: 'long' })}` : `${ad}, ${tr({ day: 'numeric', month: 'long' })}`;
+  return en ? { gun: 'Every day', haftaici: 'Every weekday' }[kural] : ad;
+}
+
+// ---------- görev şablonları (0.43) ----------
+export const ADIM_SINIRI = 40;
+// Şablon formundaki satırlar (t_0, g_0, k_0, o_0, a_0, m_0 …): adı boş satır atılır, gün sırasına dizilir.
+export function adimlar(b) {
+  const l = []; for (let i = 0; i < ADIM_SINIRI + 5; i++) {
+    const ad = String(b['t_' + i] || '').trim().slice(0, 200); if (!ad) continue; const g = Number.parseInt(b['g_' + i], 10); const k = Number.parseInt(b['k_' + i], 10); const m = maddeler(b['m_' + i]);
+    l.push({ ad, gun: Number.isFinite(g) ? Math.min(365, Math.max(0, g)) : 0, ...(k > 0 ? { kisi: k } : {}), ...(ONCELIK[b['o_' + i]] && b['o_' + i] !== 'normal' ? { oncelik: b['o_' + i] } : {}),
+      ...(String(b['a_' + i] || '').trim() ? { aciklama: String(b['a_' + i]).trim().slice(0, 4000) } : {}), ...(m.length ? { maddeler: m } : {}) });
+  }
+  return l.map((x, i) => [x, i]).sort((p, r) => p[0].gun - r[0].gun || p[1] - r[1]).map(x => x[0]).slice(0, ADIM_SINIRI);
+}
+// Kurulumda bir kez yazılan hazır listeler; sonra kullanıcının verisidir, istediği gibi değiştirir ya da siler.
+const A = (gun, ad, m, oncelik) => ({ ad, gun, ...(m ? { maddeler: m } : {}), ...(oncelik ? { oncelik } : {}) });
+export const HAZIR_SABLON = [
+  ['👋 Yeni müşteri karşılama', 'Teklif onaylandıktan sonra ilk iki hafta: tanışma, erişimler, plan ve ilk teslim.', [
+    A(0, 'Hoş geldiniz iletisini gönder ve portal davetini aç', null, 'yuksek'), A(1, 'Tanışma görüşmesini planla', ['Hedefler', 'Karar veren kişi', 'İletişim kanalı ve saatleri']),
+    A(2, 'Erişimleri iste', ['Alan adı ve barındırma', 'Google Analytics ve Search Console', 'Meta ve Google Ads hesapları', 'Sosyal medya hesapları']), A(2, 'Logo, marka dosyaları ve fotoğrafları iste'),
+    A(4, 'Projeleri aç ve teslim tarihlerini gir'), A(5, 'İlk ay planını müşterinin onayına gönder', null, 'yuksek'), A(14, 'İki hafta sonu: memnun musunuz görüşmesi yap')]],
+  ['🌐 Web sitesini yayına alma', 'Yayın gününden önceki son kontroller ve yayından sonraki ilk hafta.', [
+    A(0, 'Metin ve görsellerin son onayını al', null, 'yuksek'), A(1, 'Telefonda ve bilgisayarda bütün sayfaları dene', ['Formlar', 'Menü ve bağlantılar', 'Yazım', '360 px genişlik']), A(1, 'Eski adresler için yönlendirme listesini hazırla'),
+    A(2, 'Mevcut sitenin yedeğini al', null, 'yuksek'), A(3, 'Yayına al', ['Alan adı kayıtları', 'SSL', 'Önbellek', 'Form e-postası geliyor mu'], 'acil'), A(3, 'Analytics ve Search Console bağlantısını doğrula'), A(4, 'Müşteriye teslim ve kullanım notunu gönder'), A(10, 'Bir hafta sonra: 404 ve hız kontrolü')]],
+  ['📣 Reklam kampanyası açılışı', 'Hedeften yayına, ilk hafta ayarlarına kadar.', [
+    A(0, 'Hedef, bütçe ve hedef kitleyi netleştir', ['Aylık bütçe', 'Bölge', 'Teklif edilen ürün ya da hizmet']), A(1, 'Dönüşüm takibini kontrol et', ['Pixel ya da etiket çalışıyor', 'Form ve telefon tıklaması ölçülüyor'], 'yuksek'), A(3, 'Reklam metinlerini ve görsellerini hazırla'),
+    A(5, 'Reklamları müşterinin onayına gönder'), A(7, 'Kampanyayı yayına al', null, 'yuksek'), A(9, 'İlk 48 saat kontrolü: harcama, onay, tıklama'), A(14, 'İlk hafta değerlendirmesi ve ayarlar')]],
+  ['📱 Aylık sosyal medya içeriği', 'Ay başlamadan plan, onay ve zamanlama.', [
+    A(0, 'Geçen ayın öne çıkan içeriklerine bak'), A(1, 'Aylık içerik planını çıkar', ['Özel günler', 'Kampanyalar', 'Reels fikirleri']), A(5, 'Metin ve görselleri hazırla'), A(7, 'Müşterinin onayına gönder', null, 'yuksek'), A(10, 'Onaylanan içerikleri zamanla')]],
+  ['📊 Aylık rapor', 'Rakamları topla, yorumla, müşteriye anlat.', [
+    A(0, 'Verileri topla', ['Site ziyareti', 'Reklam harcaması ve sonuç', 'Sosyal medya', 'Yapılan işler']), A(1, 'Raporu yaz: ne oldu, neden, sırada ne var'), A(2, 'Raporu gönder'), A(4, 'Müşterinin sorularını yanıtla ve sonraki ayın işlerini görev yap')]],
+  ['🤝 İş birliğini kapatma', 'Ayrılan müşteriye düzgün teslim: erişimler, dosyalar, son fatura.', [
+    A(0, 'Kapanış tarihini ve kapsamı yazılı netleştir', null, 'yuksek'), A(3, 'Dosyaları ve kaynakları teslim et', ['Tasarım dosyaları', 'Site yedeği', 'Raporlar']), A(3, 'Hesap sahipliklerini müşteriye devret'), A(5, 'Son faturayı kes'), A(7, 'Ekibin erişimlerini kapat ve şifreleri değiştir', null, 'yuksek'), A(10, 'Kısa geri bildirim iste')]],
+];
