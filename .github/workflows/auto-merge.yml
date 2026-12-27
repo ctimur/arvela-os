@@ -5,7 +5,7 @@ name: Otomatik birleştir ve yayınla
 # Geri almak için GitHub'da birleşen PR'ın "Revert" düğmesi kullanılır; o PR da aynı yoldan yayına girer.
 on:
   workflow_run:
-    workflows: ['PR kontrol', 'Social AI canlı test']
+    workflows: ['PR kontrol', 'Social AI canlı test', 'Yapay zekâ katmanı canlı test']
     types: [completed]
   workflow_dispatch:
     inputs:

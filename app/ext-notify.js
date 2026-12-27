@@ -85,7 +85,7 @@ export async function plan(action, detail, actorId, agencyId, { one, all }) {
   }
   if (action === 'ai.result' && d.job) {
     const j = await one(`SELECT j.id, j.task_id, j.status, t.title, t.assignee_id FROM ai_jobs j LEFT JOIN tasks t ON t.id=j.task_id WHERE j.id=$1 AND j.agency_id=$2`, [Number(d.job), agencyId]);
-    if (j?.assignee_id || !d.ok) out.push({ to: d.ok ? [j?.assignee_id] : [...new Set([j?.assignee_id, ...(await admins())].filter(Boolean))], kind: 'yz', title: d.ok ? t`Claude taslağı hazır: ${j.title}` : t`Claude taslağı alınamadı: ${j.title}`, body: d.ok ? 'Notlarda; önerileri görev sayfasında seçip uygulayabilirsiniz.' : 'n8n "Yapay zekâ (Claude)" bağlantısını kontrol edin ya da görevi elle yürütün; görev sayfasından yeniden deneyebilirsiniz.', href: `/gorev/${j.task_id}`, ref: `ai:${j.id}` });
+    if (j?.assignee_id || !d.ok) out.push({ to: d.ok ? [j?.assignee_id] : [...new Set([j?.assignee_id, ...(await admins())].filter(Boolean))], kind: 'yz', title: d.ok ? t`Claude taslağı hazır: ${j.title}` : t`Claude taslağı alınamadı: ${j.title}`, body: d.ok ? 'Notlarda; önerileri görev sayfasında seçip uygulayabilirsiniz.' : 'Nedeni görevin notlarında. Görevi elle yürütün ya da görev sayfasından yeniden deneyin.', href: `/gorev/${j.task_id}`, ref: `ai:${j.id}` });
   }
   // işlemi yapan kişi kendi işinden haberdar edilmez
   for (const n of out) n.to = n.to.filter(u => u && u !== actorId);
