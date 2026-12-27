@@ -25,12 +25,13 @@ import { registerGorev, migrateGorev } from './ext-gorev.js';
 import { migrateGorevPlan } from './ext-gorev-plan.js';
 import { GOREV_CSS } from './gorev-ui.js';
 import { registerPuan, migratePuan, PUAN_CSS } from './ext-puan.js';
+import { registerHatirlat, migrateHatirlat } from './ext-hatirlat.js';
 import { registerMarka, migrateMarka, MARKA_CSS } from './ext-marka.js';
 import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.44.0';
+const VERSION = '0.45.0';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -716,8 +717,8 @@ route('GET', '/ekip', async (ctx, res) => {
 <details class="card"><summary>Ekip üyesi ekle</summary><form class="row" method="post" action="/ekip">${f}<label>Ad soyad<input name="name" required></label><label>E-posta<input type="email" name="email" required></label>
 <label>Rol<select name="role"><option value="staff">Ekip üyesi</option><option value="freelancer">Freelancer</option><option value="admin">Yönetici</option></select></label>
 <label>İlk şifre<input name="password" required minlength="10" autocomplete="off"></label><button class="gold">Ekle</button></form><p class="muted">Müşteri hesapları müşteri sayfasından açılır.</p></details>
-<div class="tbl"><table><tr><th>Ad</th><th>E-posta</th><th>Rol</th><th>Firma</th><th>Son giriş</th><th></th></tr>
-${rows.map(u => `<tr><td>${h(u.name)}</td><td>${h(u.email)}</td><td>${ROLE[u.role]}</td><td>${h(u.client || '—')}</td><td>${fmtDate(u.last_login)}</td>
+<div class="tbl"><table><tr><th>Ad</th><th>E-posta</th><th>Rol</th><th>Firma</th><th>Telefon (WhatsApp)</th><th>Son giriş</th><th></th></tr>
+${rows.map(u => `<tr><td>${h(u.name)}</td><td>${h(u.email)}</td><td>${ROLE[u.role]}</td><td>${h(u.client || '—')}</td><td>${u.role === 'client' ? '—' : `<form class="inline" method="post" action="/ekip/${u.id}/telefon">${f}<input type="tel" name="telefon" value="${h(u.telefon)}" maxlength="20" aria-label="${h(t`Telefon: ${u.name}`)}" placeholder="05…" style="width:150px"><button class="ghost">Kaydet</button></form>`}</td><td>${fmtDate(u.last_login)}</td>
 <td>${u.id === ctx.user.id ? '<span class="muted">Siz</span>' : `<form class="inline" method="post" action="/ekip/${u.id}/durum">${f}<button class="ghost">${u.active ? 'Erişimi kapat' : 'Erişimi aç'}</button></form>`}</td></tr>`).join('')}</table></div>`, '/ekip'));
 });
 route('POST', '/ekip', async (ctx, res) => {
@@ -731,6 +732,13 @@ route('POST', '/ekip', async (ctx, res) => {
   } catch (e) { if (e.code === '23505') throw new HttpError(400, 'Bu e-posta zaten kayıtlı.'); throw e; }
   await audit(ctx, 'user.create', { email: b.email, role: b.role });
   redirect(res, clientId ? `/musteriler/${clientId}` : '/ekip');
+});
+route('POST', '/ekip/:id/telefon', async (ctx, res, p) => {
+  need(ctx, 'admin'); const tel = nn(ctx.body.telefon);
+  if (tel && !waNumber(tel)) throw new HttpError(400, 'Telefon numarası anlaşılmadı. Örnek: 0532 123 45 67');
+  const u = await one(`UPDATE users SET telefon=$1 WHERE id=$2 AND agency_id=$3 AND role<>'client' RETURNING id`, [tel, int(p.id), ctx.user.agency_id]);
+  if (!u) throw new HttpError(404, 'Kullanıcı bulunamadı.');
+  await audit(ctx, 'user.phone', { id: u.id }); redirect(res, '/ekip');
 });
 route('POST', '/ekip/:id/durum', async (ctx, res, p) => {
   need(ctx, 'admin'); const id = int(p.id);
@@ -847,7 +855,7 @@ import { registerQuotes, migrateQuotes } from './ext-quotes.js';
 import { registerDemo, migrateDemo } from './ext-demo.js';
 import { registerInvite, migrateInvite } from './ext-invite.js';
 import { registerInvoices, migrateInvoices } from './ext-invoices.js';
-import { registerToday, portalActions } from './ext-today.js';
+import { registerToday, portalActions, waNumber } from './ext-today.js';
 import { registerWork, migrateWork } from './ext-work.js';
 import { registerSync, migrateSync } from './ext-sync.js';
 import { registerAutomation, migrateAutomation, EVENT_LABEL } from './ext-automation.js';
@@ -870,7 +878,8 @@ const todayPage = registerToday({ all, one, h, layout, need, STAFF, csrfField, e
 registerSync({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, onSynced: (a, before) => hooks?.onSiteSync(a, before) });
 registerSocial({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, send, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
 registerBooking({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, send, need, layout, h, csrfField, redirect, audit, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
-puan = registerPuan({ route, one, q, need, h, csrfField, HttpError, int, redirect, STAFF, audit, fmtDate, VIA });
+const hatirlat = registerHatirlat({ route, one, q, need, h, HttpError, int, redirect, STAFF, fmtDate, APP_URL: process.env.APP_URL });
+puan = registerPuan({ hatirlat, route, one, q, need, h, csrfField, HttpError, int, redirect, STAFF, audit, fmtDate, VIA });
 marka = registerMarka({ route, all, one, q, need, layout, h, csrfField, HttpError, int, redirect, send, STAFF, audit });
 decisions = registerDecisions({ puan, route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, APP_URL: process.env.APP_URL, cookie, parseCookies,
   sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
@@ -880,8 +889,8 @@ flow = registerFlow({ route, all, one, q, need, h, badge, fmtDate, csrfField, Ht
 registerIcons({ route });
 registerUfuk({ route, all, h, fmtMoney });
 const playbooks = registerPlaybooks({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate });
-const gorev = registerGorev({ route, all, one, q, need, layout, h, badge, csrfField, audit, HttpError, int, nn, opts, ROLE, TK_ST, STAFF, redirect, send, withTx, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false), APP_URL: process.env.APP_URL });
-registerWork({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, puan, projectExtra: async (ctx, pr) => (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
+const gorev = registerGorev({ hatirlat, route, all, one, q, need, layout, h, badge, csrfField, audit, HttpError, int, nn, opts, ROLE, TK_ST, STAFF, redirect, send, withTx, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false), APP_URL: process.env.APP_URL });
+registerWork({ route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, puan, hatirlat, projectExtra: async (ctx, pr) => (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
   taskExtra: async (ctx, tk) => (await flow.taskCard(ctx, tk)) + (await ai.taskCard(ctx, tk)) + (await suggest.taskCards(ctx, tk)), decisions, gorev });
 
-migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migratePuan({ q })).then(() => migrateMarka({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });
+migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migratePuan({ q })).then(() => migrateMarka({ q })).then(() => migrateHatirlat({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });

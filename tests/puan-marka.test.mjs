@@ -29,6 +29,7 @@ const kod = (n) => (e) => e.status === n;
 await assert.rejects(rotalar['POST /portal/puan/:id'](musteri, {}, { id: '9' }), kod(404)); assert.deepEqual(sql.at(-1)[1], [9, 7, 1]); assert.ok(!sql.some(([s]) => /^(UPDATE|INSERT)/.test(s)));
 // ikinci kez puan verilemez (yarış durumunda da)
 cevap = (s) => /^SELECT/.test(s) ? { id: 9, project_id: 3, name: 'Site' } : null; await assert.rejects(rotalar['POST /portal/puan/:id'](musteri, {}, { id: '9' }), kod(409)); assert.ok(!sql.some(([s]) => /client_notes/.test(s)));
+assert.ok(/puan IS NULL AND kapandi IS NULL .*status='tamamlandi'/.test(sql.at(-1)[0])); // geri çekilen istek ve yeniden açılan proje puanlanamaz
 // geçerli puan: müşteri geçmişine ve kayda yazılır; yorum kayda (audit) girmez
 cevap = (s) => ({ id: 9, project_id: 3, name: 'Site' }); sql.length = 0; await puan.ver(musteri, 9, 7, { puan: '5', yorum: 'özel not' }, 'portal', 'Deniz');
 assert.ok(sql.some(([s, a]) => /client_notes/.test(s) && a[2] === 'Site: 5/5 · özel not')); assert.deepEqual(sql.find(([s]) => s === 'audit rating.give')[1], { id: 3, puan: 5, via: 'portal' });

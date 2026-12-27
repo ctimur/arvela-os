@@ -21,7 +21,10 @@ const d = {
 const a = buildActions(d, { admin: true, now });
 assert.equal(a[0].tag, 'Acil · Site');
 assert.equal(a[1].tag, 'Havale');
-assert.ok(a.find(x => x.tag === 'Gecikmiş fatura').actions[0][1].startsWith('https://wa.me/905321234567?text='));
+assert.ok(a.find(x => x.tag === 'Gecikmiş fatura').actions[0][1].startsWith('/hatirlat/fatura/'));
+// ekipte geciken iş: yalnız yönetici görür; telefonu olmayana WhatsApp düğmesi çıkmaz
+{ const ek = { teamLate: [{ id: 4, kisi: 9, kim: 'Mert', telefon: '0532 123 45 67', client: 'Kafe', title: 'Rapor', hatirlatildi: new Date(now) }, { id: 5, kisi: 8, kim: 'Ece', telefon: null, title: 'Afiş' }] };
+  const l = buildActions(ek, { admin: true, now }); assert.equal(l.length, 2); assert.equal(l[0].actions[0][1], '/hatirlat/gorev/4/9'); assert.ok(l[0].meta.includes('bugün')); assert.equal(l[1].actions[0][1], '/gorev/5'); assert.equal(buildActions(ek, { admin: false, now }).length, 0); }
 assert.equal(a.find(x => x.tag === 'Onay').actions[0][0], 'Onayı aç'); // telefonsuz: WhatsApp yok
 assert.ok(a.some(x => x.title.includes('aylık faturaları')));
 const s = buildActions(d, { admin: false, now });

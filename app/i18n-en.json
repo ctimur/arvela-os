@@ -1735,7 +1735,7 @@
 "Şimdi değil": "Not now",
 "Puanınız kaydedildi. Teşekkürler.": "Your score has been saved. Thank you.",
 "Bir puan seçin.": "Pick a score.",
-"Bu iş için puan zaten verilmiş.": "This job has already been scored.",
+"Bu puan isteği artık açık değil.": "This score request is no longer open.",
 "Puan, proje tamamlanınca istenir.": "The score is requested once the project is completed.",
 "Puan bekleniyor. Müşteri portala girince ya da": "Waiting for a score. The client sees it when they open the portal or the",
 "karar bağlantısını": "decision link",
@@ -1768,5 +1768,15 @@
 "Bir görsel seçin.": "Pick an image.",
 "Görsel çok büyük: logo en çok 1 MB olabilir.": "Image too large: the logo can be up to 1 MB.",
 "Görsel çok büyük: kapak fotoğrafı en çok 4 MB olabilir.": "Image too large: the cover photo can be up to 4 MB.",
-"Görsel bulunamadı.": "Image not found."
+"Görsel bulunamadı.": "Image not found.",
+"💬 WhatsApp'tan hatırlat": "💬 Remind on WhatsApp",
+": WhatsApp'tan hatırlat": ": remind on WhatsApp",
+"Son hatırlatma": "Last reminder",
+"hatırlatıldı": "reminded",
+"Ekip görevi · gecikti": "Team task · overdue",
+"Telefon (WhatsApp)": "Phone (WhatsApp)",
+"Telefon:": "Phone:",
+"Telefon numarası anlaşılmadı. Örnek: 0532 123 45 67": "Phone number not recognised. Example: 0532 123 45 67",
+"Hatırlatılacak kayıt bulunamadı.": "Nothing to remind about here.",
+"Bu kişinin kayıtlı ya da geçerli bir telefonu yok.": "This person has no valid phone number on file."
 }

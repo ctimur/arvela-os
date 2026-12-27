@@ -136,6 +136,7 @@ export const YAP = [
     S('🔎', 'Tek kutudan arayın', 'Müşteri, proje, görev, site, karar ve belge birlikte aranır.', 'Search from one box', 'Clients, projects, tasks, sites, decisions and documents at once.'),
     S('⌨️', 'Kısayolu kullanın', '⌘K ya da / her sayfada aramayı açar.', 'Use the shortcut', '⌘K or / opens search on every page.')]],
   [/^\/ekip$/, [
+    S('💬', 'Telefonu yazın', 'Geciken işi tek dokunuşla WhatsApp\'tan hatırlatırsınız; mesajı siz gönderirsiniz.', 'Add a phone number', 'Remind them about overdue work on WhatsApp in one tap; you send the message.'),
     S('➕', 'Kişi ekleyin', 'Rolü siz seçersiniz; herkes yalnız yetkisi olanı görür.', 'Add people', 'You pick the role; everyone sees only what they may.'),
     S('🔒', 'Erişimi kapatın', 'Ayrılan kişinin hesabını pasif yapın; geçmişi kalır.', 'Close access', 'Deactivate people who leave; their history stays.')]],
   [/^\/kayitlar$/, [

@@ -16,11 +16,10 @@ export function waNumber(phone) {
   if (d.length === 10 && d.startsWith('5')) d = '90' + d;
   return /^\d{11,15}$/.test(d) ? d : null;
 }
-const wa = (phone, text) => { const n = waNumber(phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null; };
 
 // Veriden sıralı aksiyon listesi kurar. Saf fonksiyon: test edilebilir.
 export function buildActions(d, { admin, now = Date.now() }) {
-  const out = [];
+  const out = []; const hatirlatildi = (x) => x.hatirlatildi ? t` · ${ago(daysSince(x.hatirlatildi, now))} hatırlatıldı` : '';
   // Acil siteler: ertelenmişse gösterilme; birden çoksa tek kartta toplanır (ekran site uyarılarıyla dolmasın)
   const urgent = d.sitesSnoozed ? [] : (d.sites || []).filter(s => siteHealth(s).label === 'Acil');
   if (urgent.length > 1) {
@@ -42,8 +41,8 @@ export function buildActions(d, { admin, now = Date.now() }) {
       actions: [['Faturayı aç', `/faturalar/${i.id}`, 'pri']] });
   }
   if (admin) for (const i of d.overdue || []) {
-    const n = daysSince(i.due_date, now); const link = wa(i.phone, `Merhaba, ${i.number} numaralı faturanın vadesi geçti. Ödeme bilgileri portalınızda: Faturalarım.`);
-    out.push({ score: 70 + Math.min(n, 10), tone: 'bad', tag: 'Gecikmiş fatura', meta: t`${i.client} · vade ${n} gün geçti`,
+    const n = daysSince(i.due_date, now); const link = waNumber(i.phone) ? `/hatirlat/fatura/${i.id}` : null;
+    out.push({ score: 70 + Math.min(n, 10), tone: 'bad', tag: 'Gecikmiş fatura', meta: t`${i.client} · vade ${n} gün geçti` + hatirlatildi(i),
       title: t`${i.number} ödenmedi`, body: 'Müşteriye nazik bir hatırlatma gönder; ödeme bildirimi gelince buraya düşer.',
       actions: [...(link ? [["WhatsApp'tan hatırlat", link, 'pri', true]] : []), ['Faturayı aç', `/faturalar/${i.id}`, link ? 'sec' : 'pri']] });
   }
@@ -55,9 +54,15 @@ export function buildActions(d, { admin, now = Date.now() }) {
       meta: [...new Set([k.client, k.project || k.ref_label])].filter(Boolean).join(' · ') || 'Projesiz görev', title: k.title, body: ready ? 'Önceki aşama bitti, iş sende. Bitince "Bitti" yap; sistem sıradaki aşamayı açar ve sorumlusuna haber verir.' : '',
       actions: [['Görevi aç', `/gorev/${k.id}`, 'pri'], ...(k.project_id ? [['Projeye git', `/projeler/${k.project_id}`, 'sec']] : [])] });
   }
+  // Ekipte geciken işler: sorumluya tek dokunuşla hatırlatma (yalnız yönetici).
+  if (admin) for (const k of d.teamLate || []) {
+    const link = waNumber(k.telefon) ? `/hatirlat/gorev/${k.id}/${k.kisi}` : null;
+    out.push({ score: 58, tone: 'bad', tag: 'Ekip görevi · gecikti', meta: [k.kim, k.client].filter(Boolean).join(' · ') + hatirlatildi(k), title: k.title, body: '',
+      actions: [...(link ? [["WhatsApp'tan hatırlat", link, 'pri', true]] : []), ['Görevi aç', `/gorev/${k.id}`, link ? 'sec' : 'pri']] });
+  }
   for (const a of d.approvals || []) {
-    const n = daysSince(a.created_at, now); const link = wa(a.phone, `Merhaba, "${a.title}" onayınızı bekliyor. Portalınızdan bakabilirsiniz.`);
-    out.push({ score: n >= 2 ? 60 : 35, tone: 'warn', tag: 'Onay', meta: t`${a.client} · ${ago(n)} müşteride`, title: a.title, body: '',
+    const n = daysSince(a.created_at, now); const link = waNumber(a.phone) ? `/hatirlat/onay/${a.id}` : null;
+    out.push({ score: n >= 2 ? 60 : 35, tone: 'warn', tag: 'Onay', meta: t`${a.client} · ${ago(n)} müşteride` + hatirlatildi(a), title: a.title, body: '',
       actions: [...(link && n >= 1 ? [["WhatsApp'tan hatırlat", link, 'pri', true]] : []), ['Onayı aç', `/onaylar/${a.id}`, link && n >= 1 ? 'sec' : 'pri']] });
   }
   if (admin && d.monthlyDue) out.push({ score: 55, tone: 'warn', tag: 'Fatura', meta: t`${d.monthlyDue} müşteri · ${d.period}`,
@@ -128,9 +133,9 @@ export function registerToday({ all, one, h, layout, need, STAFF, extraActions, 
       all(`SELECT s.*, c.name client FROM sites s LEFT JOIN clients c ON c.id=s.client_id WHERE s.agency_id=$1`, [a]),
       all(`SELECT t.*, p.name project, c.name client FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN clients c ON c.id=COALESCE(p.client_id, t.client_id)
         WHERE t.agency_id=$1 AND (t.assignee_id=$2 OR EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$2 AND x.rol='sorumlu')) AND t.status<>'bitti' ORDER BY t.due_date NULLS LAST LIMIT 20`, [a, ctx.user.id]),
-      all(`SELECT ap.*, c.name client, c.phone FROM approvals ap JOIN clients c ON c.id=ap.client_id WHERE ap.agency_id=$1 AND ap.status='bekliyor' ORDER BY ap.created_at LIMIT 20`, [a]),
+      all(`SELECT ap.*, c.name client, c.phone, (SELECT max(w.created_at) FROM wa_hatirlatma w WHERE w.tur='onay' AND w.kayit_id=ap.id) hatirlatildi FROM approvals ap JOIN clients c ON c.id=ap.client_id WHERE ap.agency_id=$1 AND ap.status='bekliyor' ORDER BY ap.created_at LIMIT 20`, [a]),
       all(`SELECT id, name FROM clients WHERE agency_id=$1 AND status='active'`, [a]),
-      admin ? all(`SELECT i.*, c.name client, c.phone FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.agency_id=$1 AND i.status='gonderildi' AND i.client_notified_at IS NULL AND i.due_date < CURRENT_DATE ORDER BY i.due_date`, [a]) : [],
+      admin ? all(`SELECT i.*, c.name client, c.phone, (SELECT max(w.created_at) FROM wa_hatirlatma w WHERE w.tur='fatura' AND w.kayit_id=i.id) hatirlatildi FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.agency_id=$1 AND i.status='gonderildi' AND i.client_notified_at IS NULL AND i.due_date < CURRENT_DATE ORDER BY i.due_date`, [a]) : [],
       admin ? all(`SELECT i.*, c.name client FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.agency_id=$1 AND i.status='gonderildi' AND i.client_notified_at IS NOT NULL ORDER BY i.client_notified_at`, [a]) : [],
       admin ? all(`SELECT x.*, c.name client FROM quotes x JOIN clients c ON c.id=x.client_id WHERE x.agency_id=$1 AND x.status='taslak' ORDER BY x.created_at LIMIT 10`, [a]) : [],
       admin ? all(`SELECT i.*, c.name client FROM invoices i JOIN clients c ON c.id=i.client_id WHERE i.agency_id=$1 AND i.status='taslak' ORDER BY i.created_at LIMIT 10`, [a]) : [],
@@ -139,8 +144,10 @@ export function registerToday({ all, one, h, layout, need, STAFF, extraActions, 
         AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.client_id=cs.client_id AND i.period=$2 AND i.status<>'iptal')`, [a, period]) : { n: 0 },
       one(`SELECT count(*)::int n FROM tasks WHERE agency_id=$1 AND assignee_id=$2 AND status='bitti'`, [a, ctx.user.id]),
     ]);
+    const teamLate = admin ? await all(`SELECT t.id, t.title, u.id kisi, u.name kim, u.telefon, c.name client, (SELECT max(w.created_at) FROM wa_hatirlatma w WHERE w.tur='gorev' AND w.kayit_id=t.id) hatirlatildi FROM tasks t JOIN users u ON u.id=t.assignee_id AND u.active LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN clients c ON c.id=COALESCE(p.client_id, t.client_id)
+      WHERE t.agency_id=$1 AND t.assignee_id<>$2 AND NOT EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$2 AND x.rol='sorumlu') AND t.status<>'bitti' AND t.bekliyor IS NULL AND t.due_date < CURRENT_DATE ORDER BY t.due_date LIMIT 5`, [a, ctx.user.id]) : [];
     const snooze = (await one(`SELECT value FROM settings WHERE agency_id=$1 AND key='today.sites_snooze'`, [a]).catch(() => null))?.value;
-    const d = { sites, tasks, approvals, clients, overdue, notified, draftQuotes, draftInvoices, monthlyDue: md?.n || 0, period, sitesSnoozed: !!snooze && new Date(snooze) > new Date() };
+    const d = { sites, tasks, approvals, clients, overdue, notified, draftQuotes, draftInvoices, monthlyDue: md?.n || 0, period, teamLate, sitesSnoozed: !!snooze && new Date(snooze) > new Date() };
     const extra = (extraActions ? await extraActions(a).catch(() => []) : []).filter(x => admin || !x.adminOnly);
     const acts = [...buildActions(d, { admin }), ...extra].sort((x, y) => y.score - x.score); const cf = csrfField ? csrfField(ctx) : ''; for (const x of acts) x.csrf = cf; const pulse = buildPulse(d);
     const first = ctx.user.name.split(' ')[0]; const summary = daySummary(acts); const o = themeOpts(ctx);
