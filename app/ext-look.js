@@ -8,7 +8,7 @@ export function navGroups(u) {
   if (u.role === 'freelancer') return [{ key: '', items: [['/paketler', 'İş paketlerim'], ['/gorevler', 'Görevlerim']] }];
   const admin = u.role === 'admin';
   return [
-    { key: 'gunluk', label: 'Günlük', items: [['/panel', 'Bugün'], ['/gorevler', 'Görevlerim'], ['/onaylar', 'Kararlar']] },
+    { key: 'gunluk', label: 'Günlük', items: [['/panel', 'Bugün'], ['/gorevler', 'Görevler'], ['/onaylar', 'Kararlar']] },
     { key: 'satis', label: 'Satış ve müşteri', items: [['/satis', 'Satış hattı'], ...(admin ? [['/randevular', 'Görüşmeler']] : []), ['/musteriler', 'Müşteriler'], ...(admin ? [['/teklifler', 'Teklifler'], ['/faturalar', 'Faturalar']] : [])] },
     { key: 'teslimat', label: 'Teslimat', items: [['/projeler', 'Projeler'], ['/paketler', 'İş paketleri'], ['/siteler', 'Siteler'], ['/katalog', 'Katalog']] },
     { key: 'yonetim', label: 'Yönetim', items: [['/otomasyonlar', 'Otomasyonlar'], ...(admin ? [['/odemeler', 'Freelancer ödemeleri'], ['/ayarlar', 'Ayarlar']] : [])] },

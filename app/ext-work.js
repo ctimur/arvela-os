@@ -4,6 +4,9 @@ import { parseRequest, decisionForm, KINDS } from './ext-decisions.js';
 import { locale, t, t as tr } from './i18n.js';
 import { themeOpts } from './ext-settings.js';
 import { ufukProje } from './ext-ufuk.js';
+import { ONCELIK, saatMi, etiketler, guvenliYol, yetki } from './gorev-kural.js';
+import { GOREV_JS } from './gorev-ui.js';
+import { REHBER_JS } from './ext-rehber.js';
 // Yönetici ve çalışan tüm iş ayrıntılarını görüp düzenler; freelancer yalnız kendine atanan görevi görür,
 // durumunu değiştirir ve not yazar.
 
@@ -28,11 +31,12 @@ export async function migrateWork({ q }) {
     FROM quotes qt JOIN quote_items qi ON qi.quote_id=qt.id
     WHERE cs.quote_id IS NULL AND cs.unit_price IS NULL AND cs.notes = 'Teklif #' || qt.id || ' ile onaylandı' AND qi.service_id=cs.service_id AND qt.client_id=cs.client_id`).catch(() => {});
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT NOT NULL DEFAULT 'tr'`);
+  await q('ALTER TABLE users ADD COLUMN IF NOT EXISTS boyut TEXT');
   await q(`CREATE TABLE IF NOT EXISTS task_comments (id SERIAL PRIMARY KEY, task_id INT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     user_id INT REFERENCES users(id), body TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now())`);
 }
 
-export const PRIO = { yuksek: 'Yüksek', normal: 'Normal', dusuk: 'Düşük' };
+export const PRIO = Object.fromEntries(Object.entries(ONCELIK).map(([k, v]) => [k, v[1]]));
 export const dateVal = (d) => { if (!d) return ''; const x = new Date(d); return Number.isNaN(x.getTime()) ? '' : new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 export const isLate = (t, now = new Date()) => !!t.due_date && t.status !== 'bitti' && dateVal(t.due_date) < dateVal(now);
 // Arama ifadesini ILIKE için güvenli hale getirir.
@@ -62,7 +66,7 @@ document.querySelectorAll('form[data-confirm]').forEach(function(f){f.addEventLi
 })();`;
 
 export function registerWork(d) {
-  const { route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra, flowBanner, taskExtra, decisions } = d;
+  const { route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, projectExtra, flowBanner, taskExtra, decisions, gorev } = d;
   const WORKERS = ['admin', 'staff', 'freelancer'];
   const tkTone = { yapilacak: '', yapiliyor: 'warn', incelemede: 'warn', bitti: 'ok' };
   const prTone = { planlandi: '', surecte: 'warn', onayda: 'warn', tamamlandi: 'ok' };
@@ -80,9 +84,10 @@ export function registerWork(d) {
     for (const l of lines) { const m = /^(Çıktı|Kabul|Rol):\s*(.*)$/.exec(l.trim()); if (m && m[1] === 'Rol') meta = m[2]; else if (m) kv.push([m[1] === 'Kabul' ? 'Kabul ölçütü' : m[1], m[2]]); else if (l.trim()) rest.push(l); }
     return `${rest.length ? `<p class="desc">${h(rest.join('\n'))}</p>` : ''}${kv.length ? `<dl class="kv">${kv.map(([k, v]) => `<dt>${h(k)}</dt><dd>${h(v)}</dd>`).join('')}</dl>` : ''}${meta ? `<p class="muted more-info">${h(meta)}</p>` : ''}` || '<p class="muted">Açıklama yok.</p>';
   };
+  const onRozet = (t) => t.priority === 'acil' ? '<span class="badge bad">🔥 Acil</span> ' : t.priority === 'yuksek' ? '<span class="badge bad">Öncelikli</span> ' : '';
   const dueTxt = (t) => t.due_date ? `<span class="${isLate(t) ? 'late' : ''}">${fmtDate(t.due_date)}${isLate(t) ? ' · gecikti' : ''}</span>` : '—';
 
-  route('GET', '/app.js', async (ctx, res) => { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }); res.end(APP_JS + LOOK_JS); });
+  route('GET', '/app.js', async (ctx, res) => { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' }); res.end(APP_JS + LOOK_JS + REHBER_JS + GOREV_JS); });
 
   // ---------- projeler ----------
   async function projectFor(ctx, id) {
@@ -128,7 +133,7 @@ ${rows.map(p => `<tr><td><a href="/projeler/${p.id}"><strong>${h(p.name)}</stron
     need(ctx, ...STAFF); const p = await projectFor(ctx, int(prm.id)); const a = ctx.user.agency_id;
     const [tasks, team, aps, clients, cnt] = await Promise.all([
       all(`SELECT t.*, u.name assignee, (SELECT count(*) FROM task_comments k WHERE k.task_id=t.id)::int notes FROM tasks t LEFT JOIN users u ON u.id=t.assignee_id WHERE t.project_id=$1
-        ORDER BY t.stage_no NULLS LAST, (t.priority='yuksek') DESC, t.due_date NULLS LAST, t.id`, [p.id]),
+        ORDER BY t.stage_no NULLS LAST, array_position(ARRAY['acil','yuksek'], t.priority) NULLS LAST, t.due_date NULLS LAST, t.id`, [p.id]),
       people(a),
       all('SELECT * FROM approvals WHERE project_id=$1 ORDER BY created_at DESC', [p.id]),
       ctx.user.role === 'admin' ? all(`SELECT id, name FROM clients WHERE agency_id=$1 ORDER BY name`, [a]) : [],
@@ -137,20 +142,20 @@ ${rows.map(p => `<tr><td><a href="/projeler/${p.id}"><strong>${h(p.name)}</stron
     const f = csrfField(ctx); const done = tasks.filter(t => t.status === 'bitti').length;
     const subs = {}; for (const t of tasks) if (t.parent_id) (subs[t.parent_id] ||= []).push(t);
     const col = (st) => { const list = tasks.filter(t => t.status === st && !t.parent_id); return `<section class="kcol" aria-label="${TK_ST[st]}"><h3>${TK_ST[st]} <span class="muted">${list.length}</span></h3>
-${list.map(t => `<article class="kcard${isLate(t) ? ' is-late' : ''}"><a class="kt" href="/gorev/${t.id}">${t.priority === 'yuksek' ? '<span class="badge bad">Öncelikli</span> ' : ''}${h(t.title)}</a>
+${list.map(t => `<article class="kcard${isLate(t) ? ' is-late' : ''}"><a class="kt" href="/gorev/${t.id}">${onRozet(t)}${h(t.title)}</a>
 <div class="kmeta">${t.stage_no != null ? `<span>Aşama ${t.stage_no}</span>` : ''}${t.ready_at && t.status !== 'bitti' ? '<span class="badge warn">Sırada</span>' : ''}<span>${h(t.assignee || 'Atanmadı')}</span><span>${dueTxt(t)}</span>${t.notes ? `<span>${t.notes} not</span>` : ''}${subs[t.id] ? `<span>↳ ${subs[t.id].filter(x => x.status === 'bitti').length}/${subs[t.id].length} alt görev</span>` : ''}</div>${statusForm(ctx, t, '')}</article>`).join('') || '<p class="muted kempty">Boş</p>'}</section>`; };
     const view = ['liste', 'pano', 'tablo'].includes(qp(ctx, 'gorunum')) ? qp(ctx, 'gorunum') : (themeOpts(ctx).proje || 'liste');
     const stages = tasks.filter(t => t.stage_no != null && !t.parent_id).sort((x, y) => x.stage_no - y.stage_no);
     const curStage = stages.find(t => t.status !== 'bitti');
     const stepper = stages.length > 1 ? `<nav class="stepper" aria-label="Aşamalar"><ol>${stages.map(t => `<li class="${t.status === 'bitti' ? 'done' : t === curStage ? 'cur' : ''}"${t === curStage ? ' aria-current="step"' : ''}><i aria-hidden="true">${t.status === 'bitti' ? '✓' : ''}</i><a href="/gorev/${t.id}" title="${h(t.title)}">${t.stage_no}. ${h(t.title)}</a></li>`).join('')}</ol></nav>` : '';
     const chips = (t) => `${badge(TK_ST[t.status], tkTone[t.status])}${t.ready_at && t.status === 'yapilacak' ? ' <span class="badge warn">Sırada</span>' : ''}<span class="chipd${isLate(t) ? ' late' : ''}">${t.due_date ? fmtDate(t.due_date).replace(/\.\d{4}$/, '') : '—'}</span>`;
-    const trow = (t) => `<div class="r${isLate(t) ? ' is-late' : ''}"><span class="no">${t.stage_no ?? '•'}</span><div class="rt"><a class="t" href="/gorev/${t.id}">${t.priority === 'yuksek' ? '<span class="badge bad">Öncelikli</span> ' : ''}${h(t.title)}</a><span class="rs">${h(t.assignee || 'Atanmadı')}${subs[t.id] ? ` · ↳ ${subs[t.id].filter(x => x.status === 'bitti').length}/${subs[t.id].length} alt görev` : ''}${t.notes ? ` · ${t.notes} not` : ''}</span></div><div class="ra">${chips(t)}</div></div>`;
+    const trow = (t) => `<div class="r${isLate(t) ? ' is-late' : ''}"><span class="no">${t.stage_no ?? '•'}</span><div class="rt"><a class="t" href="/gorev/${t.id}">${onRozet(t)}${h(t.title)}</a><span class="rs">${h(t.assignee || 'Atanmadı')}${subs[t.id] ? ` · ↳ ${subs[t.id].filter(x => x.status === 'bitti').length}/${subs[t.id].length} alt görev` : ''}${t.notes ? ` · ${t.notes} not` : ''}</span></div><div class="ra">${chips(t)}</div></div>`;
     const top = tasks.filter(t => !t.parent_id);
     const grp = [['Şu an', top.filter(t => t.status === 'yapiliyor' || t.status === 'incelemede' || (t.status === 'yapilacak' && t === curStage))],
       ['Sırada', top.filter(t => t.status === 'yapilacak' && t !== curStage)], ['Tamamlandı', top.filter(t => t.status === 'bitti')]];
     const listView = top.length ? `<div class="rows">${grp.filter(([, l]) => l.length).map(([n, l]) => `<div class="rh">${n} · ${l.length}</div>${l.map(trow).join('')}`).join('')}</div>` : '<div class="rows"><div class="r"><div class="rt"><b>Henüz görev yok</b><span class="rs">Hizmet kitabından başlatın ya da ilk görevi ekleyin.</span></div></div></div>';
     const tableView = `<div class="tbl"><table><tr><th>Görev</th><th>Aşama</th><th>Sorumlu</th><th>Teslim</th><th>Durum</th><th>Öncelik</th><th>Not</th></tr>
-${tasks.map(t => `<tr${isLate(t) ? ' class="is-late"' : ''}><td><a href="/gorev/${t.id}">${t.parent_id ? '↳ ' : ''}${h(t.title)}</a></td><td data-sort="${t.stage_no ?? ''}">${t.stage_no != null ? t.stage_no : '—'}</td><td>${h(t.assignee || 'Atanmadı')}</td><td data-sort="${t.due_date ? new Date(t.due_date).toISOString().slice(0, 10) : ''}">${dueTxt(t)}</td><td>${badge(TK_ST[t.status], tkTone[t.status])}</td><td>${t.priority === 'yuksek' ? 'Öncelikli' : 'Normal'}</td><td>${t.notes || 0}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Henüz görev yok.</td></tr>'}</table></div>`;
+${tasks.map(t => `<tr${isLate(t) ? ' class="is-late"' : ''}><td><a href="/gorev/${t.id}">${t.parent_id ? '↳ ' : ''}${h(t.title)}</a></td><td data-sort="${t.stage_no ?? ''}">${t.stage_no != null ? t.stage_no : '—'}</td><td>${h(t.assignee || 'Atanmadı')}</td><td data-sort="${t.due_date ? new Date(t.due_date).toISOString().slice(0, 10) : ''}">${dueTxt(t)}</td><td>${badge(TK_ST[t.status], tkTone[t.status])}</td><td>${PRIO[t.priority] || 'Normal'}</td><td>${t.notes || 0}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Henüz görev yok.</td></tr>'}</table></div>`;
     const vlink = (k, n) => `<a href="/projeler/${p.id}?gorunum=${k}"${view === k ? ' class="on" aria-current="page"' : ''}>${n}</a>`;
     const uf = themeOpts(ctx).id === 'ufuk' ? await ufukProje(ctx, p, tasks) : null;
     const crew = [...new Set(tasks.map(t => t.assignee).filter(Boolean))];
@@ -213,47 +218,48 @@ ${ctx.user.role === 'admin' ? `<details class="danger"><summary>Projeyi sil</sum
   });
 
   // ---------- görevler ----------
-  async function taskFor(ctx, id) {
-    const t = await one(`SELECT t.*, p.name project, p.client_id, c.name client, u.name assignee FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id
-      LEFT JOIN users u ON u.id=t.assignee_id WHERE t.id=$1 AND t.agency_id=$2`, [id, ctx.user.agency_id]);
-    if (!t) throw new HttpError(404, 'Görev bulunamadı.');
-    if (ctx.user.role === 'freelancer' && t.assignee_id !== ctx.user.id) throw new HttpError(403, 'Bu görev size atanmamış.');
-    return t;
-  }
-  const backTo = (ctx, t) => ctx.body.back === 'mine' ? '/gorevler' : ctx.body.back === 'task' || ctx.user.role === 'freelancer' ? `/gorev/${t.id}` : `/projeler/${t.project_id}`;
+  const taskFor = (ctx, id) => gorev.bul(ctx, id);
+  const backTo = (ctx, t) => String(ctx.body.back || '').startsWith('/') ? guvenliYol(ctx.body.back) : ctx.body.back === 'task' || ctx.user.role === 'freelancer' || !t.project_id ? `/gorev/${t.id}` : `/projeler/${t.project_id}`;
 
   route('GET', '/gorev/:id', async (ctx, res, prm) => {
     need(ctx, ...WORKERS); const t = await taskFor(ctx, int(prm.id)); const staff = ctx.user.role !== 'freelancer';
-    const [notes, team] = await Promise.all([
+    const [notes, team, ek] = await Promise.all([
       all('SELECT k.*, u.name author FROM task_comments k LEFT JOIN users u ON u.id=k.user_id WHERE k.task_id=$1 ORDER BY k.created_at DESC, k.id DESC', [t.id]),
-      staff ? people(ctx.user.agency_id) : [],
+      staff ? people(ctx.user.agency_id) : [], gorev.sayfa(ctx, t),
     ]);
     const f = csrfField(ctx); const flowCard = taskExtra ? await taskExtra(ctx, t).catch(() => '') : '';
     const editForm = staff ? `${descView(t.description)}<details class="add"><summary>Düzenle</summary><form class="stack" method="post" action="/gorev/${t.id}">${f}
 <label>Görev<input name="title" value="${h(t.title)}" required></label>
 <div class="row"><label>Durum<select name="status">${opts(TK_ST, t.status)}</select></label><label>Sorumlu<select name="assignee_id">${peopleOpts(team, t.assignee_id)}</select></label>
-<label>Teslim<input type="date" name="due_date" value="${dateVal(t.due_date)}"></label><label>Öncelik<select name="priority">${opts(PRIO, t.priority)}</select></label></div>
+<label>Teslim<input type="date" name="due_date" value="${dateVal(t.due_date)}"></label><label>Saat<input type="time" name="due_time" value="${h(t.due_h || '')}"></label><label>Öncelik<select name="priority">${opts(PRIO, t.priority)}</select></label></div>
+<label>Etiketler<input name="etiket" value="${h(t.etiket || '')}" maxlength="120" placeholder="seo, reklam"></label><label class="chk"><input type="checkbox" name="sistem" value="1"${t.sistem ? ' checked' : ''}> 🛠️ Sistem geliştirme işi</label>
 <label>Açıklama<textarea name="description" rows="5" placeholder="Ne yapılacak, bağlantılar, kabul ölçütü">${h(t.description)}</textarea></label><div><button>Kaydet</button></div></form>
-${staff ? `<details class="danger"><summary>Görevi sil</summary><form method="post" action="/gorev/${t.id}/sil" data-confirm="Görev ve notları kalıcı olarak silinsin mi?">${f}<p class="muted">Görev ve ${notes.length} not kalıcı olarak silinir.</p><button class="danger">Kalıcı olarak sil</button></form></details>` : ''}</details>`
+${ek.sil ? `<details class="danger"><summary>Görevi sil</summary><form method="post" action="/gorev/${t.id}/sil" data-confirm="Görev ve notları kalıcı olarak silinsin mi?">${f}<p class="muted">Görev ve ${notes.length} not kalıcı olarak silinir.</p><button class="danger">Kalıcı olarak sil</button></form></details>` : ''}</details>`
       : descView(t.description);
-    send(res, 200, layout(ctx, t.title, `<nav class="crumb">${staff ? `<a href="/musteriler/${t.client_id}">${h(t.client)}</a> › <a href="/projeler/${t.project_id}">${h(t.project)}</a>` : `<a href="/gorevler">Görevlerim</a> › ${h(t.project)}`}</nav>
-<div class="page-head"><div><h1>${h(t.title)}</h1><p class="ph-meta">${t.priority === 'yuksek' ? badge('Öncelikli', 'bad') : ''}${t.stage_no != null ? `<span>${tr`Aşama ${t.stage_no}`}</span>` : ''}<span>${h(t.assignee || 'Atanmadı')}</span><span>Teslim ${dueTxt(t)}</span></p></div></div>
-${statusBtns(ctx, t, 'task')}<p class="hint">Durumu tek dokunuşla değiştirin. "Bitti" dediğinizde akıştaki sıradaki aşama açılır ve sorumlusuna haber gider.</p>
-<div class="cols2"><div class="stack-col"><section class="card"><h2>Ne yapılacak</h2>${editForm}</section>${flowCard}</div>
+    send(res, 200, layout(ctx, t.title, `<nav class="crumb">${staff ? [t.client_id ? `<a href="/musteriler/${t.client_id}">${h(t.client)}</a>` : '', t.project_id ? `<a href="/projeler/${t.project_id}">${h(t.project)}</a>` : '<a href="/gorevler">Görevler</a>'].filter(Boolean).join(' › ') : `<a href="/gorevler">Görevlerim</a>${t.project ? ` › ${h(t.project)}` : ''}`}</nav>
+<div class="page-head"><div><h1>${h(t.title)}</h1><p class="ph-meta">${onRozet(t)}${t.sistem ? '<span>🛠️ Sistem işi</span>' : ''}${t.stage_no != null ? `<span>${tr`Aşama ${t.stage_no}`}</span>` : ''}<span>${h(t.kisiler.map(k => k.ad).join(', ') || 'Atanmadı')}</span><span class="${ek.v.ton === 'bad' ? 'late' : ''}">📅 ${h(ek.v.yaz)}</span>${t.etiket ? `<span>#${h(t.etiket.replace(/, /g, ' #'))}</span>` : ''}</p></div></div>
+${statusBtns(ctx, t, 'task')}<p class="hint">Durumu tek dokunuşla değiştirin. "Bitti" dediğinizde akıştaki sıradaki aşama açılır ve sorumlusuna haber gider.</p>${ek.ust}
+<div class="cols2"><div class="stack-col"><section class="card"><h2>Ne yapılacak</h2>${editForm}</section>${flowCard}${ek.dosyaKart}</div>
 <section class="card"><h2>Notlar <span class="muted">${notes.length}</span></h2>
 <form class="stack" method="post" action="/gorev/${t.id}/not">${f}<label>Not ekle<textarea name="body" rows="2" required placeholder="İlerleme, engel, bağlantı…"></textarea></label><div><button class="gold">Notu kaydet</button></div></form>
 ${notes.map(n => { const sys = String(n.body).startsWith('Arvela OS · '); const body = sys ? String(n.body).slice(12) : String(n.body); const long = body.length > 600;
   return `<div class="note${sys ? ' sys' : ''}"><div class="note-h"><strong>${h(n.author && !sys ? n.author : sys ? 'Arvela OS' : n.author || 'Silinmiş kullanıcı')}</strong><span class="muted">${new Date(n.created_at).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Istanbul' })}</span></div>${long ? `<p>${h(body.slice(0, 420))}…</p><details class="more"><summary>Tamamını göster</summary><p>${h(body)}</p></details>` : `<p>${h(body)}</p>`}</div>`; }).join('') || '<p class="muted">Henüz not yok. İlerlemeyi, engelleri ve bağlantıları buraya yazın.</p>'}</section></div>
-<aside class="insp"><section><h2>Görev bilgileri</h2><dl class="kv"><dt>Durum</dt><dd>${badge(TK_ST[t.status], tkTone[t.status])}</dd><dt>Sorumlu</dt><dd>${h(t.assignee || 'Atanmadı')}</dd><dt>Teslim</dt><dd>${dueTxt(t)}</dd><dt>Öncelik</dt><dd>${PRIO[t.priority] || 'Normal'}</dd>${t.stage_no != null ? `<dt>Aşama</dt><dd>${t.stage_no}</dd>` : ''}<dt>Proje</dt><dd>${staff ? `<a href="/projeler/${t.project_id}">${h(t.project)}</a>` : h(t.project)}</dd>${staff ? `<dt>Müşteri</dt><dd><a href="/musteriler/${t.client_id}">${h(t.client)}</a></dd>` : ''}<dt>Not</dt><dd>${notes.length}</dd></dl></section>
-<section><h2>Kısayollar</h2><p class="muted">⌘K ya da / — ara ve komut · Esc — kapat</p></section></aside>`, staff ? '/projeler' : '/gorevler'));
+<aside class="insp"><section><h2>Görev bilgileri</h2><dl class="kv"><dt>Durum</dt><dd>${badge(TK_ST[t.status], tkTone[t.status])}</dd><dt>Teslim</dt><dd>${dueTxt(t)}${t.due_h ? ` ${t.due_h}` : ''}</dd><dt>Öncelik</dt><dd>${PRIO[t.priority] || 'Normal'}</dd>${t.stage_no != null ? `<dt>Aşama</dt><dd>${t.stage_no}</dd>` : ''}${t.project_id ? `<dt>Proje</dt><dd>${staff ? `<a href="/projeler/${t.project_id}">${h(t.project)}</a>` : h(t.project)}</dd>` : ''}${staff && t.client_id ? `<dt>Müşteri</dt><dd><a href="/musteriler/${t.client_id}">${h(t.client)}</a></dd>` : ''}<dt>Not</dt><dd>${notes.length}</dd></dl></section>
+${ek.yan}
+<section><h2>Kısayollar</h2><p class="muted">Ctrl + G: yeni görev · ⌘K ya da /: ara · Esc: kapat</p></section></aside>`, staff && t.project_id ? '/projeler' : '/gorevler'));
   });
 
   route('POST', '/gorev/:id', async (ctx, res, prm) => {
     need(ctx, ...STAFF); const t = await taskFor(ctx, int(prm.id)); const b = ctx.body;
-    await q('UPDATE tasks SET title=$1, status=$2, assignee_id=$3, due_date=$4, description=$5, priority=$6 WHERE id=$7',
-      [nn(b.title) || t.title, TK_ST[b.status] ? b.status : t.status, await validAssignee(ctx, b.assignee_id), nn(b.due_date), nn(b.description), PRIO[b.priority] ? b.priority : t.priority, t.id]);
-    const st2 = TK_ST[b.status] ? b.status : t.status; const asg = await one('SELECT assignee_id FROM tasks WHERE id=$1', [t.id]);
-    await audit(ctx, 'task.update', { id: t.id, ...(st2 !== t.status ? { status: st2 } : {}), ...(asg?.assignee_id && asg.assignee_id !== t.assignee_id ? { assignee: asg.assignee_id } : {}) }); redirect(res, `/gorev/${t.id}`);
+    const yeni = { title: nn(b.title) || t.title, status: TK_ST[b.status] ? b.status : t.status, assignee: await validAssignee(ctx, b.assignee_id), due: nn(b.due_date), desc: nn(b.description), prio: PRIO[b.priority] ? b.priority : t.priority,
+      saat: nn(b.due_date) ? saatMi(b.due_time) : null, etiket: etiketler(b.etiket) || null };
+    await q('UPDATE tasks SET title=$1, status=$2, assignee_id=$3, due_date=$4, description=$5, priority=$6, due_time=$7, etiket=$8, sistem=$9 WHERE id=$10',
+      [yeni.title, yeni.status, yeni.assignee, yeni.due, yeni.desc, yeni.prio, yeni.saat, yeni.etiket, b.sistem === '1', t.id]);
+    if (yeni.assignee) await q('DELETE FROM task_people WHERE task_id=$1 AND user_id=$2', [t.id, yeni.assignee]);
+    const kisi = yeni.assignee === t.assignee_id ? null : yeni.assignee ? (await one('SELECT name FROM users WHERE id=$1', [yeni.assignee]))?.name : '';
+    const fark = [['baslik', t.title, yeni.title], ['durum', t.status, yeni.status], ['teslim', [t.due_d, t.due_h].filter(Boolean).join(' '), [yeni.due, yeni.saat].filter(Boolean).join(' ')], ['oncelik', PRIO[t.priority], PRIO[yeni.prio]], ['etiket', t.etiket || '', yeni.etiket || ''],
+      ...(kisi === null ? [] : [['sorumlu', t.assignee || '', kisi || '']]), ...((t.description || '') === (yeni.desc || '') ? [] : [['aciklama', '', 'değişti']])].filter(([, o, n]) => o !== n);
+    await audit(ctx, 'task.update', { id: t.id, ...(yeni.status !== t.status ? { status: yeni.status } : {}), ...(yeni.assignee && yeni.assignee !== t.assignee_id ? { assignee: yeni.assignee } : {}), degisen: Object.fromEntries(fark.map(([k, o, n]) => [k, [o, n]])) }); redirect(res, `/gorev/${t.id}`);
   });
 
   route('POST', '/gorev/:id/durum', async (ctx, res, prm) => {
@@ -261,7 +267,8 @@ ${notes.map(n => { const sys = String(n.body).startsWith('Arvela OS · '); const
     const st = TK_ST[ctx.body.status] ? ctx.body.status : t.status;
     if (ctx.user.role === 'freelancer' && t.stage_no != null && !t.ready_at && st !== t.status) throw new HttpError(400, 'Bu aşamanın sırası henüz gelmedi; önceki aşama bitince size haber verilir.');
     await q('UPDATE tasks SET status=$1 WHERE id=$2', [st, t.id]);
-    await audit(ctx, 'task.status', { id: t.id, status: st }); redirect(res, backTo(ctx, t));
+    if (st !== t.status) await audit(ctx, 'task.status', { id: t.id, status: st, from: t.status });
+    redirect(res, backTo(ctx, t));
   });
 
   route('POST', '/gorev/:id/not', async (ctx, res, prm) => {
@@ -272,30 +279,9 @@ ${notes.map(n => { const sys = String(n.body).startsWith('Arvela OS · '); const
   });
 
   route('POST', '/gorev/:id/sil', async (ctx, res, prm) => {
-    need(ctx, ...STAFF); const t = await taskFor(ctx, int(prm.id));
+    need(ctx, ...STAFF); const t = await taskFor(ctx, int(prm.id)); if (!yetki(ctx.user, t).sil) throw new HttpError(403, 'Görevi yalnız açan kişi ya da yönetici silebilir.');
     await q('DELETE FROM tasks WHERE id=$1', [t.id]);
-    await audit(ctx, 'task.delete', { id: t.id, title: t.title }); redirect(res, `/projeler/${t.project_id}`);
-  });
-
-  route('GET', '/gorevler', async (ctx, res) => {
-    need(ctx, ...WORKERS); const fl = ctx.user.role === 'freelancer'; const a = ctx.user.agency_id;
-    const kim = fl ? 'ben' : (qp(ctx, 'kim') || 'ben'); const durum = qp(ctx, 'durum') || 'acik'; const s = qp(ctx, 'q').trim();
-    const where = ['t.agency_id=$1']; const args = [a];
-    if (kim === 'ben') { args.push(ctx.user.id); where.push(`t.assignee_id=$${args.length}`); }
-    else if (kim === 'atanmadi') where.push('t.assignee_id IS NULL');
-    else if (int(kim)) { args.push(int(kim)); where.push(`t.assignee_id=$${args.length}`); }
-    if (durum === 'acik') where.push(`t.status<>'bitti'`); else if (durum === 'gecikti') where.push(`t.status<>'bitti' AND t.due_date < CURRENT_DATE`); else if (TK_ST[durum]) { args.push(durum); where.push(`t.status=$${args.length}`); }
-    if (s) { args.push(likeArg(s)); where.push(`(t.title ILIKE $${args.length} OR p.name ILIKE $${args.length} OR c.name ILIKE $${args.length})`); }
-    const rows = await all(`SELECT t.*, p.name project, c.name client, u.name assignee FROM tasks t JOIN projects p ON p.id=t.project_id JOIN clients c ON c.id=p.client_id LEFT JOIN users u ON u.id=t.assignee_id
-      WHERE ${where.join(' AND ')} ORDER BY (t.status='bitti'), (t.priority='yuksek') DESC, t.due_date NULLS LAST, t.id LIMIT 300`, args);
-    const team = fl ? [] : await people(a);
-    const title = fl || kim === 'ben' ? 'Görevlerim' : 'Görevler';
-    const filters = `<form class="filters" method="get" action="/gorevler"><input type="search" name="q" value="${h(s)}" placeholder="Görev, proje ya da müşteri ara" aria-label="Ara">
-${fl ? '' : `<select name="kim" aria-label="Kimin" data-auto><option value="ben"${kim === 'ben' ? ' selected' : ''}>Bana atananlar</option><option value="hepsi"${kim === 'hepsi' ? ' selected' : ''}>Tüm ekip</option><option value="atanmadi"${kim === 'atanmadi' ? ' selected' : ''}>Atanmamış</option>${team.filter(u => u.id !== ctx.user.id).map(u => `<option value="${u.id}"${String(u.id) === kim ? ' selected' : ''}>${h(u.name)}</option>`).join('')}</select>`}
-<select name="durum" aria-label="Durum" data-auto><option value="acik"${durum === 'acik' ? ' selected' : ''}>Açık</option><option value="gecikti"${durum === 'gecikti' ? ' selected' : ''}>Geciken</option>${opts(TK_ST, durum)}<option value="hepsi"${durum === 'hepsi' ? ' selected' : ''}>Tümü</option></select><button class="ghost">Filtrele</button></form>`;
-    send(res, 200, layout(ctx, title, `<div class="page-head"><h1>${title}</h1>${fl ? '' : '<a class="btn ghost" href="/projeler">Projeler</a>'}</div>${filters}
-<div class="tbl"><table><tr><th>Görev</th><th>Proje</th>${fl ? '' : '<th>Müşteri</th><th>Sorumlu</th>'}<th>Teslim</th><th>Durum</th></tr>
-${rows.map(t => `<tr${isLate(t) ? ' class="is-late"' : ''}><td><a href="/gorev/${t.id}"><strong>${h(t.title)}</strong></a>${t.priority === 'yuksek' ? ' ' + badge('Öncelikli', 'bad') : ''}${t.ready_at && t.status !== 'bitti' ? ' ' + badge('Sırada', 'warn') : t.stage_no != null && !t.ready_at && t.status !== 'bitti' ? ' ' + badge('Sırası gelmedi') : ''}</td><td>${fl ? h(t.project) : `<a href="/projeler/${t.project_id}">${h(t.project)}</a>`}</td>${fl ? '' : `<td>${h(t.client)}</td><td>${h(t.assignee || '—')}</td>`}<td>${dueTxt(t)}</td><td>${statusForm(ctx, t, 'mine')}</td></tr>`).join('') || `<tr><td colspan="${fl ? 4 : 6}" class="muted">Bu filtreye uyan görev yok.</td></tr>`}</table></div>`, '/gorevler'));
+    await audit(ctx, 'task.delete', { id: t.id, title: t.title }); redirect(res, t.project_id ? `/projeler/${t.project_id}` : '/gorevler');
   });
 
   // ---------- onaylar ----------
@@ -391,7 +377,7 @@ ${decisionForm(x, `/onaylar/${x.id}/karar`, f, h)}
       const [cl, pr, tk, st, ap, qu, iv] = await Promise.all([
         all(`SELECT id, name, sector FROM clients WHERE agency_id=$1 AND (name ILIKE $2 OR contact_name ILIKE $2 OR phone ILIKE $2 OR email ILIKE $2 OR sector ILIKE $2) ORDER BY name LIMIT 20`, [a, L]),
         all(`SELECT p.id, p.name, c.name client FROM projects p JOIN clients c ON c.id=p.client_id WHERE p.agency_id=$1 AND (p.name ILIKE $2 OR p.description ILIKE $2) ORDER BY p.id DESC LIMIT 20`, [a, L]),
-        all(`SELECT t.id, t.title, p.name project FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.agency_id=$1 AND (t.title ILIKE $2 OR t.description ILIKE $2) ORDER BY t.id DESC LIMIT 20`, [a, L]),
+        all(`SELECT t.id, t.title, p.name project FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.agency_id=$1 AND (t.title ILIKE $2 OR t.description ILIKE $2 OR t.etiket ILIKE $2) ORDER BY t.id DESC LIMIT 20`, [a, L]),
         all(`SELECT s.id, s.domain, s.client_id, c.name client FROM sites s LEFT JOIN clients c ON c.id=s.client_id WHERE s.agency_id=$1 AND s.domain ILIKE $2 ORDER BY s.domain LIMIT 20`, [a, L]),
         all(`SELECT ap.id, ap.title, c.name client FROM approvals ap JOIN clients c ON c.id=ap.client_id WHERE ap.agency_id=$1 AND ap.title ILIKE $2 ORDER BY ap.id DESC LIMIT 20`, [a, L]),
         admin ? all(`SELECT x.id, x.title, c.name client FROM quotes x JOIN clients c ON c.id=x.client_id WHERE x.agency_id=$1 AND (x.title ILIKE $2 OR CAST(x.id AS TEXT)=$3) ORDER BY x.id DESC LIMIT 20`, [a, L, s.replace('#', '')]) : [],

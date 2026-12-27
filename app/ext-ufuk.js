@@ -27,7 +27,7 @@ const LOGO = '<img src="/ufuk/logo.svg" width="112" height="29" alt="Arvela">';
 
 // ---------- menü ----------
 const BASLIK = [
-  { key: 'bugun', ad: 'Bugün', foto: 'ufuk', alt: [['/panel', 'Bugün'], ['/gorevler', 'Görevlerim'], ['/onaylar', 'Kararlar']] },
+  { key: 'bugun', ad: 'Bugün', foto: 'ufuk', alt: [['/panel', 'Bugün'], ['/gorevler', 'Görevler'], ['/onaylar', 'Kararlar']] },
   { key: 'musteriler', ad: 'Müşteriler', foto: 'vapur', alt: [['/musteriler', 'Müşteriler']] },
   { key: 'satis', ad: 'Satış', foto: 'galata', alt: [['/satis', 'Satış hattı'], ['/randevular', 'Görüşmeler'], ['/teklifler', 'Teklifler']] },
   { key: 'isler', ad: 'İşler', foto: 'bogaz', alt: [['/projeler', 'Projeler'], ['/paketler', 'İş paketleri'], ['/siteler', 'Siteler']] },
@@ -50,7 +50,7 @@ const harf = (ad) => String(ad || '').trim().split(/\s+/).map(x => x[0]).filter(
 
 // Sayfa iskeleti: üst menü, mobil çekmece, fotoğraf ve alt başlıklar. p: server.js layout() parçaları.
 export function ufukChrome(p) {
-  const { ctx, svg, out, langSwitch, newMenu, infoBtn, crumb, rol } = p; const u = ctx.user; const h = D.h;
+  const { ctx, svg, out, langSwitch, newMenu, infoBtn, crumb, rol, boyut } = p; const u = ctx.user; const h = D.h;
   const active = u.role === 'client' ? musteriYolu(ctx.url?.pathname || '') : p.active;
   const nav = ufukNav(u); const cur = bul(nav, active); const ekip = u.role === 'admin' || u.role === 'staff';
   const ana = nav.map(b => `<a href="${b.alt[0][0]}"${b === cur ? ' class="on" aria-current="true"' : ''}>${b.ad}</a>`).join('');
@@ -58,24 +58,13 @@ export function ufukChrome(p) {
   const kim = `<div class="u-who"><strong>${h(u.name)}</strong><span>${rol}</span></div>`;
   const top = `<header class="u-top"><button type="button" class="icon-btn menu-btn" data-menu aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">${svg('menu')}</button>
 <a class="u-logo" href="/" aria-label="Arvela OS ana ekran">${LOGO}</a><nav class="u-nav" aria-label="Ana menü">${ana}</nav><span class="u-sp"></span>
-<div class="u-tools">${ekip ? `<a class="icon-btn" href="/ara" data-cmdk aria-label="Ara">${svg('search')}</a>` : ''}${newMenu}${zil}<details class="tb-new u-me"><summary aria-label="Hesabım">${h(harf(u.name))}</summary><div class="tb-menu">${kim}${langSwitch}${out}</div></details></div></header>`;
+<div class="u-tools">${ekip ? `<a class="icon-btn" href="/ara" data-cmdk aria-label="Ara">${svg('search')}</a>` : ''}${newMenu}${zil}<details class="tb-new u-me"><summary aria-label="Hesabım">${h(harf(u.name))}</summary><div class="tb-menu">${kim}${boyut}${langSwitch}${out}</div></details></div></header>`;
   const cek = nav.map(b => `<a class="bas${b === cur && b.alt.length === 1 ? ' on' : ''}" href="${b.alt[0][0]}">${b.ad}</a>${b.alt.length > 1 ? b.alt.map(([href, ad]) => `<a class="alt${href === active ? ' on' : ''}" href="${href}"${href === active ? ' aria-current="page"' : ''}>${ad}</a>`).join('') : ''}`).join('');
   const side = `<aside class="side" id="menu" aria-label="Ana menü"><div class="side-top"><a class="u-logo" href="/" aria-label="Arvela OS ana ekran">${LOGO}</a><button type="button" class="icon-btn side-x" data-menu-close aria-label="Menüyü kapat">${svg('close')}</button></div>
-<nav aria-label="Ana menü" class="side-nav u-cek">${cek}</nav><div class="who"><span><strong>${h(u.name)}</strong><br>${rol}</span><div class="who-row">${out}${langSwitch}</div></div></aside><div class="scrim" data-menu-close aria-hidden="true"></div>`;
+<nav aria-label="Ana menü" class="side-nav u-cek">${cek}</nav><div class="who"><span><strong>${h(u.name)}</strong><br>${rol}</span><div class="who-row">${boyut}${langSwitch}${out}</div></div></aside><div class="scrim" data-menu-close aria-hidden="true"></div>`;
   const alt = cur && cur.alt.length > 1 ? cur.alt.map(([href, ad]) => `<a href="${href}"${href === active ? ' class="on" aria-current="page"' : ''}>${ad}</a>`).join('') : '';
   const sub = alt || infoBtn ? `<nav class="u-sub" aria-label="${cur ? cur.ad : 'Sayfa'}">${alt}${infoBtn}</nav>` : '';
   return { top, side, sky: gok(ctx.gokFoto || cur?.foto || 'ufuk', ctx.gokSinif || ''), pre: `${sub}${crumb ? `<nav class="u-crumb" aria-label="Sayfa yolu">${crumb}</nav>` : ''}` };
-}
-// Bandı sayfa başlığının hemen arkasına koyar (ilk öğe ve varsa altındaki açıklama satırı).
-export function basliktanSonra(body, band) {
-  if (!band) return body;
-  let s = body.search(/\S/), i = -1;
-  const g = /^\s*<section class="guide"[\s\S]*?<\/section>/.exec(body); if (g) s = body.indexOf('<', g[0].length);
-  if (body.startsWith('<h1', s)) i = body.indexOf('</h1>', s) + 5;
-  else if (body.startsWith('<div', s)) { const re = /<div\b|<\/div>/g; re.lastIndex = s; let n = 0, m; while ((m = re.exec(body))) { n += m[0] === '</div>' ? -1 : 1; if (!n) { i = re.lastIndex; break; } } }
-  if (i < 5) return band + body;
-  const p = /^\s*<p class="muted"[^>]*>[\s\S]*?<\/p>/.exec(body.slice(i)); if (p) i += p[0].length;
-  return body.slice(0, i) + band + body.slice(i);
 }
 // Giriş, davet ve karar bağlantısı sayfaları.
 export const ufukGiris = (body, langHtml) => `<div class="u-giris">${gok('ufuk')}<div class="u-soz"><p>Ek. Büyüt. Yelken aç.</p></div><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><img class="lg" src="/ufuk/logo.svg" width="132" height="34" alt="Arvela">${langHtml}</div>${body}</div></div>`;
@@ -110,8 +99,8 @@ ${[50, 97, 143, 190].map(y => `<path d="M10 ${y}H510" stroke="#262D37"/>`).join(
 ${rows.map((r, i) => `<g class="al"><circle cx="${X(i)}" cy="${Y(r.v)}" r="${i === son ? 7 : 4}" fill="${i === son ? '#fff' : CH}"/><text x="${X(i)}" y="226" text-anchor="middle" font-size="14" fill="#A9B0BA">${r.ay}</text>${r.v && (i === son || r.v === max || i % 2 === 1) ? `<text x="${X(i)}" y="${Y(r.v) - 14}" text-anchor="middle" font-size="14" font-weight="600" fill="#F3F1EC">${kisa(r.v)}</text>` : ''}</g>`).join('')}</svg>`;
 }
 function sutun(rows, etiket) { // rows: [{ ad, v, vurgu }]
-  const max = Math.max(1, ...rows.map(r => r.v)); const w = 740 / rows.length;
-  return `<svg class="u-svg" viewBox="0 0 740 200" role="img" aria-label="${etiket}">${rows.map((r, i) => { const b = r.v / max * 130; return `<rect class="cu" style="animation-delay:${i * 40}ms" x="${i * w + w * .14}" y="${160 - Math.max(3, b)}" width="${w * .72}" height="${Math.max(3, b)}" rx="${Math.min(9, w * .16)}" fill="${r.vurgu ? CH : '#465163'}"/>${r.v ? `<text x="${i * w + w / 2}" y="${150 - b}" text-anchor="middle" font-size="16" font-weight="600" fill="#F3F1EC">${r.v}</text>` : ''}<text x="${i * w + w / 2}" y="188" text-anchor="middle" font-size="14" fill="#A9B0BA">${r.ad}</text>`; }).join('')}</svg>`;
+  const max = Math.max(1, ...rows.map(r => r.v));
+  return `<div class="u-sutun" role="img" aria-label="${etiket}: ${rows.map(r => `${r.ad} ${r.v}`).join(', ')}">${rows.map((r, i) => `<span><b>${r.v || ''}</b><i class="${r.vurgu ? 'v' : ''}" style="height:${Math.max(3, Math.round(r.v / max * 72))}px;animation-delay:${i * 40}ms"></i>${r.ad}</span>`).join('')}</div>`;
 }
 const serit = (parca) => { const p = parca.filter(x => x[1] > 0); return `${p.length ? `<div class="u-bar" aria-hidden="true">${p.map(([, v, c]) => `<span style="flex:${v};background:${c}"></span>`).join('')}</div>` : ''}<ul class="u-key">${parca.map(([ad, v, c, yaz]) => `<li><i style="background:${c}"></i>${ad} <b>${yaz ?? v}</b></li>`).join('')}</ul>`; };
 const tekne = (foto, gec = 0) => `<span class="bt" style="--d:-${gec}s"><span class="u-yel">${foto ? img(foto) : ''}</span><span class="u-gov"></span></span>`;
@@ -137,7 +126,7 @@ const isler = (a, cid = null) => D.all(`SELECT p.id, p.name, p.status, p.due_dat
   WHERE p.agency_id=$1 AND p.status<>'tamamlandi' AND ($2::int IS NULL OR p.client_id=$2) ORDER BY bekleyen NULLS LAST, p.due_date NULLS LAST, p.id LIMIT 60`, [a, cid]);
 const kasa = async (a) => {
   const [aylar, acik] = await Promise.all([
-    D.all(`SELECT m.ay, COALESCE((SELECT sum(${FATURA}) FROM invoices i WHERE i.agency_id=$1 AND i.status='odendi' AND i.currency='TRY' AND date_trunc('month', i.paid_at)=m.ay),0)::bigint v
+    D.all(`SELECT m.ay, COALESCE((SELECT sum(COALESCE(i.paid_amount, ${FATURA})) FROM invoices i WHERE i.agency_id=$1 AND i.status='odendi' AND i.currency='TRY' AND date_trunc('month', i.paid_at)=m.ay),0)::bigint v
       FROM (SELECT date_trunc('month', CURRENT_DATE::timestamp) - n * interval '1 month' ay FROM generate_series(0,5) n) m ORDER BY m.ay`, [a]),
     D.all(`SELECT COALESCE(sum(${FATURA}) FILTER (WHERE i.due_date < CURRENT_DATE),0)::bigint gec, COALESCE(sum(${FATURA}) FILTER (WHERE i.due_date >= CURRENT_DATE),0)::bigint bek FROM invoices i WHERE i.agency_id=$1 AND i.status='gonderildi' AND i.currency='TRY'`, [a])]);
   return { rows: aylar.map(x => ({ ay: ayAd(new Date(new Date(x.ay).getTime() + 12 * 3600e3)), v: Number(x.v) })), gec: Number(acik[0]?.gec || 0), bek: Number(acik[0]?.bek || 0) };
@@ -174,8 +163,8 @@ export async function ufukBand(ctx) {
     return l.length ? kutu(`<h2>Teklifler ne durumda?</h2>${serit([['Taslak', n('taslak'), '#7C8592'], ['Müşteride', n('gonderildi'), CH], ['Onaylandı', n('onaylandi'), YESIL], ['Reddedildi', n('reddedildi'), KIRMIZI]])}`) : ''; }
   if (yol === '/siteler') { const l = await D.all('SELECT * FROM sites WHERE agency_id=$1', [a]); const n = (k) => l.filter(s => siteHealth(s).tone === k).length;
     return l.length ? kutu(`<h2>Sitelerin sağlığı</h2>${serit([['Sağlıklı', n('ok'), YESIL], ['Güncelleme bekliyor', n('warn'), CH], ['Acil', n('bad'), KIRMIZI], ['Kontrol edilmedi', n(''), '#465163']])}`) : ''; }
-  if (yol === '/gorevler') {
-    const l = await D.all(`SELECT g.d, (SELECT count(*) FROM tasks t WHERE t.agency_id=$1 AND t.assignee_id=$2 AND t.status<>'bitti' AND t.due_date=g.d::date)::int n FROM generate_series(CURRENT_DATE, CURRENT_DATE + 6, interval '1 day') g(d)`, [a, u.id]);
+  if (yol === '/gorevler' && (ctx.url.searchParams.get('gorunum') || 'liste') === 'liste') {
+    const l = await D.all(`SELECT g.d, (SELECT count(*) FROM tasks t WHERE t.agency_id=$1 AND (t.assignee_id=$2 OR EXISTS (SELECT 1 FROM task_people x WHERE x.task_id=t.id AND x.user_id=$2 AND x.rol='sorumlu')) AND t.status<>'bitti' AND t.due_date=g.d::date)::int n FROM generate_series(CURRENT_DATE, CURRENT_DATE + 6, interval '1 day') g(d)`, [a, u.id]);
     return l.some(x => x.n) ? kutu(`<h2>Önündeki yedi gün</h2>${sutun(l.map((x, i) => ({ ad: new Date(new Date(x.d).getTime() + 12 * 3600e3).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' }), v: x.n, vurgu: i === 0 })), 'Gün gün teslim edilecek görev sayısı')}`) : '';
   }
   if (yol === '/otomasyonlar') {
@@ -191,7 +180,7 @@ export async function ufukToday(ctx, { acts, pulse, flowItems, fseg, clientsN })
   const h = D.h; const a = ctx.user.agency_id, admin = ctx.user.role === 'admin'; ctx.gokSinif = ' genis';
   const [prj, aday, ekip, rol, k] = await Promise.all([isler(a), adaylar(a),
     D.all(`SELECT u.name, count(t.id)::int total, count(t.id) FILTER (WHERE t.status='bitti')::int done, count(t.id) FILTER (WHERE t.status<>'bitti' AND t.due_date < CURRENT_DATE)::int late
-      FROM users u JOIN tasks t ON t.assignee_id=u.id JOIN projects p ON p.id=t.project_id AND p.status<>'tamamlandi' WHERE u.agency_id=$1 AND u.active AND u.role<>'client' GROUP BY u.id ORDER BY count(t.id) FILTER (WHERE t.status<>'bitti') DESC, u.name LIMIT 6`, [a]),
+      FROM users u JOIN tasks t ON t.assignee_id=u.id LEFT JOIN projects p ON p.id=t.project_id WHERE p.status IS DISTINCT FROM 'tamamlandi' AND u.agency_id=$1 AND u.active AND u.role<>'client' GROUP BY u.id ORDER BY count(t.id) FILTER (WHERE t.status<>'bitti') DESC, u.name LIMIT 6`, [a]),
     D.all(`SELECT count(*)::int total, count(*) FILTER (WHERE t.stage_role='ai')::int ai FROM tasks t JOIN projects p ON p.id=t.project_id WHERE t.agency_id=$1 AND p.status<>'tamamlandi' AND t.stage_no IS NOT NULL`, [a]),
     admin ? kasa(a) : null]);
   const ad = String(ctx.user.name).split(' ')[0]; const saat = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Istanbul' }));

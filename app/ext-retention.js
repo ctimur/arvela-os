@@ -31,13 +31,16 @@ export function registerRetention(d) {
     return { leads: leads.n, logs: logs.n };
   };
 
+  const GOREVLER = 'SELECT t.id FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE COALESCE(p.client_id, t.client_id)=$1';
   async function run(a, actor = null) {
     const s = await settings(a);
     const ids = (await all(`SELECT c.id ${STALE}`, [a, s.lead_months])).map(r => r.id);
     for (const id of ids) {
       await q('DELETE FROM client_notes WHERE client_id=$1', [id]);
-      await q(`DELETE FROM task_comments WHERE task_id IN (SELECT t.id FROM tasks t JOIN projects p ON p.id=t.project_id WHERE p.client_id=$1)`, [id]);
-      await q(`UPDATE tasks SET title='Aday görevi (anonim)', description=NULL WHERE project_id IN (SELECT id FROM projects WHERE client_id=$1)`, [id]);
+      await q(`DELETE FROM task_comments WHERE task_id IN (${GOREVLER})`, [id]);
+      await q(`DELETE FROM task_files WHERE task_id IN (${GOREVLER})`, [id]); await q(`DELETE FROM task_checklist WHERE task_id IN (${GOREVLER})`, [id]);
+      await q(`UPDATE audit SET detail = detail - 'degisen' - 'title' WHERE action LIKE 'task.%' AND detail->>'id' IN (SELECT x.id::text FROM (${GOREVLER}) x)`, [id]);
+      await q(`UPDATE tasks SET title='Aday görevi (anonim)', description=NULL, ref_label=NULL, etiket=NULL, bekliyor=NULL WHERE id IN (${GOREVLER})`, [id]);
       await q(`UPDATE projects SET description=NULL WHERE client_id=$1`, [id]);
       await q(`UPDATE clients SET name=$2, contact_name=NULL, phone=NULL, email=NULL, notes=NULL, interest=NULL, sector=NULL, next_action=NULL, next_action_at=NULL, call_at=NULL,
         lost_reason=NULL, marketing_consent_at=NULL, marketing_consent_source=NULL, stage='kaybedildi', anonymized_at=now() WHERE id=$1`, [id, `Anonim aday #${id}`]);
