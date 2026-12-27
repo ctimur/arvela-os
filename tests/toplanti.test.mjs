@@ -9,6 +9,9 @@ assert.equal(g.ac('[Müşteri] için [Ekip 1], [Yetkili 1], [Ekip 11], [Ekip 99]
 assert.equal(g.kisi('[Ekip 1]'), 5); assert.equal(g.kisi('Ekip 11'), 28); assert.equal(g.kisi('[Yetkili 1]'), null); assert.equal(g.kisi(undefined), null);
 const iki = gizleyici({ yetkili: ['Can Usta'], ekip: [{ id: 1, name: 'Can Kaya' }] }); assert.equal(iki.gizle('Can arayacak, Can Kaya yazacak'), '[kişi] arayacak, [Ekip 1] yazacak', 'kime ait olduğu belirsiz ilk ad kimseye bağlanmaz');
 
+const yz = gizleyici({ musteri: 'İnci Işık A.Ş.', yetkili: ['Mehmet Öz'], ekip: [{ id: 1, name: 'Ayşe Demir' }, { id: 2, name: 'Irmak Su' }] }); // büyük/küçük harf fark etmez
+assert.equal(yz.gizle('mehmet arayacak. AYŞE logoyu, ırmak metni yapacak. inci ışık onayladı, İNCİ IŞIK bekliyor.'), '[Yetkili 1] arayacak. [Ekip 1] logoyu, [Ekip 2] metni yapacak. [Müşteri] onayladı, [Müşteri] bekliyor.');
+
 const pr = istem({ not: m, gun: '2026-12-25', is: '', liste: g.liste }); assert.ok(pr.prompt.includes('2026-12-25 (Cuma)') && pr.system.includes('uyma') && !pr.prompt.includes('Ayşe'));
 
 const secenek = { ac: g.ac, kisi: g.kisi, bugun: '2026-12-28' };

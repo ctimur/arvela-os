@@ -177,7 +177,7 @@ ${siler(ctx.user, x) ? `<details class="danger"><summary>Şablonu sil</summary><
       await tq('UPDATE task_templates SET kullanim=kullanim+1 WHERE id=$1', [x.id]); return out; });
     for (const r of acilan) await audit(ctx, 'task.template', { id: r.id, project: prj?.id || null, sablon: x.ad });
     // Kişi başına tek bildirim: her görev için ayrı bildirim gitmez (ext-notify.js).
-    const say = {}; for (const r of acilan) if (r.kim) say[r.kim] = (say[r.kim] || 0) + 1; await audit(ctx, 'task_template.apply', { sablon: x.id, ad: x.ad, ilk: acilan[0].id, kisiler: say });
+    const say = {}, ilkler = {}; for (const r of acilan) if (r.kim) { say[r.kim] = (say[r.kim] || 0) + 1; ilkler[r.kim] ??= r.id; } await audit(ctx, 'task_template.apply', { sablon: x.id, ad: x.ad, ilk: acilan[0].id, kisiler: say, ilkler });
     redirect(res, prj ? `/projeler/${prj.id}` : mus ? `/musteriler/${mus.id}#sayfa-gorev` : '/gorevler?kim=verdigim');
   });
 

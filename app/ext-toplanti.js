@@ -9,19 +9,21 @@ import * as K from './gorev-kural.js';
 export const NOT_SINIRI = 15000, NOT_EN_AZ = 40, GOREV_SINIRI = 20;
 const MAX = 5000;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Adı her yazılışıyla (ayşe, AYŞE, İrem, irem) yakalar; düzenli ifadenin "i" bayrağı Türkçe ı/İ harflerini eşlemez.
+const harfler = (s) => [...s].map(c => { const l = [...new Set([c, c.toLocaleLowerCase('tr'), c.toLocaleUpperCase('tr'), c.toLowerCase(), c.toUpperCase()])].filter(x => [...x].length === 1); return l.length > 1 ? `[${l.join('')}]` : esc(c); }).join('');
 const TUZEL = /\s+(?:a\.?\s?ş\.?|ltd\.?(?:\s*şti\.?)?|limited(?:\s+şirketi)?|anonim\s+şirketi|san\.?|tic\.?|ve|sanayi|ticaret|inc\.?|gmbh)(?=\s|$)/gi;
 
 // Adları yer tutucuya çevirir, ac() geri koyar. İki kişide geçen ilk ad kime ait olduğu bilinmeden "[kişi]" olur.
 export function gizleyici({ musteri = '', yetkili = [], ekip = [] }) {
   const kisiler = [...yetkili.filter(Boolean).map((ad, i) => ({ ad, tutucu: `[Yetkili ${i + 1}]` })), ...ekip.map((k, i) => ({ ad: k.name, tutucu: `[Ekip ${i + 1}]`, id: k.id }))]
     .map(k => ({ ...k, ad: String(k.ad).trim() })).filter(k => k.ad.length >= 3);
-  const ilk = (ad) => ad.split(/\s+/)[0]; const say = {}; for (const k of kisiler) say[ilk(k.ad)] = (say[ilk(k.ad)] || 0) + 1;
+  const ilk = (ad) => ad.split(/\s+/)[0].toLocaleLowerCase('tr'); const say = {}; for (const k of kisiler) say[ilk(k.ad)] = (say[ilk(k.ad)] || 0) + 1;
   const firma = String(musteri || '').trim(); const kisa = firma.replace(TUZEL, '').trim();
-  const sira = [...[...new Set([firma, kisa])].filter(x => x.length >= 3).map(ad => [ad, '[Müşteri]', 'giu']), ...kisiler.filter(k => /\s/.test(k.ad)).map(k => [k.ad, k.tutucu, 'giu']),
-    ...kisiler.filter(k => ilk(k.ad).length >= 3).map(k => [ilk(k.ad), say[ilk(k.ad)] > 1 ? '[kişi]' : k.tutucu, 'gu'])].sort((a, b) => b[0].length - a[0].length);
+  const sira = [...[...new Set([firma, kisa])].filter(x => x.length >= 3).map(ad => [ad, '[Müşteri]']), ...kisiler.filter(k => /\s/.test(k.ad)).map(k => [k.ad, k.tutucu]),
+    ...kisiler.filter(k => ilk(k.ad).length >= 3).map(k => [ilk(k.ad), say[ilk(k.ad)] > 1 ? '[kişi]' : k.tutucu])].sort((a, b) => b[0].length - a[0].length);
   const geri = new Map([['[Müşteri]', firma], ...kisiler.map(k => [k.tutucu, k.ad])]);
   return {
-    gizle: (s) => mask(sira.reduce((m, [ad, yer, bayrak]) => m.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(ad)}(?![\\p{L}\\p{N}])`, bayrak), yer), String(s ?? ''))),
+    gizle: (s) => sira.reduce((m, [ad, yer]) => m.replace(new RegExp(`(?<![\\p{L}\\p{N}])${harfler(ad)}(?![\\p{L}\\p{N}])`, 'gu'), yer), mask(String(s ?? ''))), // e-posta ve telefon önce: adresin içindeki ad adresi bölmesin
     ac: (s) => String(s ?? '').replace(/\[(?:Müşteri|Yetkili \d+|Ekip \d+)\]/g, (x) => geri.get(x) || x),
     kisi: (s) => kisiler.find(k => k.id && new RegExp(`${k.tutucu.slice(1, -1)}(?!\\d)`).test(s ?? ''))?.id || null,
     liste: kisiler.filter(k => k.id).map(k => k.tutucu),
@@ -146,8 +148,8 @@ ${siler(ctx.user, x) && x.durum !== 'hazirlaniyor' ? `<details class="danger"><s
       if (gecmis) await tq('INSERT INTO client_notes (client_id, user_id, kind, body) VALUES ($1,$2,$3,$4)', [x.client_id, ctx.user.id, 'gorusme', [s.ozet, ...s.kararlar.map(k => '• ' + k)].filter(Boolean).join('\n').slice(0, 4000)]);
       return out; });
     for (const r of acilan) await audit(ctx, 'task.meeting', { id: r.id, project: x.project_id, toplanti: x.id });
-    const say = {}; for (const r of acilan) if (r.kim) say[r.kim] = (say[r.kim] || 0) + 1; // kişi başına tek bildirim (ext-notify.js)
-    await audit(ctx, 'meeting.apply', { toplanti: x.id, ad: 'Toplantı notu', ilk: acilan[0]?.id, kisiler: say });
+    const say = {}, ilkler = {}; for (const r of acilan) if (r.kim) { say[r.kim] = (say[r.kim] || 0) + 1; ilkler[r.kim] ??= r.id; } // kişi başına tek bildirim (ext-notify.js)
+    await audit(ctx, 'meeting.apply', { toplanti: x.id, ad: 'Toplantı notu', ilk: acilan[0]?.id, kisiler: say, ilkler });
     redirect(res, `/toplanti/${x.id}`);
   });
   route('POST', '/toplanti/:id/sil', async (ctx, res, p) => {
