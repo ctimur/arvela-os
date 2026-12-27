@@ -28,8 +28,8 @@ assert.equal(A({ rapor: { id: 7, status: 'onay' } }).href, '/belge/7', 'onay bek
 assert.equal(A({ moodboard: { id: 9, status: 'onay' } }).href, '/belge/9');
 assert.equal(A({ monthPosts: 0 }).href, '/ajans#isler');
 assert.equal(A({ needMedia: 3 }).href, '/istem');
-assert.equal(A({ drafts: 4 }).href, '/gonderiler?durum=hazirlik', 'taslak ve düzeltmeler onaya gönderilmeli');
-assert.equal(A({ approvedWaiting: 2 }).href, '/gonderiler?durum=onay');
+assert.equal(A({ drafts: 4 }).href, '/studyo', 'taslak ve düzeltmeler onaya gönderilmeli');
+assert.equal(A({ approvedWaiting: 2 }).href, '/onaylar');
 assert.equal(A({ approvedUpcoming: 3, connected: 0, accounts: 0 }).href, '/kanallar');
 assert.ok(A({ approvedUpcoming: 3, connected: 0, accounts: 2 }).done, 'elle paylaşım hesabı varsa döngü biter');
 assert.equal(A({ metricsCount: 5 }).href, '/strateji', 'ölçüm varsa içgörü');
@@ -41,7 +41,7 @@ assert.equal(C({ voiceOk: false }).href, '/markalar/4');
 assert.equal(C({ accounts: 0 }).href, '/kanallar');
 assert.equal(C({ posts: 0, consent: false }).href, '/yapay-zeka');
 assert.equal(C({ posts: 0 }).href, '/planla');
-assert.equal(C({ needMedia: 2 }).href, '/gonderiler?durum=hazirlik');
+assert.equal(C({ needMedia: 2 }).href, '/studyo');
 assert.match(C({ drafts: 2, approvals: false }).text, /onaylayın/, 'onay akışı olmayan pakette doğrudan onay');
 
 // 0.11: marka kurulumu eksikse (logo, görseller) her iki rolde de sıradaki adım kurulumdur

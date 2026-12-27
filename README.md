@@ -34,6 +34,8 @@ Bağımlılık: yalnızca `pg`. Node 22, PostgreSQL 16.
 | `/kanallar` | Tam yetkili kanallar: Instagram + Facebook, LinkedIn, TikTok (fotoğraf gönderisi), Pinterest (pano başına pin); süreli anahtarlar otomatik yenilenir |
 | `/analitik` | Etkileşim eğilimi, platform payı, gün × saat ısı haritası, en iyi gönderiler |
 
+Arayüz (0.14, "Galeri"): menü altı bölümdür (Bugün, Takvim, Stüdyo, Onay, Sonuçlar, Marka; `nav.mjs`). Görünüm katmanı `galeri-css.mjs`, ortak parçalar (fotoğraf kartı, beş aşama, tek "sıradaki adım" düğmesi) `galeri.mjs`, yeni ekranlar `studio.mjs`. Tanıtım ve giriş fotoğrafları `app/social/assets/` (kaynak: `KAYNAK.txt`).
+
 Çekirdek mantık `agents-core.mjs`'te (veritabanısız, `tests/social_agency.test.mjs`). Otomatik pilot `SOCIAL_AUTOPILOT_MIN` (varsayılan 30) dakikada bir çalışır, insan onayı gereken yerde durur. Derin işler (rapor, strateji, DNA profili) `SOCIAL_AI_MODEL_DEEP` (varsayılan `claude-opus-5-5`), diğerleri `SOCIAL_AI_MODEL` ile koşar. Canva/Drive için GitHub sırları: `SOCIAL_CANVA_CLIENT_ID/SECRET`, `SOCIAL_GOOGLE_CLIENT_ID/SECRET`; yönlendirme adresleri `https://social.arveladigital.com/baglantilar/canva/donus` ve `/baglantilar/google/donus`. TikTok için `TIKTOK_CLIENT_KEY/SECRET` (Content Posting API, alan adı doğrulaması), Pinterest için `PINTEREST_APP_ID/SECRET`; dönüş adresleri `/kanallar/tiktok/donus` ve `/kanallar/pinterest/donus`. Grafikler `viz.mjs`'te sunucuda SVG olarak çizilir (bağımlılıksız, `tests/social_viz.test.mjs`).
 
 ## Roller

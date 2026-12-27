@@ -12,15 +12,15 @@ export const FLOW = [
   ['🎨', 'Tasarım teması', 'Üç tema arasından birini seçersiniz', '/moodboard'],
   ['🗓️', 'İçerik planı', 'Aylık takvim ve metinler taslak olarak gelir', '/ajans'],
   ['🖼️', 'Görsel stüdyosu', 'Gerçekçi AI görseli + otomatik kalite kontrolü; istem + zip ya da Canva', '/istem'],
-  ['✅', 'Onay', 'Taslakları onaya gönderin; müşteri bağlantıdan onaylar', '/gonderiler'],
+  ['✅', 'Onay', 'Taslakları onaya gönderin; müşteri bağlantıdan onaylar', '/onaylar'],
   ['📣', 'Yayın ve ölçüm', 'Bağlı kanallarda otomatik paylaşım, etkileşimden içgörü', '/analitik'],
 ];
 
 // e: emoji, t: başlık, d: sayfa ne işe yarar, s: adımlar, tip: ipucu, n: [varsayılan sonraki sayfa, etiket], flow: büyük resmi göster, agency: yalnız yöneticiye anlamlı
 export const GUIDES = {
-  bugun: { e: '☀️', t: 'Bugün', d: 'Seçili markanın günlük özeti: bugün paylaşılacaklar, onay bekleyenler, gecikenler ve önümüzdeki 7 gün.', flow: true,
-    s: ['Üstteki seçiciden çalışmak istediğiniz markayı seçin; tüm sayfalar o markaya göre açılır.', 'Kırmızı "Zamanı geçti" bölümü varsa önce onları paylaşın ya da yeni tarihe taşıyın.', '"Onay bekleyenler" listesindeki gönderilere girip onaylayın ya da düzeltme isteyin.', 'Sayfanın üstündeki "Sıradaki adım" çubuğu sizi her zaman yapılacak bir sonraki işe götürür.'],
-    tip: 'Sağ üstteki "?" düğmesi her sayfada bu rehberi yeniden açar.', n: ['/takvim', 'Takvimi aç'] },
+  bugun: { e: '☀️', t: 'Bugün', d: 'Güne buradan başlayın: sıradaki gönderi, sizi bekleyen iş ve gönderilerinizin hangi aşamada olduğu.', flow: true,
+    s: ['Koyu kutu sizi bekleyen işi gösterir; dokununca o işin ekranı açılır.', '"Sizi bekleyenler" varsa önce onlara bakın: günü geçenler ve düzeltme istenenler.', 'Bir fotoğrafa dokunun; gönderi yandan açılır, metni ve saati orada değiştirebilirsiniz.'],
+    tip: 'Üstteki "?" düğmesi her sayfada bu rehberi yeniden açar.', n: ['/takvim', 'Takvimi aç'] },
   baslangic: { e: '🗺️', t: 'Yol haritası', d: 'Markanızın sosyal medya yolculuğu baştan sona: hangi aşamadasınız, sırada ne var. Sosyal medya bilgisi gerekmez.', flow: true,
     s: ['Altın çerçeveli "Şu an buradasınız" aşamasındaki düğmeye basın; sizi yapılacak işe götürür.', '✓ olan aşamalar tamam; istediğiniz zaman "Düzenle" ile dönebilirsiniz.', 'Anlamadığınız bir kelime olursa menüdeki Sözlük sayfasına bakın.'], n: ['/marka-kurulum', 'Marka kurulumu'] },
   'marka-kurulum': { e: '🧩', t: 'Marka kurulumu', d: 'Markanızı birkaç kısa adımda tanıtırsınız: işletmeniz, müşterileriniz, logonuz, marka fotoğraflarınız, konuşma tarzınız ve hesaplarınız.',
@@ -47,22 +47,30 @@ export const GUIDES = {
     s: ['"Temaları hazırla" ile üç tema isteyin.', 'Temaları karşılaştırın; isterseniz "Moodboard görselleri üret" ile örnek görselleri görün.', 'Beğendiğiniz temada "Bu temayı seç"e basın. Seçilen tema şablon renklerine ve tüm görsel istemlerine işlenir.'], n: ['/ajans', 'Aylık planı hazırlat'] },
   istem: { e: '🪄', t: 'Görsel stüdyosu', d: 'Görselsiz gönderiler için gerçek fotoğraf gibi görseller üretilir. Her görseli yapay zekâ editörü kontrol eder: bozuk el, uydurma yazı ya da değişmiş ürün varsa düzeltip bir kez daha üretir.', agency: true,
     s: ['Listede görseli olmayan gönderiler işaretli gelir; istemediklerinizin işaretini kaldırın.', '"Seçilenlere gerçekçi görsel üret"e basın. Gönderinin görsel notu ve içindeki ürünler (gerçek fotoğrafları) kullanılır.', '"Son üretilenler" bölümünde her görselin kalite puanını ve varsa sorunlarını görün; görsel kendiliğinden gönderiye eklenir.', 'Midjourney, ChatGPT ya da Canva gibi dış araç kullanacaksanız alttaki "Harici araçla üret" bölümünü açın: istem paketi alın, ürettiklerinizi P123-1.png adlarıyla zip olarak yükleyin.'],
-    tip: 'Tek bir gönderinin görselini gönderi sayfasındaki "Görsel üret" ya da "Şablondan görsel üret" ile de hazırlayabilirsiniz.', n: ['/gonderiler?durum=hazirlik', 'Taslakları onaya gönder'] },
+    tip: 'Tek bir gönderinin görselini gönderi sayfasındaki "Görsel üret" ya da "Şablondan görsel üret" ile de hazırlayabilirsiniz.', n: ['/studyo', 'Taslakları onaya gönder'] },
   urunler: { e: '🛍️', t: 'Ürün kataloğu', d: 'Markanın web sitesindeki ürünleri (WooCommerce, Shopify ya da site haritası) tarar. Ajanlar gerçek ürünleri ve fotoğraflarını içeriklerde kullanır.', agency: true,
     s: ['Site adresini yazıp "Taramayı başlat"a basın; birkaç dakika sürebilir.', 'Ürünler kategoriye göre listelenir; arama ve kategori çipleriyle süzün.', 'Bir ürünün görselini "Medyaya al" ile kütüphaneye ekleyebilirsiniz.', 'DNA’sı olan markalar haftada bir kendiliğinden yeniden taranır.'], n: ['/ajans', 'Ajans merkezi'] },
   ajanlar: { e: '🤖', t: 'Ajanlar', d: 'Yedi yapay zekâ ajanının sağlık puanı, işleri, dersleri ve çalışma notları.', agency: true,
     s: ['Bir ajan kartına tıklayın; işlerini, öz puanlarını ve sizin puanlarınızı görün.', '"Dersler" bölümüne kural ekleyin (örn. "KPI başlangıç değeri yoksa ölçüm planı yaz"); ajan her işte buna uyar.', '"Şimdi kendini geliştir" ile ajan son işlerinden çalışma notunu yeniden yazar; beğenmezseniz eski sürüme dönebilirsiniz.'], n: ['/ajans', 'Ajans merkezi'] },
-  takvim: { e: '🗓️', t: 'Takvim', d: 'Gönderilerin ay ve hafta görünümü. Renkli şerit gönderinin durumunu gösterir.', flow: false,
-    s: ['Ay / Hafta düğmeleriyle görünümü değiştirin; oklarla aylar arasında gezin.', 'Bir gönderiye tıklayıp açın; bilgisayarda gönderiyi sürükleyip başka güne bırakarak taşıyın.', 'Boş bir günde "+ ekle" ile o güne yeni gönderi açın.', 'Üstteki kanal yuvarlakları ve etiketlerle takvimi süzün.'],
-    tip: 'Şerit renkleri: sarı onay bekliyor, yeşil onaylandı, koyu yeşil paylaşıldı, turuncu düzeltme; kesikli çerçeve fikir.', n: ['/gonderiler', 'Gönderi listesi'] },
-  gonderiler: { e: '📝', t: 'Gönderiler', d: 'Markanın tüm gönderileri liste halinde. Duruma göre süzülür ve toplu işlem yapılır.',
-    s: ['Üstteki "Durum" seçicisiyle örneğin yalnız taslakları ya da onay bekleyenleri gösterin.', 'Toplu işlem için satırlardaki kutuları işaretleyin (ya da başlıktaki kutuyla hepsini), sonra işlemi seçip "Uygula"ya basın.', 'Tek bir gönderiyi açıp metnini, görselini ve zamanını düzenleyin.'],
-    tip: 'Onaya gönderilen gönderiler müşteri onay bağlantısında görünür (Markalar → marka → Müşteri onay bağlantısı).', n: ['/takvim', 'Takvim'] },
+  takvim: { e: '🗓️', t: 'Takvim', d: 'Ayın gönderileri fotoğraflarıyla. Hangi gün ne çıkacak, bir bakışta görünür.', flow: false,
+    s: ['Ay, Hafta ve Profil düğmeleriyle görünümü değiştirin. Profil, Instagram sayfanızın nasıl duracağını gösterir.', 'Bir gönderiye dokunun; yandan açılır. Bilgisayarda sürükleyip başka güne bırakabilirsiniz.', 'Boş bir gündeki "+" ile o güne gönderi ekleyin.', 'Günü belli olmayanlar en alttadır; bir güne sürükleyerek yerleştirin.'],
+    tip: 'Telefonda gün değiştirmek için gönderiye dokunup paylaşım zamanını seçin.', n: ['/studyo', 'Stüdyo'] },
+  studyo: { e: '🎨', t: 'Stüdyo', d: 'Gönderiler burada hazırlanır: yeni konu yazın, taslakları tamamlayın, onaya gönderin.',
+    s: ['Üstteki kutuya bir konu yazıp "Hazırla"ya basın; metin ve görsel ekleyeceğiniz sayfa açılır.', 'Her kartta tek düğme var ve sıradaki işi söyler: "Metni yaz", "Görsel ekle" ya da "Onaya gönder".', 'Düzeltme istenen gönderiler en baştadır; kartta ne istendiği yazar.'],
+    tip: 'Tek tek uğraşmak istemezseniz ayın planını hazırlatın; taslaklar buraya gelir.', n: ['/onaylar', 'Onay bekleyenler'] },
+  onaylar: { e: '✅', t: 'Onay', d: 'Yayına çıkmadan önceki son bakış. Onaylanan gönderi zamanı gelince yayınlanır ya da size hatırlatılır.',
+    s: ['Fotoğrafa dokunup gönderinin tamamını okuyun.', 'Beğendiyseniz "Onayla", değilse "Düzeltme iste" ile ne değişeceğini yazın.', 'Müşteriniz onaylayacaksa "Müşteriye bağlantı gönder" ile hesap açmadan onay vermesini sağlayın (Agency paketi).'],
+    n: ['/takvim', 'Takvim'] },
+  markam: { e: '🏷️', t: 'Marka duvarı', d: 'Markanızın fotoğrafları, renkleri ve sesi tek duvarda. Gönderiler bunlarla hazırlanır.',
+    s: ['Duvara bakın: markanız doğru anlatılıyor mu?', 'Alttaki listede eksik adımları "Tamamla" ile bitirin.', 'Renk, metin ve imzaları "Marka bilgilerini düzenle" ile değiştirin.'], n: ['/studyo', 'Stüdyo'] },
+  gonderiler: { e: '📝', t: 'Tüm gönderiler', d: 'Markanın tüm gönderileri liste halinde. Duruma göre süzülür ve toplu işlem yapılır.',
+    s: ['Üstteki "Durum" seçicisiyle örneğin yalnız taslakları ya da onay bekleyenleri gösterin.', 'Toplu işlem için satırlardaki kutuları işaretleyin (ya da başlıktaki kutuyla hepsini), sonra işlemi seçip "Uygula"ya basın.', 'Tek bir gönderi için adına dokunun.'],
+    tip: 'Onaya gönderilen gönderiler müşteri onay bağlantısında da görünür.', n: ['/takvim', 'Takvim'] },
   'gonderi-yeni': { e: '➕', t: 'Yeni gönderi', d: 'Yeni bir gönderi taslağı açar.',
     s: ['Kendiniz için kısa bir başlık yazın (paylaşılmaz).', 'İsterseniz gün seçin; boş bırakırsanız tarihsiz fikir olarak kalır.', '"Oluştur ve düzenle"ye basın; açılan sayfada metin, kanal, görsel ve saat eklenir.'], n: ['/takvim', 'Takvim'] },
-  gonderi: { e: '✍️', t: 'Gönderi düzenleme', d: 'Bir gönderinin metni, kanalları, zamanı, görselleri ve onay akışı burada yönetilir.',
-    s: ['Sol formda kanalları seçin, paylaşım zamanını, metni ve hashtag’leri yazıp "Kaydet"e basın.', 'Metin için "Yapay zekâ" kutusundan "3 seçenek üret"e basın; beğendiğinizi "Kullan" ile metne aktarın.', '"Görseller" kutusundan fotoğraf yükleyin, şablondan görsel üretin ya da kütüphaneden seçin.', 'Hazır olunca üstteki "Onaya gönder"e basın; onaylanan gönderi bağlı kanalda zamanı gelince paylaşılır ya da "Paylaşım sayfası"ndan elle paylaşırsınız.'],
-    tip: 'Sağdaki önizleme gönderinin Instagram, Facebook ve LinkedIn’de yaklaşık nasıl görüneceğini gösterir.', n: ['/gonderiler', 'Tüm gönderiler'] },
+  gonderi: { e: '✍️', t: 'Gönderi', d: 'Bir gönderinin metni, görseli, zamanı ve onayı burada tamamlanır.',
+    s: ['Metni yazın ya da "Yapay zekâ" kutusundan "3 seçenek üret"e basın.', 'Sağdaki "Görseller" kutusundan fotoğraf yükleyin ya da şablonla hazırlayın.', 'Zamanı ve hesapları seçin.', 'Alttaki koyu düğme sıradaki adımı söyler; önce kaydeder, sonra gönderir.'],
+    tip: 'Tekrar, ilk yorum ve biçim gibi seyrek kullanılanlar "Diğer ayarlar" altındadır.', n: ['/studyo', 'Stüdyo'] },
   paylas: { e: '📲', t: 'Paylaşım sayfası', d: 'Elle paylaşılacak gönderiler için telefona uygun üç adımlı ekran.',
     s: ['Görsellere dokunup telefona kaydedin.', '"Metni kopyala"ya basın.', 'Uygulamayı açıp görseli seçin, metni yapıştırıp paylaşın; sonra "Paylaştım, işaretle"ye basın.'], n: ['/', 'Bugün'] },
   sablon: { e: '🖌️', t: 'Şablondan görsel', d: 'Marka renkleri, yazı tipi ve logosuyla hazır şablonlardan gönderi görseli üretir.',
@@ -71,7 +79,7 @@ export const GUIDES = {
     s: ['"+ Yeni marka" ile marka adını yazın; adım adım kurulum açılır (logo ve en az 3 fotoğraf zorunlu).', 'Kartında "Kurulum eksik" yazan markaya girip eksikleri tamamlayın.', 'Üst çubuktaki seçiciyle markalar arasında geçiş yapın.'], n: ['/dna', 'Marka DNA'] },
   marka: { e: '🏷️', t: 'Marka kartı', d: 'Markanın temel bilgileri, ses tonu, görsel kimliği, hesapları, imzaları ve müşteri onay bağlantısı.',
     s: ['"Temel bilgiler" ve "Marka sesi"ni doldurup "Kaydet"e basın; yapay zekâ metinleri buna göre yazar.', '"Görsel kimlik"te renkleri ve logoyu ekleyin; şablon görseller bunlarla üretilir.', 'Elle paylaşacağınız hesapları "Sosyal hesaplar"a ekleyin; otomatik paylaşım için Kanallar sayfasından bağlayın.', '"Müşteri onay bağlantısı" oluşturup müşterinize gönderin; hesap açmadan gönderileri onaylar.'],
-    tip: 'Markayı tamamen silmek için sayfanın en altındaki "Markayı sil" bölümünü kullanın.', n: ['/kanallar', 'Kanalları bağla'] },
+    tip: 'Markayı tamamen silmek için sayfanın en altındaki "Markayı sil" bölümünü kullanın.', n: ['/kanallar', 'Sosyal hesaplar'] },
   kanallar: { e: '🔗', t: 'Sosyal hesaplar', d: 'Instagram, Facebook, LinkedIn, TikTok ve Pinterest hesaplarını bağlayınca onaylı gönderiler zamanı gelince otomatik paylaşılır.',
     s: ['Bağlamak istediğiniz platformun düğmesine basın ve hesabınızla izin verin.', 'Dönüşte hangi sayfa ya da hesapların ekleneceğini seçin.', 'Bağlantısı kopan hesaplar burada uyarı verir; yeniden bağlayın.'],
     tip: 'Kurulum gerektiren platformlar için Ajans merkezi → Kurulum durumu sayfasına bakın.', n: ['/takvim', 'Takvim'] },
@@ -80,7 +88,7 @@ export const GUIDES = {
   analitik: { e: '📈', t: 'Sonuçlar', d: 'Bağlı hesaplardaki paylaşımların erişim ve etkileşimi; en iyi gün, saat ve gönderiler.',
     s: ['Üstten dönemi seçin.', 'Grafikler 6 saatte bir güncellenir; veri yoksa önce kanal bağlayıp paylaşım yapın.', 'En iyi saatleri yeni gönderilerin zamanlamasında kullanın.'], n: ['/rapor', 'Aylık rapor'] },
   rapor: { e: '📑', t: 'Aylık rapor', d: 'Müşteriye sunulacak aylık sosyal medya raporu.',
-    s: ['Ay seçin.', 'Platform, içerik sütunu ve gönderi tablolarını kontrol edin.', '"Yazdır / PDF" ile müşteriye gönderin.'], n: ['/analitik', 'Analitik'] },
+    s: ['Ay seçin.', 'Platform, içerik sütunu ve gönderi tablolarını kontrol edin.', '"Yazdır / PDF" ile müşteriye gönderin.'], n: ['/analitik', 'Sonuçlar'] },
   'yapay-zeka': { e: '✨', t: 'Yapay zekâ', d: 'Gönderi düzeyindeki yapay zekâ özelliklerinin (metin seçenekleri, aylık plan, görsel) onayı ve kullanımı.',
     s: ['İlk kullanımda hesap sahibi veri işleme onayını verir.', 'Aylık kullanım hakkını buradan izleyin.', '"Son işler" listesinden geçmiş istekleri açın.'], n: ['/planla', 'Aylık plan oluştur'] },
   planla: { e: '🗓️', t: 'Aylık plan', d: 'Yapay zekâ seçilen ay için gönderi takvimi ve metinleri taslak olarak hazırlar.',
@@ -97,7 +105,7 @@ export const GUIDES = {
   yonetim: { e: '🛡️', t: 'Yönetim', d: 'Tüm çalışma alanları ve markalar, paketler, fiyatlar ve editör kuyruğu (yalnız platform yöneticileri).', agency: true,
     s: ['"Tüm markalar" listesinde bir markanın yanındaki Yönet ile o müşterinin alanına geçin; her şeyi hesap sahibi gibi düzenlersiniz.', 'Üstteki altın şeritteki "Kendi alanıma dön" ile ajans alanınıza dönün.', 'Paket düğmesiyle çalışma alanının paketini ve durumunu değiştirin; kullanıcılardan birini platform yöneticisi yapabilirsiniz.', 'Paket sayfasında görünen fiyatları güncelleyin.', 'Editör kuyruğundaki gönderileri kontrol edin.'], n: ['/ajans', 'Ajans merkezi'] },
   ayarlar: { e: '⚙️', t: 'Ayarlar', d: 'Her gün kullanmadığınız sayfalar burada toplanır: markalar, rapor ve strateji, görsel tarz, yapay zekâ, bağlantılar, ekip ve paket.',
-    s: ['Aradığınız sayfanın kartına dokunun.', 'Günlük işler için soldaki menü yeterli: Bugün, Takvim, Gönderiler ve Görsel stüdyosu.'], n: ['/', 'Bugün'] },
+    s: ['Aradığınız sayfanın kartına dokunun.', 'Günlük işler için menüdeki altı başlık yeterli: Bugün, Takvim, Stüdyo, Onay, Sonuçlar ve Marka.'], n: ['/', 'Bugün'] },
   hesabim: { e: '🙋', t: 'Hesabım', d: 'Ad, bildirim tercihleri ve şifre.', s: ['Bildirim e-postalarını açıp kapatın.', 'Şifrenizi değiştirin.'], n: ['/', 'Bugün'] },
 };
 
@@ -141,26 +149,26 @@ export function guideKey(path) {
 export function flowNext(s, { admin = false } = {}) {
   const docSt = (d) => !d ? 'yok' : d.status === 'onaylandi' ? 'tamam' : 'bekliyor';
   const n = (x) => Number(x || 0);
-  if (s.setup && !s.setup.ready) return { e: '🧩', text: `Önce marka kurulumunu tamamlayın: ${missingText(s.setup)} eksik. Paylaşım hazırlığı bundan sonra açılır.`, href: '/marka-kurulum', label: 'Kuruluma devam' };
+  if (s.setup && !s.setup.ready) return { e: '🧩', text: `Önce marka kurulumunu tamamlayın: ${missingText(s.setup)} eksik. Paylaşım hazırlığı bundan sonra açılır.`, href: '/marka-kurulum', label: 'Kuruluma devam', short: 'marka kurulumunu tamamlayın' };
   if (admin) {
-    if (s.dna !== 'tamam') return { e: '🧬', text: s.dna === 'devam' ? 'Marka DNA görüşmesine devam edin ya da profili çıkarın.' : 'Marka DNA görüşmesini başlatın ya da müşteriye bağlantı gönderin.', href: '/dna', label: 'Marka DNA' };
+    if (s.dna !== 'tamam') return { e: '🧬', text: s.dna === 'devam' ? 'Marka DNA görüşmesine devam edin ya da profili çıkarın.' : 'Marka DNA görüşmesini başlatın ya da müşteriye bağlantı gönderin.', href: '/dna', label: 'Marka DNA', short: 'Marka DNA görüşmesi' };
     for (const [k, name, page] of [['rapor', 'Rapor ve yol haritası', '/strateji'], ['strateji', 'Dijital strateji', '/strateji'], ['moodboard', 'Tasarım temaları', '/moodboard']]) {
       const st = docSt(s[k]);
-      if (st === 'yok') return { e: k === 'moodboard' ? '🎨' : '📊', text: `${name} henüz yok. Ajana hazırlatın.`, href: page, label: 'Hazırlat' };
-      if (st !== 'tamam') return { e: '👀', text: k === 'moodboard' ? 'Tasarım temaları hazır. Birini seçin.' : `${name} onayınızı bekliyor. İnceleyip onaylayın ya da düzeltme isteyin.`, href: `/belge/${s[k].id}`, label: 'İncele' };
+      if (st === 'yok') return { e: k === 'moodboard' ? '🎨' : '📊', text: `${name} henüz yok. Ajana hazırlatın.`, href: page, label: 'Hazırlat', short: `${name} hazırlansın` };
+      if (st !== 'tamam') return { e: '👀', text: k === 'moodboard' ? 'Tasarım temaları hazır. Birini seçin.' : `${name} onayınızı bekliyor. İnceleyip onaylayın ya da düzeltme isteyin.`, href: `/belge/${s[k].id}`, label: 'İncele', short: `${name} onayınızda` };
     }
-    if (!n(s.monthPosts)) return { e: '🗓️', text: 'Bu ayın içerik planı yok. İçerik Stratejistine hazırlatın.', href: '/ajans#isler', label: 'Plan hazırlat' };
+    if (!n(s.monthPosts)) return { e: '🗓️', text: 'Bu ayın içerik planı yok. İçerik Stratejistine hazırlatın.', href: '/ajans#isler', label: 'Plan hazırlat', short: 'aylık planı hazırlatın' };
   } else {
     if (s.voiceOk === false) return { e: '🏷️', text: 'Marka sesini tanımlayın: ne sattığınızı ve hedef kitlenizi yazın.', href: `/markalar/${s.brandId}`, label: 'Marka kartı' };
-    if (!n(s.accounts)) return { e: '🔗', text: 'Paylaşım yapacağınız sosyal hesapları ekleyin ya da bağlayın.', href: '/kanallar', label: 'Kanallar' };
+    if (!n(s.accounts)) return { e: '🔗', text: 'Paylaşım yapacağınız sosyal hesapları ekleyin ya da bağlayın.', href: '/kanallar', label: 'Hesap ekle' };
     if (!n(s.posts)) return { e: '🗓️', text: 'İlk gönderinizi planlayın ya da yapay zekâya aylık plan yazdırın.', href: s.consent ? '/planla' : '/yapay-zeka', label: s.consent ? 'Aylık plan' : 'Yapay zekâyı aç' };
   }
-  if (n(s.needMedia)) return { e: '🖼️', text: `${n(s.needMedia)} gönderi görsel bekliyor.`, href: admin ? '/istem' : '/gonderiler?durum=hazirlik', label: admin ? 'Görsel üret' : 'Gönderiler' };
-  if (n(s.drafts)) return { e: '📝', text: `${n(s.drafts)} taslak gönderi var. Gözden geçirip ${s.approvals === false ? 'onaylayın' : 'onaya gönderin'}.`, href: '/gonderiler?durum=hazirlik', label: 'Taslaklar' };
-  if (n(s.approvedWaiting)) return { e: '⏳', text: `${n(s.approvedWaiting)} gönderi onay bekliyor. Onaylayın ya da müşteriye onay bağlantısı gönderin.`, href: '/gonderiler?durum=onay', label: 'Onay bekleyenler' };
-  if (n(s.approvedUpcoming) && !n(s.connected) && !n(s.accounts)) return { e: '🔗', text: 'Onaylı gönderiler var ama bağlı kanal yok. Kanalları bağlayın ya da paylaşım günü elle paylaşın.', href: '/kanallar', label: 'Kanalları bağla' };
+  if (n(s.needMedia)) return { e: '🖼️', text: `${n(s.needMedia)} gönderi görsel bekliyor.`, href: admin ? '/istem' : '/studyo', label: admin ? 'Görsel üret' : 'Stüdyo' };
+  if (n(s.drafts)) return { e: '📝', text: `${n(s.drafts)} taslak gönderi var. Gözden geçirip ${s.approvals === false ? 'onaylayın' : 'onaya gönderin'}.`, href: '/studyo', label: 'Taslaklar', short: `${n(s.drafts)} taslağı tamamlayın` };
+  if (n(s.approvedWaiting)) return { e: '⏳', text: `${n(s.approvedWaiting)} gönderi onay bekliyor. Onaylayın ya da müşteriye onay bağlantısı gönderin.`, href: '/onaylar', label: 'Onay bekleyenler', short: `${n(s.approvedWaiting)} gönderi onay bekliyor` };
+  if (n(s.approvedUpcoming) && !n(s.connected) && !n(s.accounts)) return { e: '🔗', text: 'Onaylı gönderiler var ama bağlı hesap yok. Hesapları bağlayın ya da paylaşım günü elle paylaşın.', href: '/kanallar', label: 'Hesap bağla' };
   if (admin && n(s.metricsCount) && !(s.insightAgeDays != null && s.insightAgeDays <= 14)) return { e: '📈', text: 'Ölçülmüş paylaşımlar var. Etkileşim içgörüsü çıkarıp stratejiye geri besleyin.', href: '/strateji', label: 'İçgörü' };
-  if (admin && !n(s.nextMonthPosts) && s.day >= 20) return { e: '🗓️', text: 'Gelecek ayın planı henüz yok. Hazırlatın.', href: '/ajans?ay=gelecek#isler', label: 'Plan hazırlat' };
+  if (admin && !n(s.nextMonthPosts) && s.day >= 20) return { e: '🗓️', text: 'Gelecek ayın planı henüz yok. Hazırlatın.', href: '/ajans?ay=gelecek#isler', label: 'Plan hazırlat', short: 'aylık planı hazırlatın' };
   if (n(s.approvedUpcoming) && !n(s.connected)) return { e: '🎉', text: 'Onaylı gönderiler hazır. Paylaşım günü Bugün sayfasında hatırlatılır; Paylaşım sayfasından elle paylaşırsınız.', href: '/', label: 'Bugün', done: true };
   return { e: '🎉', text: 'Her şey yolunda. Takvimi takip edin; paylaşımlar zamanı gelince yayına çıkar.', href: '/takvim', label: 'Takvim', done: true };
 }

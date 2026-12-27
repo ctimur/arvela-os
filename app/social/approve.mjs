@@ -2,9 +2,10 @@
 // onay bekleyen gönderileri görür, onaylar ya da düzeltme ister. Bağlantının yalnız özeti (sha256) saklanır; geri alınabilir.
 import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { one, all, q } from './db.mjs';
-import { csrf, publicPage, badge } from './ui.mjs';
+import { csrf, publicPage } from './ui.mjs';
+import { pic, stateLabel, stateEmoji, titleOf } from './galeri.mjs';
 import { esc, nn, int, clip, sha, token, HttpError, fmtDateTime, clientIp } from './lib.mjs';
-import { PLATFORMS, POST_ST, POST_TONE, limits, transition } from './plans.mjs';
+import { PLATFORMS, limits, transition } from './plans.mjs';
 import { onStatus, base } from './notify.mjs';
 
 const shown = new Map(); // bağlantı bir kez gösterilir: anahtar → { url, at }
@@ -59,15 +60,19 @@ export function register() {
     const posts = await all(`SELECT * FROM posts WHERE brand_id=$1 AND status = ANY($2::text[]) AND (status='onay' OR updated_at > now() - interval '30 days') ORDER BY (status='onay') DESC, scheduled_at NULLS LAST LIMIT 60`, [l.brand_id, VISIBLE]);
     const notes = posts.length ? await all(`SELECT post_id, author, kind, body, created_at FROM post_notes WHERE post_id = ANY($1::int[]) AND kind IN ('musteri','duzeltme') ORDER BY id DESC`, [posts.map(x => x.id)]) : [];
     const ok = ctx.url.searchParams.get('ok'); const waiting = posts.filter(x => x.status === 'onay');
-    const card = (x) => `<section class="card" id="g${x.id}"><div class="row" style="justify-content:space-between;align-items:center"><div><strong>${esc(x.title || 'Gönderi')}</strong><br><span class="muted">${x.scheduled_at ? fmtDateTime(x.scheduled_at) : 'Tarihsiz'} · ${(x.platforms || []).map(k => esc(PLATFORMS[k]?.name || k)).join(', ')}</span></div>${badge(POST_ST[x.status], POST_TONE[x.status])}</div>
-${x.media_ids?.length ? `<div class="thumbs" style="margin-top:10px">${x.media_ids.slice(0, 4).map(id => `<a href="/onay/${p.token}/medya/${id}" target="_blank"><img src="/onay/${p.token}/medya/${id}" alt=""></a>`).join('')}</div>` : ''}
-<p style="white-space:pre-wrap;margin:12px 0 4px">${esc(x.caption || '')}</p>${x.hashtags ? `<p class="muted" style="margin:0">${esc(x.hashtags)}</p>` : ''}
-${notes.filter(n => n.post_id === x.id).slice(0, 3).map(n => `<p class="muted" style="margin:8px 0 0"><strong>${esc(n.author || '')}</strong> · ${fmtDateTime(n.created_at)}: ${esc(n.body)}</p>`).join('')}
-${x.status === 'onay' ? `<form class="stack" method="post" action="/onay/${p.token}/${x.id}" style="margin-top:12px;border-top:1px solid #ECE6DA;padding-top:12px"><label>Adınız<input name="ad" maxlength="80" required autocomplete="name"></label>
-<label>Not (düzeltme isterseniz zorunlu)<textarea name="not" rows="2" maxlength="1000"></textarea></label><div class="row"><button class="gold" name="karar" value="onayla">Onayla</button><button class="ghost" name="karar" value="duzeltme">Düzeltme iste</button></div></form>` : ''}</section>`;
-    send(res, 200, publicPage(`${l.brand} · Onay`, `<p class="muted" style="margin:0">Arvela Social · ${esc(l.label)}</p><h1>${esc(l.brand)} gönderileri</h1>
-${ok ? `<div class="flash">${ok === 'onay' ? 'Teşekkürler, gönderi onaylandı.' : 'Teşekkürler, düzeltme isteğiniz ekibe iletildi.'}</div>` : ''}
-<p>${waiting.length ? `Onayınızı bekleyen <strong>${waiting.length}</strong> gönderi var.` : 'Şu an onayınızı bekleyen gönderi yok.'}</p>${posts.map(card).join('') || ''}`));
+    const src = (id) => `/onay/${p.token}/medya/${id}`; const past = posts.filter(x => x.status !== 'onay');
+    // bu ziyaretteki ilerleme: son bir günde müşterinin karar verdikleri + bekleyenler
+    const decided = new Set(notes.filter(n => n.kind === 'musteri' && Date.now() - new Date(n.created_at) < 864e5).map(n => n.post_id)); const doneN = past.filter(x => decided.has(x.id)).length;
+    const said = (x) => notes.filter(n => n.post_id === x.id).slice(0, 3).map(n => `<p class="muted"><strong>${esc(n.author || '')}</strong>: ${esc(n.body)}</p>`).join('');
+    const card = (x, i) => `<article class="cl" id="g${x.id}">${x.media_ids?.length ? `<a class="im" href="${src(x.media_ids[0])}" target="_blank" aria-label="Görseli büyüt">${pic(x, { src, eager: !i })}</a>` : ''}<div class="cl-b">${x.media_ids?.length > 1 ? `<div class="cl-m">${x.media_ids.slice(1, 6).map(id => `<a href="${src(id)}" target="_blank"><img src="${src(id)}" alt="Diğer görsel"></a>`).join('')}</div>` : ''}
+<div><h2>${esc(titleOf(x))}</h2><p class="muted">${x.scheduled_at ? fmtDateTime(x.scheduled_at) : 'Günü belli değil'}, ${(x.platforms || []).map(k => esc(PLATFORMS[k]?.name || k)).join(', ')}</p></div><p>${esc(x.caption || '')}</p>${x.hashtags ? `<p class="muted">${esc(x.hashtags)}</p>` : ''}${said(x)}
+<form method="post" action="/onay/${p.token}/${x.id}"><label>Adınız<input name="ad" maxlength="80" required autocomplete="name" data-remember="ad"></label><input type="hidden" name="karar" value="onayla"><button class="gold">Onayla 👍</button></form>
+<details class="fix"><summary>Değişiklik istiyorum</summary><form method="post" action="/onay/${p.token}/${x.id}"><label>Adınız<input name="ad" maxlength="80" required autocomplete="name" data-remember="ad"></label><label>Ne değişsin?<textarea name="not" rows="3" maxlength="1000" required placeholder="Örn. Fiyatı yazmayalım."></textarea></label><input type="hidden" name="karar" value="duzeltme"><button class="gold">Ekibe gönder</button></form></details></div></article>`;
+    send(res, 200, publicPage(`${l.brand} · Onay`, `<h1>${waiting.length ? `${waiting.length} gönderi onayınızı bekliyor` : 'Hepsi tamam 🎉'}</h1>
+<p class="muted" style="margin:0">${esc(l.brand)} için hazırlandı. ${waiting.length ? 'Bakın; beğendiyseniz onaylayın, değilse ne değişeceğini yazın.' : 'Şu an sizden beklenen bir şey yok. Yeni gönderiler bu sayfada görünür.'}</p>
+${waiting.length && doneN ? `<div class="dots" role="img" aria-label="${doneN + waiting.length} gönderiden ${doneN} tanesi tamam">${Array.from({ length: doneN + waiting.length }, (_, i) => `<i${i < doneN ? ' class="d"' : ''}></i>`).join('')}</div>` : ''}
+${ok ? `<div class="flash">${ok === 'onay' ? 'Teşekkürler, onayladınız.' : 'Teşekkürler, isteğiniz ekibe iletildi.'}</div>` : ''}
+${waiting.map(card).join('')}${past.length ? `<h2>Önceki gönderiler</h2><div class="old">${past.slice(0, 18).map(x => `<div>${pic(x, { src })}<span class="gt-o"><b>${esc(titleOf(x))}</b><small>${stateEmoji(x.status)} ${stateLabel[x.status]}</small></span></div>`).join('')}</div>` : ''}`));
   }, { open: true });
 
   route('GET', '/onay/:token/medya/:id', async (ctx, res, p) => {

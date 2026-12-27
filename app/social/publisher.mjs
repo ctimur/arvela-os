@@ -45,9 +45,9 @@ export async function liveToken(acc, prov) {
 
 async function publishTarget(p, t, acc, media) {
   const prov = providerFor(acc.kind);
-  if (!prov || !acc.token_enc || acc.status !== 'bagli') { await q(`UPDATE post_targets SET status='hata', error=$1, attempts=$2 WHERE id=$3`, ['Kanal bağlantısı geçersiz; Kanallar sayfasından yeniden bağlayın.', MAX_ATTEMPTS, t.id]); return false; }
+  if (!prov || !acc.token_enc || acc.status !== 'bagli') { await q(`UPDATE post_targets SET status='hata', error=$1, attempts=$2 WHERE id=$3`, ['Kanal bağlantısı geçersiz; Sosyal hesaplar sayfasından yeniden bağlayın.', MAX_ATTEMPTS, t.id]); return false; }
   try {
-    const token = await liveToken(acc, prov); if (!token) throw new ProviderError('Kanal anahtarı açılamadı; Kanallar sayfasından yeniden bağlayın.', { auth: true, retry: false });
+    const token = await liveToken(acc, prov); if (!token) throw new ProviderError('Kanal anahtarı açılamadı; Sosyal hesaplar sayfasından yeniden bağlayın.', { auth: true, retry: false });
     const r = await prov.publish(acc, token, { text: postText(p), title: p.title, first_comment: p.first_comment }, media);
     await q(`UPDATE post_targets SET status='paylasildi', external_id=$1, url=$2, error=NULL, attempts=attempts+1, published_at=now() WHERE id=$3`, [r.id, r.url, t.id]);
     if (acc.last_error) await q('UPDATE accounts SET last_error=NULL WHERE id=$1', [acc.id]);
