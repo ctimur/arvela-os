@@ -11,11 +11,11 @@ const FEATURES = [
   ['Marka şablonlarıyla görsel', 'Renkleriniz, yazı stiliniz ve logonuzla kapak, kampanya, alıntı ve liste görselleri. Kare, dikey ve hikâye boyutlarında.'],
   ['Onay akışı', 'Editör yazar, yönetici onaylar. Düzeltme notları gönderinin üstünde durur; kimse e-posta zincirinde kaybolmaz.'],
   ['Müşteri onay bağlantısı', 'Ajanslar için: müşteriniz hesap açmadan bağlantıdan gönderileri görür, onaylar ya da düzeltme ister.'],
-  ['Zamanında hatırlatma', 'Paylaşım saatinden önce e-posta gelir. Telefondan açın: görseli indirin, metni kopyalayın, paylaşın.'],
+  ['Zamanında paylaşım', 'Bağlı hesaplarda onaylı gönderi zamanı gelince otomatik paylaşılabilir. Diğerlerinde e-posta ile hatırlatırız: görseli indirin, metni kopyalayın, paylaşın.'],
   ['Aylık rapor', 'Planlanan, paylaşılan, zamanında paylaşım oranı, platform ve içerik dağılımı. Her ayın başında e-postanızda.'],
 ];
 const FAQ = [
-  ['Gönderileri benim yerime paylaşıyor mu?', 'Şimdilik hayır. Arvela Social planlar, yazar, görseli hazırlar ve paylaşım saatinde hatırlatır; paylaşımı siz telefonunuzdan tek dokunuşla yaparsınız. Hesaplarınıza erişim izni istemeyiz.'],
+  ['Gönderileri benim yerime paylaşıyor mu?', 'Hesabınızı bağlar ve gönderide otomatik paylaşımı seçerseniz evet: onayladığınız gönderi zamanı gelince kendiliğinden paylaşılır. İzni platformun kendi sayfasında verirsiniz, şifrenizi bize yazmazsınız; bağlantıyı istediğiniz zaman kaldırabilirsiniz. Bağlamadığınız hesaplarda paylaşım saatinde hatırlatırız, siz telefonunuzdan paylaşırsınız.'],
   ['Deneme için kart gerekiyor mu?', `Hayır. ${TRIAL_DAYS} gün boyunca Business paketinin özelliklerini ücretsiz kullanırsınız; süre bitince paket seçmezseniz hesabınız salt okunur olur, verileriniz silinmez.`],
   ['Ödeme nasıl yapılıyor?', 'Paket seçtiğinizde size fatura ve havale bilgisi gönderiyoruz. Ödeme ulaşınca hesabınız etkinleşir.'],
   ['Hangi yapay zekâyı kullanıyorsunuz?', 'Metinler Anthropic\'in Claude modeliyle yazılır. Yapay zekâ özellikleri ancak hesap sahibinin onayıyla açılır; e-posta ve telefon numaraları gönderilmeden gizlenir.'],
@@ -38,7 +38,7 @@ export async function landing() {
 <section class="lp-sec" id="nasil"><h2>Üç adımda bir aylık içerik</h2><div class="lp-steps">
 <div><b>1</b><h3>Markanızı tanıtın</h3><p>Ne sattığınızı, kime sattığınızı ve nasıl konuştuğunuzu yazın. Logonuzu, renklerinizi ve fotoğraflarınızı yükleyin.</p></div>
 <div><b>2</b><h3>Ayı Claude planlasın</h3><p>Ayın öne çıkacak konularını söyleyin; takvim, metinler, etiketler ve şablon görseller dakikalar içinde taslak olarak gelir.</p></div>
-<div><b>3</b><h3>Onaylayın, paylaşın</h3><p>Ekibiniz ya da müşteriniz onaylar. Paylaşım saatinde hatırlatma gelir; görseli indirip metni kopyalayarak paylaşırsınız.</p></div></div></section>
+<div><b>3</b><h3>Onaylayın, paylaşın</h3><p>Ekibiniz ya da müşteriniz onaylar. Bağlı hesaplarda gönderi zamanı gelince otomatik çıkar; diğerlerinde hatırlatma gelir, siz paylaşırsınız.</p></div></div></section>
 <section class="lp-sec lp-alt"><h2>Ajansların ve markaların ihtiyacı olan her şey</h2><div class="lp-feat">${FEATURES.map(([t, d]) => `<div><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
 <section class="lp-sec" id="fiyat"><h2>Fiyatlar</h2><p class="lp-lead" style="text-align:center;margin:0 auto 24px">Her pakette ${TRIAL_DAYS} gün ücretsiz deneme. Ödeme havale ile, faturalı.</p><div class="lp-price">${Object.entries(PLANS).map(([k, p]) => `<div class="${k === 'business' ? 'pick' : ''}">${k === 'business' ? '<span class="lp-tag">Önerimiz</span>' : ''}<h3>${esc(p.name)}</h3>
 <p class="lp-amount">${esc(prices[p.code] || 'Fiyat için yazın')}</p><ul>${feat(p).map(x => `<li>${esc(x)}</li>`).join('')}</ul><a class="btn ${k === 'business' ? 'gold' : 'ghost'}" href="/kayit">Ücretsiz başla</a></div>`).join('')}</div>
