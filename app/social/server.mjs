@@ -11,7 +11,7 @@ import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 import { pageTasks } from './tasks-data.mjs';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.15.1';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
