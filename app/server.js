@@ -10,7 +10,7 @@ import { registerRetention, migrateRetention } from './ext-retention.js';
 import { registerSettings, loadThemes, currentThemeCss, currentTheme, themeOpts } from './ext-settings.js';
 import { splitRecord } from './ext-settings.js';
 import { registerEposta } from './eposta.js';
-import { registerUfuk, ufukChrome, ufukBand, ufukGiris, ufukPortal } from './ext-ufuk.js';
+import { registerUfuk, ufukChrome, ufukBand, ufukGiris, ufukPortal, ufukRenk } from './ext-ufuk.js';
 import { registerPlaybooks, migratePlaybooks } from './ext-playbooks.js';
 import { registerFlow, migrateFlow } from './ext-flow.js';
 import { applyGuide, basliktanSonra, findPage } from './ext-guide.js';
@@ -38,7 +38,7 @@ import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.52.2';
+const VERSION = '0.53.0';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -347,7 +347,8 @@ const icon = (k) => `<span class="ti"><svg viewBox="0 0 24 24" fill="none" strok
 const ACTIVE_ALIAS = { '/ekip': '/ayarlar', '/kayitlar': '/ayarlar' };
 const MODES = ['acik', 'koyu', 'sistem'];
 const pv0 = (ctx) => { const v = ctx.user?.role === 'admin' ? ctx.url?.searchParams?.get('onizle') : null; return v && THEMES[v] ? v : null; };
-export const modeOf = (cookies) => MODES.includes(cookies.mod) ? cookies.mod : 'sistem';
+// Kişinin seçimi yoksa temanın açılış görünümü (Ufuk: Ayarlar → Tema), o da yoksa cihazın ayarı.
+export const modeOf = (cookies, varsayilan) => MODES.includes(cookies.mod) ? cookies.mod : varsayilan || 'sistem';
 export function renderNav(u, active, closed = new Set()) {
   return navGroups(u).map(g => {
     const links = g.items.map(([href, t]) => `<a href="${href}" title="${t}"${active === href ? ' class="on" aria-current="page"' : ''}>${NAV_ICON[href] ? svg(NAV_ICON[href]) : ''}<span>${t}</span></a>`).join('');
@@ -364,7 +365,7 @@ function layout(ctx, title, body, active = '') {
   const cookies = parseCookies(ctx.req || { headers: {} });
   const closed = new Set(String(cookies.menu || '').split('.').filter(Boolean));
   const themeId = pv0(ctx) || currentTheme(u?.agency_id).id; const darkOk = THEMES[themeId]?.dark !== false;
-  const hep = THEMES[themeId]?.dark === 'hep'; const mode = hep ? 'koyu' : darkOk ? modeOf(cookies) : 'acik';
+  const mode = darkOk ? modeOf(cookies, themeOpts(ctx).gorunum) : 'acik';
   const out = u ? `<form class="inline" method="post" action="/cikis">${csrfField(ctx)}<button class="btn-out">Çıkış</button></form>` : '';
   const flash = ctx.flash ? `<div class="flash" role="status">${h(ctx.flash)}</div>` : '';
   const pv = u?.role === 'admin' ? ctx.url?.searchParams?.get('onizle') : null; const pvCss = pv && settingsApi ? settingsApi.previewCss(pv, u.agency_id) : null;
@@ -393,8 +394,8 @@ function layout(ctx, title, body, active = '') {
 <nav aria-label="Ana menü" class="side-nav">${renderNav(u, active, closed)}</nav><div class="who"><span><strong>${h(u.name)}</strong><br>${h(ROLE[u.role])}</span><div class="who-row">${boyutSec}${out}${langSwitch(ctx, 'dark')}${darkOk ? modeBtn : ''}</div></div></aside><div class="scrim" data-menu-close aria-hidden="true"></div>` : '';
   let sky = '';
   if (ctx.sayfaGorev) main += ctx.sayfaGorev;
-  if (u && themeId === 'ufuk') { const c = ufukChrome({ ctx, active, svg, out, langSwitch: langSwitch(ctx, 'dark'), boyut: boyutSec, newMenu, infoBtn, crumb: crumbM?.[1], rol: h(ROLE[u.role]) }); top = c.top; side = c.side; sky = c.sky; main = c.pre + basliktanSonra(main, ctx.band); }
-  return `<!doctype html><html lang="tr" data-mode="${mode}"${u ? ` data-boyut="${boyut}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">
+  if (u && themeId === 'ufuk') { const c = ufukChrome({ ctx, active, svg, out, langSwitch: langSwitch(ctx, 'dark'), boyut: boyutSec, newMenu, infoBtn, crumb: crumbM?.[1], rol: h(ROLE[u.role]), mod: mode }); top = c.top; side = c.side; sky = c.sky; main = c.pre + basliktanSonra(main, ctx.band); }
+  return `<!doctype html><html lang="tr" data-mode="${mode}"${u ? ` data-boyut="${boyut}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${themeId === 'ufuk' ? ufukRenk(mode) : '<meta name="theme-color" content="#F6F5F2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0E1116" media="(prefers-color-scheme: dark)">'}
 <title>${h(title)} · Arvela OS</title>${ICON_LINKS}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${u && u.role !== 'client' ? GOREV_CSS + SURE_CSS : ''}${u ? REHBER_CSS + PUAN_CSS + MARKA_CSS + OZET_CSS : ''}${pageTheme.css}${darkOk ? DARK_CSS : ''}${u ? BOYUT_CSS : ''}</style></head><body${cookies.ayrinti === '1' ? ' class="info-on"' : ''}><a class="skip" href="#icerik">İçeriğe geç</a>${pageTheme.banner}
 ${side}<div class="shell${u ? '' : ' bare'}">${sky}${top}
@@ -413,10 +414,10 @@ const langSwitch = (ctx, cls = '') => {
 const csrfField = (ctx) => ctx.session ? `<input type="hidden" name="csrf" value="${h(ctx.session.csrf)}">` : '';
 
 function authPage(title, body) {
-  const uf = currentTheme(1).id === 'ufuk'; const dil = langSwitch({ url: { pathname: '/giris', search: '' } });
-  return `<!doctype html><html lang="tr" data-mode="${uf ? 'koyu' : 'sistem'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0B0D12"><title>${h(title)} · Arvela OS</title>${ICON_LINKS}
+  const tema = currentTheme(1), uf = tema.id === 'ufuk'; const mod = uf ? modeOf({ mod: als.getStore()?.mod }, tema.opts.gorunum) : 'sistem'; const dil = langSwitch({ url: { pathname: '/giris', search: '' } });
+  return `<!doctype html><html lang="tr" data-mode="${mod}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${uf ? ufukRenk(mod) : '<meta name="theme-color" content="#0B0D12">'}<title>${h(title)} · Arvela OS</title>${ICON_LINKS}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@500&display=swap" rel="stylesheet"><style>${CSS}${PUAN_CSS}${OZET_CSS}${currentThemeCss(1)}${DARK_CSS}</style></head>
-<body>${uf ? ufukGiris(body, dil) : `<div class="auth"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><p class="brand" style="color:var(--ink);margin:0">Arvela<span>OS</span></p>${dil}</div>${body}</div></div>`}</body></html>`;
+<body>${uf ? ufukGiris(body, dil, mod) : `<div class="auth"><div class="card"><div class="row" style="justify-content:space-between;align-items:center"><p class="brand" style="color:var(--ink);margin:0">Arvela<span>OS</span></p>${dil}</div>${body}</div></div>`}</body></html>`;
 }
 
 // ---------- istek altyapısı ----------
@@ -824,6 +825,7 @@ const server = http.createServer(async (req, res) => {
   return als.run(store, async () => { try {
     Object.assign(ctx, await loadSession(req));
     if (ctx.user && notify && ctx.user.role !== 'client' && req.method === 'GET') ctx.unread = await notify.unread(ctx.user.id);
+    store.mod = parseCookies(req).mod;
     store.lang = ctx.lang = pickLang(ctx.user, parseCookies(req), req.headers['accept-language']);
     if (req.method === 'POST') {
       ctx.body = await readBody(req, url.pathname); ctx.files = ctx.body.__files || []; delete ctx.body.__files;
