@@ -33,6 +33,8 @@ for (const t of ['"&', '"Yeni" & "özel" & "fırsat" ', 'a']) { // Kaçışla uz
   for (const [ad, h] of Object.entries(boy)) assert.ok(h.length < 20_000, `${ad} (${t}): ${h.length} karakter`);
   assert.ok(boy.gorevler.includes('satır daha') && boy.gorevler.includes(url));
 }
+{ const o = ['A', 'B'].map((x) => `"Yeni" & "özel" & "fırsat" ${x}`), et = E.karar({ kisi, url, gun, liste: [ap('secim', o)] }).split('class="yed"')[0]; // kısalan seçenek adı etkileşimli görünümde de tam yazar
+  for (const x of o) assert.ok(et.includes(`${E.e(x)}</div>`), x); }
 assert.ok(!/98765|98\.765|gizli kapsam/.test(uzunlar.butce), 'bütçe tutarı ve kapsamı e-postaya yazılmaz');
 assert.ok(uzunlar.secim2.includes('?s=12-0') && uzunlar.secim2.includes('?s=12-1') && uzunlar.onay.includes('?s=12-duzelt'));
 assert.ok(uzunlar.cokKarar.includes('24 karar daha var')); for (const n of [1, 2, 3, 4, 5]) assert.ok(uzunlar.yelken.includes(`?s=p${n}"`));
