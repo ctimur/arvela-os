@@ -2,6 +2,7 @@
 // Müşteri portaldan ya da giriş yapmadan e-posta doğrulamalı karar bağlantısından karar verir.
 // Her karar onay kaydında (kim, hangi yoldan, ne seçti), müşterinin iletişim geçmişinde ve bağlı aşama görevinde kalır.
 import crypto from 'node:crypto';
+import * as E from './eposta.js';
 
 export const KINDS = { onay: 'Onay / düzeltme', secim: 'Seçenek seçimi', butce: 'Bütçe / kapsam kararı', bilgi: 'Bilgi / dosya' };
 export const VIA = { portal: 'Portal', baglanti: 'Karar bağlantısı (e-posta doğrulamalı)', ekip: 'Ekip işledi', api: 'API' };
@@ -103,13 +104,14 @@ export function parseMultipart(buf, ctype) {
 
 const moneyTxt = (o) => o ? `${new Intl.NumberFormat('tr-TR').format(o.amount)} ${o.currency || 'TRY'}` : '';
 // Müşteriye gösterilen karar formu (portal ve karar bağlantısı ortak).
-export function decisionForm(ap, action, hidden, h) {
+export function decisionForm(ap, action, hidden, h, s = '') {
+  const [sId, sec] = s.split('-'); const hazir = sId === String(ap.id) ? sec : undefined; // e-postadan gelen seçim
   const multipart = ap.kind === 'bilgi' ? ' enctype="multipart/form-data"' : '';
   const body = ap.body ? `<p style="white-space:pre-wrap;margin:0">${h(ap.body)}</p>` : '';
   let fields = '', btns = '';
   if (ap.kind === 'secim') {
     const o = Array.isArray(ap.options) ? ap.options : [];
-    fields = o.length ? `<fieldset class="choices"><legend>Seçiminiz</legend>${o.map((x, i) => `<label class="opt"><input type="radio" name="choice" value="${i}"${i === 0 ? ' required' : ''}> ${h(x)}</label>`).join('')}</fieldset>`
+    fields = o.length ? `<fieldset class="choices"><legend>Seçiminiz</legend>${o.map((x, i) => `<label class="opt"><input type="radio" name="choice" value="${i}"${i === 0 ? ' required' : ''}${hazir === String(i) ? ' checked autofocus' : ''}> ${h(x)}</label>`).join('')}</fieldset>`
       : '<label>Tercihiniz<input name="choice_text" maxlength="500"></label>';
     btns = '<button class="gold" name="decision" value="onaylandi">Seçimimi gönder</button><button class="ghost" name="decision" value="reddedildi" formnovalidate>Hiçbiri uygun değil</button>';
   } else if (ap.kind === 'butce') {
@@ -117,12 +119,12 @@ export function decisionForm(ap, action, hidden, h) {
     fields = `<div class="budget"><span class="muted">Önerilen bütçe</span><strong>${h(moneyTxt(o))}</strong>${o.scope ? `<p style="white-space:pre-wrap;margin:6px 0 0">${h(o.scope)}</p>` : ''}</div>`;
     btns = '<button class="gold" name="decision" value="onaylandi">Bütçeyi ve kapsamı onaylıyorum</button><button class="ghost" name="decision" value="reddedildi">Değişiklik istiyorum</button>';
   } else if (ap.kind === 'bilgi') {
-    fields = `<label>Yanıtınız<textarea name="answer" rows="4" maxlength="4000"></textarea></label><label>Dosyalar (en çok ${FILES_PER}, her biri 8 MB'a kadar)<input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.pptx,.zip,.txt,.csv"></label>`;
+    fields = `<label>Yanıtınız<textarea name="answer" rows="4" maxlength="4000"${hazir === 'duzelt' ? ' autofocus' : ''}></textarea></label><label>Dosyalar (en çok ${FILES_PER}, her biri 8 MB'a kadar)<input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.pptx,.zip,.txt,.csv"></label>`;
     btns = '<button class="gold" name="decision" value="onaylandi">Gönder</button>';
   } else {
     btns = '<button class="gold" name="decision" value="onaylandi">Onayla</button><button class="ghost" name="decision" value="reddedildi">Düzeltme iste</button>';
   }
-  const note = ap.kind === 'bilgi' ? '' : `<label>Notunuz${ap.kind === 'onay' ? ' (düzeltme istiyorsanız ne değişmeli?)' : ' (isteğe bağlı)'}<textarea name="comment" rows="2" maxlength="2000"></textarea></label>`;
+  const note = ap.kind === 'bilgi' ? '' : `<label>Notunuz${ap.kind === 'onay' ? ' (düzeltme istiyorsanız ne değişmeli?)' : ' (isteğe bağlı)'}<textarea name="comment" rows="2" maxlength="2000"${hazir === 'duzelt' ? ' autofocus' : ''}></textarea></label>`;
   return `<div class="card decision"><p class="eyebrow">${h(KINDS[ap.kind] || KINDS.onay)}</p><h3>${h(ap.title)}</h3>${body}
 <form class="stack" method="post" action="${action}"${multipart}>${hidden}${fields}${note}<div class="row">${btns}</div></form></div>`;
 }
@@ -138,12 +140,11 @@ export function decisionSummary(ap, files, h, fileUrl) {
   return rows.join('');
 }
 
-export function mailHtml(title, lines, cta) {
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#141A22"><p style="font-size:20px;margin:0 0 16px"><strong>Arvela</strong> <span style="color:#B08433">Digital &amp; AI</span></p>
-<h2 style="font-size:18px">${esc(title)}</h2>${lines.map(l => `<p style="line-height:1.5">${esc(l)}</p>`).join('')}${cta ? `<p><a href="${esc(cta[1])}" style="display:inline-block;background:#E2BE7A;color:#0B0D12;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">${esc(cta[0])}</a></p>` : ''}
-<p style="color:#6B6558;font-size:12px">Bu e-posta, Arvela ile yürüttüğünüz iş hakkında bilgilendirme amacıyla gönderildi.</p></div>`;
-}
+// Sade Arvela e-postası (Ufuk tasarımı): başlık, paragraflar, tek düğme.
+export const mailHtml = (title, lines, cta) => E.ufuk({ baslik: title, metin: lines, dugme: cta });
+
+// E-postadaki seçim (?s=): 12-0 (12 numaralı karar, ilk seçenek), 12-onay, 12-duzelt, 12 ya da p4 (puan). Yalnız sayfayı hazırlar, karar yazmaz.
+export const secimOku = (v) => /^(\d{1,9}(-(\d{1,2}|onay|duzelt))?|p[1-5])$/.test(String(v ?? '')) ? String(v) : '';
 
 export function registerDecisions(d) {
   const { route, all, one, q, need, layout, authPage, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, AP_ST, sendMail, APP_URL, cookie, parseCookies, puan, ozet } = d;
@@ -181,44 +182,48 @@ export function registerDecisions(d) {
   route('GET', '/karar/:token', async (ctx, res, p) => {
     const l = await linkFor(p.token); if (!l) return gone(res);
     const base = `/karar/${p.token}`; const msg = { gonderildi: 'Kod e-postanıza gönderildi. 10 dakika geçerlidir.', hata: 'Kod yanlış ya da süresi dolmuş. Yeniden deneyin.', cok: 'Çok fazla deneme yapıldı. Bir saat sonra yeniden deneyin.', gonderilemedi: 'Kod şu an gönderilemedi. Arvela ekibinize yazın.', tamam: 'Kararınız kaydedildi. Teşekkürler.', puan: 'Puanınız kaydedildi. Teşekkürler.' }[ctx.url.searchParams.get('m')];
+    const s = secimOku(ctx.url.searchParams.get('s')), qs = s ? `?s=${s}` : '';
     const flash = msg ? `<div class="${/hata|cok|gonderilemedi/.test(ctx.url.searchParams.get('m')) ? 'err' : 'flash'}">${h(msg)}</div>` : '';
     if (!sessOk(ctx, l)) {
       const sent = l.code_hash && new Date(l.code_expires) > new Date();
       return page(res, 'Kararlarınız', `<p class="eyebrow">${h(l.client)}</p><h1>Kararlarınız</h1>${flash}<p>Arvela ile yürüttüğünüz işlerde sizden beklenen kararları görmek için e-posta adresinizi doğrulayalım.</p>
-<form class="stack" method="post" action="${base}/kod"><p class="muted" style="margin:0">Kod şu adrese gönderilecek: <strong>${h(maskEmail(l.email))}</strong></p><div><button class="${sent ? 'ghost' : 'gold'}">${sent ? 'Kodu yeniden gönder' : 'Doğrulama kodu gönder'}</button></div></form>
-${sent ? `<form class="stack" method="post" action="${base}/dogrula"><label>6 haneli kod<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><div><button class="gold">Doğrula ve devam et</button></div></form>` : ''}
+<form class="stack" method="post" action="${base}/kod${qs}"><p class="muted" style="margin:0">Kod şu adrese gönderilecek: <strong>${h(maskEmail(l.email))}</strong></p><div><button class="${sent ? 'ghost' : 'gold'}">${sent ? 'Kodu yeniden gönder' : 'Doğrulama kodu gönder'}</button></div></form>
+${sent ? `<form class="stack" method="post" action="${base}/dogrula${qs}"><label>6 haneli kod<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><div><button class="gold">Doğrula ve devam et</button></div></form>` : ''}
 <p class="muted">Giriş yapmanız ya da hesap açmanız gerekmez. Doğrulama 2 saat geçerlidir.</p>`);
     }
     const aps = await all(`SELECT * FROM approvals WHERE client_id=$1 AND agency_id=$2 ORDER BY (status<>'bekliyor'), created_at DESC LIMIT 30`, [l.client_id, l.agency_id]);
-    const pending = aps.filter(a => a.status === 'bekliyor'); const done = aps.filter(a => a.status !== 'bekliyor').slice(0, 10);
+    const pending = aps.filter(a => a.status === 'bekliyor').sort((a, b) => (String(b.id) === s.split('-')[0]) - (String(a.id) === s.split('-')[0])); const done = aps.filter(a => a.status !== 'bekliyor').slice(0, 10);
     await q('UPDATE decision_links SET last_used_at=now() WHERE id=$1', [l.id]);
+    const puanKutu = await puan.form(l.client_id, `${base}/puan`, '', s[0] === 'p' ? Number(s[1]) : 0);
     page(res, 'Kararlarınız', `<p class="eyebrow">${h(l.client)}</p><h1>Kararlarınız</h1>${flash}
-${pending.length ? `<p class="muted">Kararınız kaydedildiğinde ekibimiz bir sonraki aşamaya geçer ve size haber verir. Düzeltme isterseniz notunuz ilgili ekibe gider; düzeltme bitince yeniden onayınıza gelir.</p>${pending.map(a => decisionForm(a, `${base}/onay/${a.id}`, '', h)).join('')}` : '<p>Şu an sizden beklenen bir karar yok.</p>'}
-${await puan.form(l.client_id, `${base}/puan`, '')}
+${s[0] === 'p' ? puanKutu : ''}
+${pending.length ? `<p class="muted">Kararınız kaydedildiğinde ekibimiz bir sonraki aşamaya geçer ve size haber verir. Düzeltme isterseniz notunuz ilgili ekibe gider; düzeltme bitince yeniden onayınıza gelir.</p>${pending.map(a => decisionForm(a, `${base}/onay/${a.id}`, '', h, s)).join('')}` : '<p>Şu an sizden beklenen bir karar yok.</p>'}
+${s[0] === 'p' ? '' : puanKutu}
 ${await ozet().kutu(l.client_id)}
 ${done.length ? `<h2>Verdiğiniz son kararlar</h2>${done.map(a => `<p style="margin:0">${badge(AP_ST[a.status], a.status === 'onaylandi' ? 'ok' : 'bad')} ${h(a.title)}${a.choice ? ` · ${h(a.choice)}` : ''} <span class="muted">· ${fmtDate(a.decided_at)}</span></p>`).join('')}` : ''}`);
   });
 
+  const ek = (ctx) => { const s = secimOku(ctx.url.searchParams.get('s')); return s ? `&s=${s}` : ''; };
   route('POST', '/karar/:token/kod', async (ctx, res, p) => {
     const l = await linkFor(p.token); if (!l) return gone(res);
     const fresh = !l.code_window || Date.now() - new Date(l.code_window).getTime() > 3600e3;
-    if (!fresh && l.code_sends >= CODE_SENDS) return redirect(res, `/karar/${p.token}?m=cok`);
+    if (!fresh && l.code_sends >= CODE_SENDS) return redirect(res, `/karar/${p.token}?m=cok${ek(ctx)}`);
     const code = newCode();
     await q(`UPDATE decision_links SET code_hash=$1, code_expires=now() + interval '${CODE_MIN} minutes', code_tries=0, code_sends=CASE WHEN $2 THEN 1 ELSE code_sends+1 END, code_window=CASE WHEN $2 THEN now() ELSE code_window END WHERE id=$3`, [sha(l.id + ':' + code), fresh, l.id]);
-    const ok = await sendMail(l.agency_id, { to: l.email, subject: `Arvela doğrulama kodunuz: ${code}`, html: mailHtml('Doğrulama kodunuz', [`Kod: ${code}`, `Kod ${CODE_MIN} dakika geçerlidir. Bu isteği siz yapmadıysanız e-postayı yok sayabilirsiniz.`]), kind: 'kod' }).catch(() => false);
-    redirect(res, `/karar/${p.token}?m=${ok ? 'gonderildi' : 'gonderilemedi'}`);
+    const ok = await sendMail(l.agency_id, { to: l.email, subject: `Arvela doğrulama kodunuz: ${code}`, html: E.kod(code, CODE_MIN), kind: 'kod' }).catch(() => false);
+    redirect(res, `/karar/${p.token}?m=${ok ? 'gonderildi' : 'gonderilemedi'}${ek(ctx)}`);
   });
 
   route('POST', '/karar/:token/dogrula', async (ctx, res, p) => {
     const l = await linkFor(p.token); if (!l) return gone(res);
-    if (l.code_tries >= CODE_TRIES) return redirect(res, `/karar/${p.token}?m=cok`);
+    if (l.code_tries >= CODE_TRIES) return redirect(res, `/karar/${p.token}?m=cok${ek(ctx)}`);
     const code = String(ctx.body.code || '').replace(/\D/g, '');
     const ok = l.code_hash && new Date(l.code_expires) > new Date() && code.length === 6 && crypto.timingSafeEqual(Buffer.from(sha(l.id + ':' + code)), Buffer.from(l.code_hash));
-    if (!ok) { await q('UPDATE decision_links SET code_tries=code_tries+1 WHERE id=$1', [l.id]); return redirect(res, `/karar/${p.token}?m=hata`); }
+    if (!ok) { await q('UPDATE decision_links SET code_tries=code_tries+1 WHERE id=$1', [l.id]); return redirect(res, `/karar/${p.token}?m=hata${ek(ctx)}`); }
     const s = newToken();
     await q(`UPDATE decision_links SET code_hash=NULL, code_expires=NULL, code_tries=0, sess_hash=$1, sess_expires=now() + interval '${SESSION_MIN} minutes', verified_at=COALESCE(verified_at, now()) WHERE id=$2`, [sha(s), l.id]);
     await audit(linkCtx(l), 'decision.verify', { link: l.id, client: l.client_id });
-    redirect(res, `/karar/${p.token}`, { 'Set-Cookie': cookie('karar', s, SESSION_MIN * 60).replace('Path=/', `Path=/karar/${p.token}`) });
+    redirect(res, `/karar/${p.token}${ek(ctx).replace('&', '?')}`, { 'Set-Cookie': cookie('karar', s, SESSION_MIN * 60).replace('Path=/', `Path=/karar/${p.token}`) });
   });
 
   route('POST', '/karar/:token/onay/:id', async (ctx, res, p) => {
@@ -243,14 +248,15 @@ ${done.length ? `<h2>Verdiğiniz son kararlar</h2>${done.map(a => `<p style="mar
     await q(`INSERT INTO decision_links (agency_id, client_id, token_hash, email, created_by, expires_at, sent_via) VALUES ($1,$2,$3,$4,$5, now() + interval '${LINK_DAYS} days', $6)`, [c.agency_id, c.id, sha(token), email, ctx.user.id || null, via]);
     return `${BASE}/karar/${token}`;
   }
-  async function mailLink(agencyId, c, email, url, count) {
-    // Bekleyen karar yok ama teslim edilen iş puan bekliyorsa e-posta onu anlatır.
-    if (!count && await puan.bekleyen(c.id)) return sendMail(agencyId, { to: email, subject: 'Arvela · işiniz nasıldı?', kind: 'baglanti',
-      html: mailHtml(`Merhaba ${c.contact_name || c.name},`, ['İşinizi teslim ettik. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan 1 ile 5 arasında puan verebilirsiniz.', `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Puan ver', url]) }).catch(() => false);
-    if (!count && await ozet().yeni(c.id)) return sendMail(agencyId, { to: email, subject: 'Arvela · aylık özetiniz hazır', kind: 'baglanti',
-      html: mailHtml(`Merhaba ${c.contact_name || c.name},`, ['Bu ay neler yaptığımızı ve sırada ne olduğunu kısaca yazdık. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan okuyabilirsiniz.', `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Özeti aç', url]) }).catch(() => false);
-    return sendMail(agencyId, { to: email, subject: `Arvela · kararınız bekleniyor${count ? ` (${count})` : ''}`, kind: 'baglanti',
-      html: mailHtml(`Merhaba ${c.contact_name || c.name},`, [`Arvela ile yürüttüğünüz işlerde sizden ${count || 'bazı'} karar bekleniyor. Aşağıdaki bağlantıdan e-posta adresinizi doğrulayıp giriş yapmadan karar verebilirsiniz.`, `Bağlantı ${LINK_DAYS} gün geçerlidir ve yalnız size özeldir; lütfen başkasıyla paylaşmayın.`], ['Kararlarımı gör', url]) }).catch(() => false);
+  async function mailLink(agencyId, c, email, url) {
+    const yolla = (subject, html) => sendMail(agencyId, { to: email, subject, html, kind: 'baglanti' }).catch(() => false);
+    const kisi = c.contact_name || c.name, gun = LINK_DAYS;
+    const liste = await all(`SELECT id, kind, title, body, options FROM approvals WHERE client_id=$1 AND status='bekliyor' ORDER BY created_at DESC LIMIT 30`, [c.id]);
+    if (liste.length) return yolla(`Arvela · kararınız bekleniyor${liste.length > 1 ? ` (${liste.length})` : ''}`, E.karar({ kisi, url, gun, liste }));
+    // Bekleyen karar yok ama teslim edilen iş puan bekliyorsa e-posta onu anlatır; o da yoksa yeni aylık özeti.
+    const p = await puan.bekleyen(c.id); if (p) return yolla('Arvela · işiniz nasıldı?', E.yelken({ kisi, proje: p.name, url, gun }));
+    const o = await ozet().yeni(c.id); if (o) return yolla('Arvela · aylık özetiniz hazır', E.ozet({ ...o, kisi, url, gun }));
+    return yolla('Arvela · karar sayfanız', mailHtml(`Merhaba ${kisi},`, ['Arvela ile yürüttüğünüz işlerde sizden karar istediğimizde bu sayfada göreceksiniz. Şu an bekleyen bir karar yok.', `Sayfa açılınca e-posta adresinizi bir kodla doğrularız; giriş yapmanız gerekmez. Bağlantı ${gun} gün geçerlidir ve yalnız size özeldir, lütfen başkasıyla paylaşmayın.`], ['Karar sayfamı aç', url]));
   }
 
   route('GET', '/musteriler/:id/karar', async (ctx, res, p) => {
@@ -276,8 +282,7 @@ ${fresh ? `<section class="card" style="border-color:var(--champ)"><h2>Bağlant�
     const url = await createLink(ctx, c, email, via);
     await audit(ctx, 'decision.link', { client: c.id, via });
     if (via === 'eposta') {
-      const n = (await one(`SELECT count(*)::int n FROM approvals WHERE client_id=$1 AND status='bekliyor'`, [c.id])).n;
-      const ok = await mailLink(c.agency_id, c, email, url, n);
+      const ok = await mailLink(c.agency_id, c, email, url);
       if (ok) return redirect(res, `/musteriler/${c.id}/karar?gonderildi=1`);
     }
     const k = crypto.randomBytes(12).toString('hex'); shown.set(k, { user: ctx.user.id, at: Date.now(), url, email });
@@ -298,8 +303,7 @@ ${fresh ? `<section class="card" style="border-color:var(--champ)"><h2>Bağlant�
     if (!ap || ap.is_demo || !validEmail(ap.email)) return;
     const c = { ...ap, id: ap.client_id };
     const url = await createLink({ user: { id: null } }, c, ap.email.toLowerCase(), 'otomatik');
-    const n = (await one(`SELECT count(*)::int n FROM approvals WHERE client_id=$1 AND status='bekliyor'`, [c.id])).n;
-    if (await mailLink(c.agency_id, c, ap.email, url, n)) await q('INSERT INTO client_notes (client_id, user_id, kind, body) VALUES ($1,NULL,$2,$3)', [c.id, 'eposta', `Karar bağlantısı e-postayla gönderildi (${maskEmail(ap.email)}).`]);
+    if (await mailLink(c.agency_id, c, ap.email, url)) await q('INSERT INTO client_notes (client_id, user_id, kind, body) VALUES ($1,NULL,$2,$3)', [c.id, 'eposta', `Karar bağlantısı e-postayla gönderildi (${maskEmail(ap.email)}).`]);
   }
 
   route('GET', '/ayarlar/kararlar', async (ctx, res) => {

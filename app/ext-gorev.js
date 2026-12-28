@@ -2,6 +2,7 @@
 // saatli teslim, erteleme, bekleme nedeni, dosya, geçmiş; liste / pano / takvim; gecikme bildirimi ve günlük özet.
 // Var olan tasks tablosunu genişletir: aşama akışı (ext-flow), Claude taslakları (ext-ai), kontrol listesi ve
 // hatırlatmalar (ext-suggest) olduğu gibi çalışır. Kurallar gorev-kural.js'te, stil ve istemci betiği gorev-ui.js'te.
+import { ufuk } from './eposta.js';
 import { checkFile, FILES_PER } from './ext-decisions.js';
 import { likeArg } from './ext-work.js';
 import { t, locale } from './i18n.js';
@@ -308,8 +309,8 @@ ${y.gecmis ? `<section><details><summary><h2 class="g-ici">Geçmiş <span class=
     const i = K.istanbul(now); const gun = new Date(i.d + 'T12:00:00Z').getUTCDay(); if (gun === 0 || gun === 6 || i.h < '08:00' || i.h >= '12:00') return 0; let n = 0;
     for (const u of await all(`UPDATE users SET gorev_ozet_gun=$1 WHERE gorev_ozet AND active AND role<>'client' AND gorev_ozet_gun IS DISTINCT FROM $1::date RETURNING id, agency_id, name, email, role`, [i.d])) {
       const l = await all(`SELECT ${SECIM} ${KAYNAK} WHERE t.agency_id=$1 AND ${benim(2)} AND ${ACIK} AND t.due_date <= ${BUGUN} ${SIRA} LIMIT 40`, [u.agency_id, u.id]); if (!l.length) continue;
-      const li = l.map(x => `<li style="margin:0 0 8px"><a href="${kok}/gorev/${x.id}" style="color:#7A5A1E;font-weight:600">${h(x.title)}</a><br><span style="color:#5E5849">${h([K.vade(x, now).yaz, x.project || (u.role === 'freelancer' ? '' : x.client || x.ref_label)].filter(Boolean).join(' · '))}</span></li>`).join('');
-      await sendMail(u.agency_id, { to: u.email, kind: 'gorev-ozet', subject: `Bugün ${l.length} işiniz var`, html: `<div style="font-family:Arial,sans-serif;color:#141A22;font-size:15px;line-height:1.5"><p>Günaydın ${h(ad1(u.name))},</p><p>Bugünkü ve geciken işleriniz:</p><ul style="padding-left:18px">${li}</ul><p><a href="${kok}/gorevler" style="color:#7A5A1E">Görevleri aç</a></p><p style="color:#5E5849;font-size:13px">Bu özeti Görevler sayfasının altından kapatabilirsiniz.</p></div>` }); n++;
+      const liste = l.slice(0, 12).map(x => ({ ad: x.title, url: `${kok}/gorev/${x.id}`, alt: [K.vade(x, now).yaz, x.project || (u.role === 'freelancer' ? '' : x.client || x.ref_label)].filter(Boolean).join(' · ') }));
+      await sendMail(u.agency_id, { to: u.email, kind: 'gorev-ozet', subject: `Bugün ${l.length} işiniz var`, html: ufuk({ baslik: `Günaydın ${ad1(u.name)}`, metin: [`Bugünkü ve geciken ${l.length} işiniz:`], liste, dugme: [l.length > 12 ? 'Hepsini aç' : 'Görevleri aç', `${kok}/gorevler`], not: 'Bu özeti Görevler sayfasının altından kapatabilirsiniz.' }) }); n++;
     }
     return n;
   }

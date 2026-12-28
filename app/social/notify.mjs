@@ -5,8 +5,10 @@ import { one, all, q } from './db.mjs';
 import { layout, csrf, SIZES } from './ui.mjs';
 import { withDone } from './galeri.mjs';
 import { pageBack } from './tasks-core.mjs';
-import { esc, nn, clip, HttpError, fmtDateTime, hashPassword, checkPassword, validPassword } from './lib.mjs';
+import { esc, nn, clip, HttpError, fmtDateTime, fmtDate, hashPassword, checkPassword, validPassword } from './lib.mjs';
 import { PLATFORMS } from './plans.mjs';
+import { signedMediaPath, vaultReady } from './vault.mjs';
+import { galeri, galeriCoklu, COKLU } from '../eposta.js';
 
 const BRIDGE = () => String(process.env.SOCIAL_BRIDGE_URL || 'http://app:3000').replace(/\/$/, '');
 const KEY = () => process.env.SOCIAL_BRIDGE_KEY || '';
@@ -28,13 +30,14 @@ export async function syncAccount(ws, action, user) {
   } catch (e) { console.error('Arvela OS aktarımı:', e.message); return null; }
 } // test ve yerel geliştirme için son e-postalar (içerik değil, özet)
 
-// Markalı, sade e-posta gövdesi. lines: düz metin satırları; link: [etiket, yol]
-export function mailHtml(title, lines, link) {
-  const p = lines.filter(Boolean).map(l => `<p style="margin:0 0 12px;font:15px/1.6 Arial,sans-serif;color:#141A22">${esc(l).replace(/\n/g, '<br>')}</p>`).join('');
-  const btn = link ? `<p style="margin:20px 0"><a href="${esc(base() + link[1])}" style="background:#E2BE7A;color:#0B0D12;text-decoration:none;padding:12px 20px;border-radius:10px;font:600 15px Arial,sans-serif;display:inline-block">${esc(link[0])}</a></p>` : '';
-  return `<div style="background:#F7F4EE;padding:24px"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:28px;border:1px solid #E8E1D3">
-<p style="margin:0 0 18px;font:600 13px Arial,sans-serif;letter-spacing:2px;color:#B08433">ARVELA SOCIAL</p><h1 style="margin:0 0 14px;font:600 21px Arial,sans-serif;color:#0B0D12">${esc(title)}</h1>${p}${btn}
-<p style="margin:22px 0 0;font:12px Arial,sans-serif;color:#6B6558">Bu e-postaları almak istemiyorsanız Arvela Social → Hesabım sayfasından kapatabilirsiniz.</p></div></div>`;
+// Galeri tasarımlı e-posta (app/eposta.js). lines: düz metin satırları; link: [etiket, yol]; diger: galeri() seçenekleri (resimler, yazi, marka, ek)
+export const mailHtml = (title, lines, link, diger = {}) => galeri({ baslik: title, metin: lines, dugme: link && [link[0], base() + link[1]], ...diger });
+// E-postada gösterilecek görsellerin süreli, imzalı adresleri (posta kutusunda oturum olmaz). WEBP bazı kutularda açılmadığı için alınmaz.
+const MAIL_GUN = 30;
+export async function mailImages(wsId, ids) {
+  if (!ids?.length || !vaultReady()) return [];
+  const var_ = new Set((await all(`SELECT id FROM media WHERE workspace_id=$1 AND id = ANY($2::int[]) AND mime IN ('image/jpeg','image/png','image/gif')`, [wsId, ids])).map(m => m.id));
+  return ids.filter(id => var_.has(id)).map(id => base() + signedMediaPath(id, MAIL_GUN * 86400));
 }
 
 export async function sendMail(to, subject, html, kind = 'genel') {
@@ -55,11 +58,12 @@ const when = (p) => p.scheduled_at ? fmtDateTime(p.scheduled_at) : 'tarihsiz';
 // Durum değişikliğinden sonra ilgili kişilere e-posta. Hata uygulamayı durdurmaz.
 export async function onStatus(ws, post, to, { actorId, actorName, comment, client } = {}) {
   try {
-    const lim = ws.lim; let list = [], subject, title, lines;
+    const lim = ws.lim; let list = [], subject, title, lines, diger = { marka: post.brand };
     if (to === 'onay') {
       list = await recipients(ws.id, ['owner', 'approver'], actorId);
       subject = `Onayınız bekleniyor: ${label(post)}`; title = 'Bir gönderi onayınızı bekliyor';
       lines = [`${actorName || 'Ekip'} "${label(post)}" gönderisini onaya gönderdi.`, `Paylaşım zamanı: ${when(post)}`];
+      if (list.length) diger = { ...diger, yazi: post.caption, resimler: await mailImages(ws.id, post.media_ids), ek: ['Düzeltme iste', `${base()}/gonderi/${post.id}?duzelt=1`] };
     } else if (to === 'duzeltme') {
       list = await recipients(ws.id, ['owner', 'editor'], actorId);
       subject = `Düzeltme istendi: ${label(post)}`; title = 'Bir gönderi için düzeltme istendi';
@@ -69,7 +73,20 @@ export async function onStatus(ws, post, to, { actorId, actorName, comment, clie
       subject = `Onaylandı: ${label(post)}`; title = 'Gönderi onaylandı';
       lines = [`${actorName || 'Onaylayıcı'}${client ? ' (müşteri)' : ''} "${label(post)}" gönderisini onayladı.`, `Paylaşım zamanı: ${when(post)}. Zamanı gelince hatırlatacağız.`];
     } else return 0;
-    for (const u of list) await sendMail(u.email, subject, mailHtml(title, lines, ['Gönderiyi aç', `/gonderi/${post.id}`]), to === 'onay' ? 'onay' : to === 'duzeltme' ? 'duzeltme' : 'karar');
+    for (const u of list) await sendMail(u.email, subject, mailHtml(title, lines, [to === 'onay' ? 'Aç ve onayla' : 'Gönderiyi aç', `/gonderi/${post.id}`], diger), to === 'onay' ? 'onay' : to === 'duzeltme' ? 'duzeltme' : 'karar');
+    return list.length;
+  } catch (e) { console.error('bildirim hatası:', e.message); return 0; }
+}
+
+// Toplu onaya gönderme: gönderi başına ayrı e-posta yerine hepsi tek e-postada.
+export async function onBulkApproval(ws, posts, { actorId, actorName }) {
+  if (posts.length < 2) return posts.length ? onStatus(ws, posts[0], 'onay', { actorId, actorName }) : 0;
+  try {
+    const list = await recipients(ws.id, ['owner', 'approver'], actorId); if (!list.length) return 0;
+    const l = []; for (const p of posts) l.push({ yazi: p.caption || label(p), zaman: when(p), gun: p.scheduled_at ? fmtDate(p.scheduled_at).replace(/ \d{4}$/, '') : 'Tarihsiz', url: `${base()}/gonderi/${p.id}`, resim: l.length < COKLU ? (await mailImages(ws.id, p.media_ids))[0] : null });
+    const markalar = [...new Set(posts.map(p => p.brand).filter(Boolean))];
+    const html = galeriCoklu({ baslik: `${l.length} gönderi onayınızı bekliyor`, metin: [`${actorName || 'Ekip'} gönderileri onaya gönderdi.`], liste: l, hepsi: `${base()}/onaylar`, marka: markalar.length === 1 ? markalar[0] : '' });
+    for (const u of list) await sendMail(u.email, `Onayınız bekleniyor: ${l.length} gönderi`, html, 'onay');
     return list.length;
   } catch (e) { console.error('bildirim hatası:', e.message); return 0; }
 }

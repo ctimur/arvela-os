@@ -17,7 +17,7 @@ export const OZET_CSS = `
 // ---------- ay ----------
 export const ayMi = (v) => /^20\d\d-(0[1-9]|1[0-2])$/.test(String(v ?? '')) ? String(v) : null;
 export const ayEkle = (ay, n) => { const [y, m] = ay.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
-const ayAdi = (ay) => new Date(ay + '-01T12:00:00Z').toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const ayAdi = (ay, dil = locale()) => new Date(ay + '-01T12:00:00Z').toLocaleDateString(dil, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 // ---------- metin ----------
 const satir = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -171,7 +171,7 @@ ${eski.length ? `<section class="card"><h2>Diğer aylar</h2><p style="margin:0">
   async function kart(cid) { const [x] = await YAYIN(cid); return x ? `<section class="card" id="ozet"><h2>${h(t`${ayAdi(x.ay)} özetiniz hazır`)} 📬</h2>${x.metin.ozet ? `<p>${h(x.metin.ozet)}</p>` : ''}<p style="margin:0"><a class="btn gold" href="/portal/ozet/${x.id}">Özeti oku</a></p></section>` : ''; }
   // Karar bağlantısında (girişsiz, e-posta doğrulamalı) en yeni özet açılır kutuda durur.
   async function kutu(cid) { const [x] = await YAYIN(cid); return x ? `<details class="card"><summary>${h(t`${ayAdi(x.ay)} özetiniz`)}</summary><div style="margin-top:14px">${govde(x)}</div></details>` : ''; }
-  // Son 45 günde portala konan özet var mı? (bağlantı e-postasının konusunu belirler)
-  const yeni = async (cid) => !!(await one(`SELECT 1 FROM client_reports WHERE client_id=$1 AND yayin_at > now() - interval '45 days' LIMIT 1`, [cid]));
+  // Son 45 günde portala konan en yeni özet (aylık özet e-postası bunu gösterir); yoksa null.
+  const yeni = async (cid) => { const x = await one(`SELECT r.ay, r.metin, r.rakam, c.name client FROM client_reports r JOIN clients c ON c.id=r.client_id WHERE r.client_id=$1 AND r.yayin_at > now() - interval '45 days' ORDER BY r.ay DESC LIMIT 1`, [cid]); return x ? { ay: ayAdi(x.ay, 'tr-TR'), firma: x.client, metin: x.metin, rakam: x.rakam } : null; };
   return { kart, kutu, yeni, otomatik };
 }

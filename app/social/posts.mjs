@@ -13,7 +13,7 @@ import { canvaPanel } from './connect.mjs';
 import { qcLabel, qcTone } from './image-core.mjs';
 import { avatar, KIND_NAME } from './channels.mjs';
 import { REPEATS, createNextRepeat } from './publisher.mjs';
-import { onStatus } from './notify.mjs';
+import { onStatus, onBulkApproval } from './notify.mjs';
 import { flowNext } from './guide.mjs';
 import { bars } from './viz.mjs';
 import { pic, tile, phases, stateLabel, stateEmoji, phaseOf, PHASES, titleOf, nextStep, nextButton, safeBack, withDone, doneCode, greeting } from './galeri.mjs';
@@ -169,6 +169,7 @@ ${ctx.url.searchParams.get('sonuc') ? `<div class="flash">${esc(ctx.url.searchPa
     const anyAuto = accs.some(a => a.kind && a.status === 'bagli');
     const dis = edit ? '' : ' disabled';
     const more = [p.first_comment, p.visual_brief, p.repeat_rule, p.tags?.length].some(Boolean);
+    const duzelt = ctx.url.searchParams.get('duzelt') === '1'; // e-postadaki "Düzeltme iste"
     const others = `${ctx.ws.editor_service && edit && p.caption && p.editor_status !== 'bekliyor' ? `<form method="post" action="/gonderi/${p.id}/editore">${f}<button>Editör kontrolüne gönder</button></form>` : ''}${ctx.user.role !== 'approver' && ctx.lim.usable ? `<form method="post" action="/gonderi/${p.id}/cogalt">${f}<button>Çoğalt</button></form>` : ''}${p.status !== 'iptal' && p.publish_mode !== 'otomatik' && n?.label !== 'Paylaş' ? `<a class="btn" href="/gonderi/${p.id}/paylas">Paylaşım sayfası</a>` : ''}${acts.map(([a, l, t]) => `<form method="post" action="/gonderi/${p.id}/durum">${f}<input type="hidden" name="action" value="${a}"><button class="${t}"${t ? ' data-confirm="Gönderi iptal edilsin mi? Daha sonra yeniden taslağa alabilirsiniz."' : ''}>${l}</button></form>`).join('')}`;
     const main = !n ? '' : n.action ? `<button class="gold" name="islem" value="${n.action}">${n.label}</button>` : n.label === 'Görsel ekle' ? `<button class="gold" name="islem" value="gorsel">${n.label}</button>` : n.label === 'Paylaş' ? `<a class="btn gold" href="${n.href}">${n.label}</a>` : '';
     send(res, 200, layout(ctx, p.title || 'Gönderi', `<div class="page-head"><div><p style="margin:0"><a href="/takvim">Takvim</a></p><h1>${esc(p.title || 'Yeni gönderi')}</h1>
@@ -176,7 +177,7 @@ ${ctx.url.searchParams.get('sonuc') ? `<div class="flash">${esc(ctx.url.searchPa
 <div class="row">${others ? `<details class="acts more"><summary>Diğer işlemler</summary><div>${others}</div></details>` : ''}${edit ? '' : nextButton(p, ctx, f, `/gonderi/${p.id}`)}</div></div>
 ${p.status === 'iptal' ? '' : phases(p)}
 ${lastRev ? `<div class="err"><strong>Düzeltme istendi</strong> · ${esc(lastRev.author || '')} · ${fmtDateTime(lastRev.created_at)}<br><span style="white-space:pre-wrap">${esc(lastRev.body)}</span></div>` : ''}
-${canRevise ? `<details class="card more"${p.status === 'onay' && ctx.user.role === 'approver' ? ' open' : ''}><summary>Düzeltme iste</summary><form class="stack" method="post" action="/gonderi/${p.id}/durum">${f}<input type="hidden" name="action" value="duzeltme"><label>Neyin değişmesini istiyorsunuz?<textarea name="comment" rows="2" maxlength="1000" required placeholder="Metin biraz uzun, fiyatı çıkaralım; görselde logo daha görünür olsun."></textarea></label><div><button class="ghost">Düzeltme iste</button></div></form></details>` : ''}
+${canRevise ? `<details class="card more" id="duzelt"${(p.status === 'onay' && ctx.user.role === 'approver') || duzelt ? ' open' : ''}><summary>Düzeltme iste</summary><form class="stack" method="post" action="/gonderi/${p.id}/durum">${f}<input type="hidden" name="action" value="duzeltme"><label>Neyin değişmesini istiyorsunuz?<textarea name="comment" rows="2" maxlength="1000" required${duzelt ? ' autofocus' : ''} placeholder="Metin biraz uzun, fiyatı çıkaralım; görselde logo daha görünür olsun."></textarea></label><div><button class="ghost">Düzeltme iste</button></div></form></details>` : ''}
 <div class="ed"><div class="stack"><form class="card stack" method="post" action="/gonderi/${p.id}">${f}
 <label id="metin">Metin <span class="count" id="cap-count"></span><textarea id="caption" name="caption" rows="10" maxlength="63206" data-count="#cap-count" data-max="${max}"${dis}>${esc(p.caption || '')}</textarea></label>
 ${edit && sigs.length ? `<div class="row" style="align-items:end"><label>İmza<select id="sig-pick">${sigs.map(g => `<option value="${esc(g.body)}">${esc(g.name)}${g.is_default ? ' (varsayılan)' : ''}</option>`).join('')}</select></label><button type="button" class="ghost" data-sig="#sig-pick" data-target="#caption">İmzayı ekle</button></div>` : ''}
@@ -236,9 +237,10 @@ ${notes.map(n => `<div style="border-top:1px solid #ECE6DA;padding-top:8px"><str
   route('POST', '/gonderiler/toplu', async (ctx, res) => {
     const ids = [].concat(ctx.body.ids || []).map(int).filter(Boolean).slice(0, 100); const action = String(ctx.body.action || '');
     if (!ids.length) throw new HttpError(400, 'En az bir gönderi seçin.'); if (!BULK[action]) throw new HttpError(400, 'Geçersiz işlem.');
-    let ok = 0; const errs = [];
+    let ok = 0; const errs = [], onaya = [];
     for (const id of ids) { const p = await one('SELECT p.*, b.name brand FROM posts p JOIN brands b ON b.id=p.brand_id WHERE p.id=$1 AND p.workspace_id=$2', [id, ctx.ws.id]); if (!p) continue;
-      try { await setStatus(ctx, p, action, ''); ok++; } catch (e) { errs.push(`${p.title || 'Gönderi ' + p.id}: ${e.message}`); } }
+      try { if (await setStatus(ctx, p, action, '', false) === 'onay') onaya.push(p); ok++; } catch (e) { errs.push(`${p.title || 'Gönderi ' + p.id}: ${e.message}`); } }
+    await onBulkApproval({ ...ctx.ws, lim: ctx.lim }, onaya, { actorId: ctx.user.id, actorName: ctx.user.name });
     const msg = `${ok} gönderi "${BULK[action]}" yapıldı.${errs.length ? ` ${errs.length} gönderi atlandı: ${errs.slice(0, 3).join(' · ')}${errs.length > 3 ? ' …' : ''}` : ''}`;
     if (ctx.body.back === '/onaylar') return redirect(res, `/onaylar?${new URLSearchParams({ sonuc: msg })}`);
     redirect(res, `/gonderiler?${new URLSearchParams({ ...(ctx.body.durum ? { durum: ctx.body.durum } : {}), sonuc: msg })}`);
@@ -246,7 +248,8 @@ ${notes.map(n => `<div style="border-top:1px solid #ECE6DA;padding-top:8px"><str
   registerRest();
 }
 const BULK = { onaya: 'Onaya gönder', onayla: 'Onayla', taslak: 'Taslağa al', iptal: 'İptal et' };
-export async function setStatus(ctx, p, action, rawComment) {
+// onayBildir=false: onay e-postasını çağıran toplu gönderir
+export async function setStatus(ctx, p, action, rawComment, onayBildir = true) {
   {
     if (!['duzeltme', 'onayla'].includes(action)) needUsable(ctx);
     const t = transition(action, p, ctx.user.role, ctx.lim); if (t.error) throw new HttpError(400, t.error);
@@ -256,7 +259,7 @@ export async function setStatus(ctx, p, action, rawComment) {
     await q(`INSERT INTO post_notes (post_id, user_id, author, kind, body) VALUES ($1,$2,$3,$4,$5)`, [p.id, ctx.user.id, ctx.user.name, t.to === 'duzeltme' ? 'duzeltme' : 'durum', t.to === 'duzeltme' ? comment : `${POST_ST[p.status]} → ${POST_ST[t.to]}${comment ? ': ' + comment : ''}`]);
     if (t.to === 'paylasildi') await createNextRepeat(p);
     if (t.to === 'onay' && ctx.ws.editor_service) await q(`UPDATE posts SET editor_status='bekliyor' WHERE id=$1 AND editor_status IS DISTINCT FROM 'bekliyor'`, [p.id]);
-    await onStatus({ ...ctx.ws, lim: ctx.lim }, p, t.to, { actorId: ctx.user.id, actorName: ctx.user.name, comment });
+    if (onayBildir || t.to !== 'onay') await onStatus({ ...ctx.ws, lim: ctx.lim }, p, t.to, { actorId: ctx.user.id, actorName: ctx.user.name, comment });
     await audit(ctx, 'post.status', { id: p.id, from: p.status, to: t.to }); return t.to;
   }
 }
