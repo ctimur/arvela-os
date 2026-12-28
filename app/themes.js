@@ -30,9 +30,10 @@ const AZALT_CSS = `*,*::before,*::after{transition:none!important;animation:none
 export const THEMES = {
   ufuk: {
     name: 'Ufuk',
-    desc: 'Koyu ve sinematik: Boğaz fotoğrafı, yelkenliye dönüşen işler, grafikler ve altı başlıklı üst menü. Müşteri portalı ve giriş sayfası da aynı dili konuşur.',
-    swatch: ['#0B0D12', '#141A22', '#E2BE7A', '#F3F1EC'], dark: 'hep',
+    desc: 'Sinematik: Boğaz fotoğrafı, yelkenliye dönüşen işler, grafikler ve altı başlıklı üst menü. Koyu (gece) ve aydınlık (gündüz) görünüm; müşteri portalı ve giriş sayfası da aynı dili konuşur.',
+    swatch: ['#0B0D12', '#141A22', '#E2BE7A', '#F7F4EE'], dark: true,
     options: {
+      gorunum: sel('Açılış görünümü (herkes kendi menüsünden değiştirebilir)', { koyu: 'Koyu (gece)', acik: 'Aydınlık (gündüz)', sistem: 'Cihazın ayarına göre' }, 'koyu'),
       yazi: sel('Yazı boyutu', { normal: 'Normal', buyuk: 'Büyük' }, 'normal'),
       hareket: sel('Animasyonlar', { normal: 'Normal', azalt: 'Azaltılmış' }, 'normal'),
     },

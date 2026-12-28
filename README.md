@@ -23,7 +23,7 @@ Canlı: https://os.arveladigital.com
 | `app/ext-uygulama.js`, `app/web-push.js` | Telefona kurulum ve anlık bildirim (0.46): `/uygulama`, `/sw.js` (yalnız bildirim; sayfa önbelleği yok), oturuma bağlı abonelik (`push_abone`), paketsiz Web Push (RFC 8291/8292; anahtar ilk kullanımda üretilir, `push_anahtar`) |
 | `app/ext-marka.js` | Portalda müşterinin logosu (1 MB) ve kapak fotoğrafı (4 MB): PNG, JPG, WebP; tür içerikten denetlenir, görseli yalnız o müşteri ve ekip görür |
 | `app/ext-rehber.js`, `app/boyut.js` | Her sayfadaki “Bu sayfada ne yapabilirsin?” bölümünün maddeleri (giriş cümlesi `ext-guide.js`) ve kişisel Kompakt / Normal / Geniş seçimi |
-| `app/ext-ufuk.js`, `app/ufuk-css.js`, `app/ufuk/` | Ufuk teması (0.41): altı başlıklı menü, Bugün, iş rotası, bölüm grafikleri, müşteri portalı; Pexels lisanslı fotoğraflar. Ayarlar → Tema’dan seçilir |
+| `app/ext-ufuk.js`, `app/ufuk-css.js`, `app/ufuk/` | Ufuk teması (0.41): altı başlıklı menü, Bugün, iş rotası, bölüm grafikleri, müşteri portalı; Pexels lisanslı fotoğraflar. Koyu ve açık görünüm (0.53): renkler yalnız `ufuk-css.js` başındaki `ACIK` ve `KOYU` değişken takımlarında durur, kurallara sabit renk yazılmaz. Ayarlar → Tema’dan seçilir; açılış görünümü orada, kişisel seçim hesap menüsünde |
 | `app/seed-catalog.json` | Hizmet kataloğu: 8 kategori, 104 modül (ilk açılışta yüklenir) |
 | `app/import-sites.json` | Hostinger'dan aktarılan 25 müşteri, 29 site (ilk açılışta yüklenir) |
 | `deploy/docker-compose.yml` | KVM 1'deki üretim projesi (gizli değerler hariç) |
