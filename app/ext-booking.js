@@ -1,6 +1,7 @@
 // Arvela OS — 15 dakikalık tanışma görüşmesi (arveladigital.com). Uygunluk ayarları Ayarlar › Randevu'dan düzenlenir.
 // Site, aynı Docker ağından imzalı anahtarla (SETUP_TOKEN'dan türetilir) uygun saatleri okur ve randevu oluşturur;
 // randevu Satış hattına "yeni" müşteri olarak düşer, ziyaretçinin cevapları ve gezdiği bölümler not olarak eklenir.
+import { ufuk } from './eposta.js';
 import crypto from 'node:crypto';
 
 export const webKey = (setupToken) => setupToken ? crypto.createHmac('sha256', setupToken).update('arvela-web-bridge').digest('hex') : '';
@@ -77,12 +78,6 @@ export async function migrateBooking({ q }) {
 const ANSWER_LABELS = { sektor: 'Sektör', sorun: 'Öncelikli sorun', hedef: 'Hedef', zaman: 'Zamanlama', butce: 'Bütçe', cozum: 'Önerilen çözüm' };
 const answerText = (a) => Object.entries(a || {}).map(([k, v]) => `${ANSWER_LABELS[k] || k}: ${v}`).join('\n');
 const gcalLink = (title, s, e, details) => `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${s.toISOString().replace(/[-:]|\.\d{3}/g, '')}/${e.toISOString().replace(/[-:]|\.\d{3}/g, '')}&details=${encodeURIComponent(details)}`;
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function mailBody(lines, link) {
-  return `<div style="background:#F7F4EE;padding:24px"><div style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:28px;border:1px solid #E8E1D3;font:15px/1.6 Arial,sans-serif;color:#141A22">
-<p style="margin:0 0 16px;font-weight:600;letter-spacing:2px;color:#B08433">ARVELA</p>${lines.filter(Boolean).map(l => `<p style="margin:0 0 12px">${esc(l).replace(/\n/g, '<br>')}</p>`).join('')}
-${link ? `<p style="margin:20px 0"><a href="${esc(link[1])}" style="background:#E2BE7A;color:#0B0D12;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:600;display:inline-block">${esc(link[0])}</a></p>` : ''}</div></div>`;
-}
 
 export function registerBooking({ route, one, all, q, HttpError, safeEqual, SETUP_TOKEN, send, sendMail, need, layout, h, csrfField, redirect, audit }) {
   const key = webKey(SETUP_TOKEN);
@@ -123,11 +118,14 @@ export function registerBooking({ route, one, all, q, HttpError, safeEqual, SETU
     const site = String(process.env.WEB_URL || 'https://arveladigital.com').replace(/\/$/, '');
     const en = v.lang === 'en'; const dayName = en ? new Date(`${v.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : `${new Date(`${v.date}T12:00:00Z`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} ${DAY_NAMES[new Date(`${v.date}T12:00:00Z`).getUTCDay()]}`;
     const cancel = `${site}/${en ? 'en/' : ''}randevu/iptal?t=${tok}`;
+    const takvim = gcalLink(cfg.title, start, end, cfg.meetUrl || site);
     const visitor = en
-      ? [`Hello ${v.name},`, `Your ${cfg.minutes}-minute call with Arvela is confirmed for ${dayName} at ${v.time} (Istanbul time).`, cfg.meetUrl ? `Join here: ${cfg.meetUrl}` : 'We will email you the meeting link before the call.', `Add it to your calendar: ${gcalLink(cfg.title, start, end, cfg.meetUrl || site)}`, `Need to cancel? ${cancel}`]
-      : [`Merhaba ${v.name},`, `Arvela ile ${cfg.minutes} dakikalık görüşmeniz ${dayName} saat ${v.time}'da (İstanbul saati).`, cfg.meetUrl ? `Görüşme bağlantısı: ${cfg.meetUrl}` : 'Görüşme bağlantısını görüşmeden önce e-postayla göndereceğiz.', `Takviminize ekleyin: ${gcalLink(cfg.title, start, end, cfg.meetUrl || site)}`, `Katılamayacaksanız iptal edin: ${cancel}`];
-    await sendMail(a, { to: v.email, subject: en ? `Confirmed: ${cfg.title} · ${dayName} ${v.time}` : `Görüşmeniz onaylandı: ${dayName} ${v.time}`, html: mailBody(visitor, cfg.meetUrl ? [en ? 'Join the call' : 'Görüşmeye katıl', cfg.meetUrl] : null), kind: 'booking' }).catch(() => false);
-    if (cfg.notify) for (const u of await admins(a)) await sendMail(a, { to: u.email, subject: `Yeni 15 dk görüşme: ${v.name} · ${when}`, html: mailBody([`${v.name}${v.company ? ` (${v.company})` : ''} · ${v.email}${v.phone ? ` · ${v.phone}` : ''}`, `Zaman: ${dayName} ${v.time}`, answerText(v.answers), v.pages.length ? `Gezdiği bölümler: ${v.pages.join(', ')}` : '', v.note ? `Not: ${v.note}` : ''], ['Müşteriyi aç', `${String(process.env.BASE_URL || 'https://os.arveladigital.com').replace(/\/$/, '')}/musteriler/${c.id}`]), kind: 'booking' }).catch(() => false);
+      ? { baslik: `Your call is on ${dayName} at ${v.time}`, metin: [`Hello ${v.name}, your call with Arvela is confirmed. The time is Istanbul time, and we set aside at least ${cfg.minutes} minutes.`, cfg.meetUrl ? '' : 'We will email you the meeting link before the call.'],
+        ekler: [['Add to calendar', takvim], ['Cancel the call', cancel]], not: 'This e-mail is about the call you booked.' }
+      : { baslik: `Görüşmeniz ${dayName}, saat ${v.time}`, metin: [`Merhaba ${v.name}, Arvela ile görüşmeniz onaylandı. Saat İstanbul saatidir; size en az ${cfg.minutes} dakika ayırdık.`, cfg.meetUrl ? '' : 'Görüşme bağlantısını görüşmeden önce e-postayla göndereceğiz.'],
+        ekler: [['Takvimime ekle', takvim], ['Görüşmeyi iptal et', cancel]], not: 'Bu e-posta, aldığınız görüşme hakkında gönderildi.' };
+    await sendMail(a, { to: v.email, subject: en ? `Confirmed: ${cfg.title} · ${dayName} ${v.time}` : `Görüşmeniz onaylandı: ${dayName} ${v.time}`, html: ufuk({ ...visitor, dil: v.lang, dugme: cfg.meetUrl ? [en ? 'Join the call' : 'Görüşmeye katıl', cfg.meetUrl] : null }), kind: 'booking' }).catch(() => false);
+    if (cfg.notify) for (const u of await admins(a)) await sendMail(a, { to: u.email, subject: `Yeni görüşme: ${v.name} · ${when}`, html: ufuk({ baslik: `Yeni görüşme: ${dayName}, ${v.time}`, metin: [`${v.name}${v.company ? ` (${v.company})` : ''} · ${v.email}${v.phone ? ` · ${v.phone}` : ''}`, answerText(v.answers), v.pages.length ? `Gezdiği bölümler: ${v.pages.join(', ')}` : '', v.note ? `Not: ${v.note}` : ''], dugme: ['Müşteriyi aç', `${String(process.env.BASE_URL || 'https://os.arveladigital.com').replace(/\/$/, '')}/musteriler/${c.id}`], not: 'Bu e-posta yöneticilere gider.' }), kind: 'booking' }).catch(() => false);
     json(res, 201, { ok: true, id: b.id, starts_at: start.toISOString(), minutes: cfg.minutes, meet_url: cfg.meetUrl || null, day: dayName, time: v.time });
   });
 

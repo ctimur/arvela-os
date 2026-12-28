@@ -9,6 +9,7 @@ import { registerFreelance, migrateFreelance, packageActions } from './ext-freel
 import { registerRetention, migrateRetention } from './ext-retention.js';
 import { registerSettings, loadThemes, currentThemeCss, currentTheme, themeOpts } from './ext-settings.js';
 import { splitRecord } from './ext-settings.js';
+import { registerEposta } from './eposta.js';
 import { registerUfuk, ufukChrome, ufukBand, ufukGiris, ufukPortal } from './ext-ufuk.js';
 import { registerPlaybooks, migratePlaybooks } from './ext-playbooks.js';
 import { registerFlow, migrateFlow } from './ext-flow.js';
@@ -37,7 +38,7 @@ import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.51.0';
+const VERSION = '0.52.0';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -905,6 +906,7 @@ suggest = registerSuggest({ route, all, one, q, need, h, badge, fmtDate, csrfFie
 flow = registerFlow({ route, all, one, q, need, h, badge, fmtDate, csrfField, HttpError, int, redirect, STAFF, audit, TK_ST });
 registerIcons({ route });
 registerUfuk({ route, all, h, fmtMoney });
+registerEposta({ route });
 const playbooks = registerPlaybooks({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate });
 const gorev = registerGorev({ hatirlat, route, all, one, q, need, layout, h, badge, csrfField, audit, HttpError, int, nn, opts, ROLE, TK_ST, STAFF, redirect, send, withTx, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false), APP_URL: process.env.APP_URL });
 sure = registerSure({ route, all, one, q, need, layout, h, csrfField, HttpError, int, redirect, send, STAFF, audit, fmtDate, fmtMoney, gorevBul: gorev.bul });

@@ -33,10 +33,10 @@ export function registerPuan(d) {
   // Müşteriden beklenen puan (varsa en yenisi).
   const bekleyen = (cid) => one(`SELECT r.id, p.name FROM project_ratings r JOIN projects p ON p.id=r.project_id WHERE p.client_id=$1 AND p.status='tamamlandi' AND r.puan IS NULL AND r.kapandi IS NULL ORDER BY r.istendi DESC LIMIT 1`, [cid]);
 
-  async function form(cid, action, hidden) {
+  async function form(cid, action, hidden, sec = 0) {
     const r = await bekleyen(cid); if (!r) return '';
     return `<section class="card" id="puan"><h2>İşiniz teslim edildi 🎉</h2><p class="muted" style="margin:0">${h(t`${r.name} nasıldı?`)}</p>
-<form class="stack" method="post" action="${action}/${r.id}">${hidden}<fieldset class="pn"><legend>Puanınız</legend>${PUANLAR.map(([n, e, ad]) => `<label><input type="radio" name="puan" value="${n}" required><span aria-hidden="true">${e}</span><b>${n}</b>${ad}</label>`).join('')}</fieldset>
+<form class="stack" method="post" action="${action}/${r.id}">${hidden}<fieldset class="pn"><legend>Puanınız</legend>${PUANLAR.map(([n, e, ad]) => `<label><input type="radio" name="puan" value="${n}" required${n === sec ? ' checked autofocus' : ''}><span aria-hidden="true">${e}</span><b>${n}</b>${ad}</label>`).join('')}</fieldset>
 <label>Neyi iyi yaptık, neyi daha iyi yapabilirdik? (isteğe bağlı)<textarea name="yorum" rows="2" maxlength="1000"></textarea></label>
 <div class="row"><button class="gold">Puanı gönder</button><button class="ghost" name="gec" value="1" formnovalidate>Şimdi değil</button></div></form></section>`;
   }
