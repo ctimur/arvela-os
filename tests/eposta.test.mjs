@@ -25,6 +25,14 @@ for (const [ad, h] of Object.entries(uzunlar)) {
   if (h.includes('id="k"')) assert.ok(h.includes('class="yed"') && h.includes('class="kin" style="display:none"'), `${ad}: etkileşim desteklenmezse yedek görünür`);
   for (const [, g] of h.matchAll(/os\.arveladigital\.com\/eposta\/([\w.-]+)/g)) assert.ok(fs.existsSync(`app/eposta-gorsel/${g}`) || fs.existsSync(`app/web/assets/${g}`), `${ad}: ${g} yok`);
 }
+for (const t of ['"&', '"Yeni" & "özel" & "fırsat" ', 'a']) { // Kaçışla uzayan metinler de sınırda kalır
+  const y = t.repeat(1000), l = (n) => Array(n).fill(y), boy = {
+    galeriCoklu: E.galeriCoklu({ baslik: 'x', metin: [], liste: Array.from({ length: 5 }, (_, i) => ({ ...post(i), yazi: y })), hepsi: url }), galeri: E.galeri({ baslik: 'x', metin: l(40), dugme: ['Aç', url], yazi: y, resimler: [1, 2, 3, 4, 5].map(im) }),
+    ufuk: E.ufuk({ baslik: 'x', metin: ['x'], dugme: ['Aç', url], liste: l(12).map((ad) => ({ ad, alt: y, url })) }), gorevler: E.galeri({ baslik: 'x', metin: l(60).map((x) => x.slice(0, 200)), dugme: ['Aç', url] }), karar: E.karar({ kisi, url, gun, liste: [{ ...ap('secim', l(8)), title: y, body: y }] }),
+    ozet: E.ozet({ kisi, url, gun, ay: 'Aralık 2026', firma: 'K', metin: { ozet: y, yapilan: l(9), sirada: l(9) }, rakam: { biten: 9, isler: l(9).map((ad) => ({ ad, total: 9, done: 4 })) } }) };
+  for (const [ad, h] of Object.entries(boy)) assert.ok(h.length < 20_000, `${ad} (${t}): ${h.length} karakter`);
+  assert.ok(boy.gorevler.includes('satır daha') && boy.gorevler.includes(url));
+}
 assert.ok(!/98765|98\.765|gizli kapsam/.test(uzunlar.butce), 'bütçe tutarı ve kapsamı e-postaya yazılmaz');
 assert.ok(uzunlar.secim2.includes('?s=12-0') && uzunlar.secim2.includes('?s=12-1') && uzunlar.onay.includes('?s=12-duzelt'));
 assert.ok(uzunlar.cokKarar.includes('24 karar daha var')); for (const n of [1, 2, 3, 4, 5]) assert.ok(uzunlar.yelken.includes(`?s=p${n}"`));
