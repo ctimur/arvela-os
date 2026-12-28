@@ -38,7 +38,7 @@ import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.52.0';
+const VERSION = '0.52.1';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);

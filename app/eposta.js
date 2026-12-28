@@ -10,7 +10,8 @@ const GRI = '#565D68', ACIK = '#C9CED8', GOLD = '#7A5A1E', DACIK = '#C4D3D8', CI
 const P = "Poppins,'Segoe UI',Arial,sans-serif", I = "Inter,'Segoe UI',Arial,sans-serif";
 
 export const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const kisa = (s, n) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1).trimEnd() + '…' : v; };
+// Uzunluk kaçışlı hâliyle ölçülür: & ve tırnak HTML'de 5-6 karakter tutar, n8n 20.000'de keser.
+const kisa = (s, n) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); if (e(v).length <= n) return v; let k = 0, son = ''; for (const c of v) { if ((k += e(c).length) > n - 1) break; son += c; } return son.trimEnd() + '…'; };
 
 // ---------- parçalar ----------
 const img = (src, w, alt, st = '') => `<img src="${e(/^https?:/.test(src) ? src : `${KOK}/${src}`)}" width="${w}" alt="${e(alt)}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;${st}">`;
@@ -30,7 +31,7 @@ const FONT = [['Poppins', 700], ['Inter', 400], ['Inter', 600]].map(([n, g]) => 
 // girdi: gizli seçim kutuları, css: seçime göre açılan paneller. Yalnız etkileşimli e-postalarda verilir.
 function belge({ baslik, on, bg, koyu, govde, girdi = '', css = '', dil = 'tr' }) {
   const m = koyu ? 'dark' : 'light';
-  return `<!DOCTYPE html><html lang="${e(dil)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="${m}"><meta name="supported-color-schemes" content="${m}"><title>${e(baslik)}</title>
+  return `<!DOCTYPE html><html lang="${e(dil)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="${m}"><meta name="supported-color-schemes" content="${m}"><title>${e(kisa(baslik, 160))}</title>
 <style>body{margin:0;padding:0}@media(max-width:480px){.p{padding-left:24px!important;padding-right:24px!important}.h{font-size:28px!important}.b{width:100%!important}.kol{display:block!important;width:auto!important;padding-right:0!important}.sv{font-size:104px!important}.ks{font-size:36px!important}}</style>
 <style>${FONT}</style>${girdi ? `
 <style>#k:checked~.z .kin{display:block!important}#k:checked~.z .yed{display:none!important}label{cursor:pointer}@keyframes gel{from{opacity:0}}@media(prefers-reduced-motion:no-preference){.pn{animation:gel .35s}}.pn{display:none}${css}</style>` : ''}</head>
@@ -61,7 +62,9 @@ ${dip('Bu kod, Arvela’daki sayfanızı açmak için istendi.', '#97A0AE')}` })
 const medya = (r, t) => img(r, 600, kisa(t, 80) || 'Gönderi görseli');
 // Tek konu: baslik + satırlar; resimler birden çoksa küçük resimlerle gezilir. dugme/ek: [yazı, adres]
 export function galeri({ baslik, metin = [], dugme, ek, resimler = [], yazi, marka, not }) {
-  const m = metin.filter(Boolean), r = resimler.slice(0, 5), cok = r.length > 1, ids = r.map((_, i) => 'g' + i);
+  const hep = metin.filter(Boolean).map((x) => kisa(x, 2500)); let yer = 7000; // satırlara ayrılan HTML karakteri
+  const m = hep.filter((x) => (yer -= e(x).length + 130) > 0); if (hep.length > m.length) m.push(`ve ${hep.length - m.length} satır daha`);
+  const r = resimler.slice(0, 5), cok = r.length > 1, ids = r.map((_, i) => 'g' + i);
   const kucuk = (st) => (u, i) => st(img(u, 104, `${i + 1}. görsel`, 'border-radius:12px'), i);
   const foto = !r.length ? '' : !cok ? `<tr><td>${medya(r[0], yazi)}</td></tr>` : `<tr><td>${kin(`${r.map((u, i) => `<div class="pn g${i}">${medya(u, yazi)}</div>`).join('')}<div class="p" style="padding:14px 36px 0;font-size:0">${r.map(kucuk((x, i) => `<label for="g${i}" class="f f${i}">${x}</label>`)).join('')}</div>`)}
 ${yed(`${medya(r[0], yazi)}<div class="p" style="padding:14px 36px 0">${T(`<tr>${r.slice(1).map(kucuk((x) => `<td width="25%" style="padding:0 4px">${x}</td>`)).join('')}${'<td width="25%"></td>'.repeat(5 - r.length)}</tr>`)}</div>`)}</td></tr>`;
