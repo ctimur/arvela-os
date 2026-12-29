@@ -20,7 +20,8 @@ const hook = { id: 1, agency_id: 1, name: 'n8n', url, secret: 's3cret', events: 
 const apiKey = { id: 9, agency_id: 1, name: 'n8n', prefix, key_hash: hashKey(key), scopes: ['is', 'yaz'] };
 const writes = [];
 const task = { id: 5, title: 'Banner', status: 'yapilacak', project: 'Kasım', client: 'C21', url: 'https://os.arveladigital.com/gorev/5' };
-const all = async (sql) => sql.includes('FROM webhooks WHERE agency_id') ? [hook] : sql.includes('FROM tasks t LEFT JOIN projects') ? [task] : [];
+const okunan = [];
+const all = async (sql) => okunan.push(sql) && sql.includes('FROM webhooks WHERE agency_id') ? [hook] : sql.includes('FROM tasks t LEFT JOIN projects') ? [task] : [];
 const one = async (sql, args) => {
   if (sql.includes('FROM webhooks WHERE agency_id=$1 AND active LIMIT 1')) return { '?column?': 1 };
   if (sql.startsWith('INSERT INTO webhook_deliveries')) return { id: 77 };
@@ -54,6 +55,8 @@ const ctx = (auth, body) => ({ req: { headers: auth ? { authorization: 'Bearer '
 await assert.rejects(routes['GET /api/v1/tasks'](ctx(null), res, {}), (e) => e.status === 401);
 await assert.rejects(routes['GET /api/v1/tasks'](ctx('arv_00000000_' + 'x'.repeat(30)), res, {}), (e) => e.status === 401);
 await assert.rejects(routes['GET /api/v1/invoices'](ctx(key), res, {}), (e) => e.status === 403);
+await routes['GET /api/v1/tasks'](ctx(key), res, {});
+assert.ok(okunan.some((x) => x.includes('(t.stage_no IS NULL OR t.ready_at IS NOT NULL) ready')), 'sırası gelmeyen aşama API listesinde ayırt edilir');
 await routes['POST /api/v1/tasks'](ctx(key, { project_id: 2, title: 'n8n görevi', priority: 'yuksek' }), res, {});
 assert.equal(res.status, 200); assert.equal(JSON.parse(res.body).id, 6);
 assert.deepEqual(audits.at(-1), ['task.create', { id: 6, project: 2, via: 'api' }]);
