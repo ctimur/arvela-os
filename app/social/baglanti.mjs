@@ -17,7 +17,7 @@ const json = (res, status, o) => send(res, status, JSON.stringify(o), 'applicati
 export async function keyCard(ctx) {
   if (!canTasks(ctx) || ctx.home) return '';
   const f = csrf(ctx); const k = await one('SELECT last_used FROM task_keys WHERE user_id=$1', [ctx.user.id]); const yeni = shown.get(ctx.user.id); shown.delete(ctx.user.id);
-  return `<section class="card stack" id="gorev-baglantisi"><h2>Görev bağlantısı</h2><p class="muted" style="margin:0">Görevleriniz TaskArvela'da da görünür; orada bitirdiğiniz görev burada tamamlanır. Anahtar yalnız kendi görevlerinizi açar.</p>
+  return `<section class="card stack" id="gorev-baglantisi"><h2>Görev bağlantısı</h2><p class="muted" style="margin:0">Görevleriniz kendi görev uygulamanızda da görünür; orada bitirdiğiniz görev burada tamamlanır. Anahtar yalnız kendi görevlerinizi açar.</p>
 ${yeni && k ? `<div class="flash"><strong>Anahtar hazır.</strong> Şimdi kopyalayın; bir daha gösterilmez.<input id="gorev-anahtari" readonly value="${esc(yeni)}" aria-label="Anahtar" style="margin-top:8px"><button class="ghost" data-copy="#gorev-anahtari" style="margin-top:8px">Kopyala</button></div>` : ''}
 ${k ? `<p style="margin:0">${k.last_used ? `Son kullanım: ${fmtDateTime(k.last_used)}` : 'Açık, henüz kullanılmadı.'}</p><form method="post" action="/hesabim/gorev-anahtari/sil">${f}<button class="danger">Bağlantıyı kapat</button></form>` : `<form method="post" action="/hesabim/gorev-anahtari">${f}<button class="ghost">Anahtar oluştur</button></form>`}</section>`;
 }
