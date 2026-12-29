@@ -561,7 +561,7 @@
 "Günün özeti: geciken ve bugünkü görevler, bekleyen onaylar, acil siteler (finans yetkisiyle gecikmiş faturalar)": "Daily summary: overdue and today's tasks, pending approvals, urgent sites (overdue invoices with finance scope)",
 "Müşteriler; ayrıntıda hizmetler, projeler, siteler, onaylar": "Clients; detail includes services, projects, sites, approvals",
 "Projeler; ayrıntıda görevler": "Projects; detail includes tasks",
-"Görevler (assignee_id, project_id ile süzülür)": "Tasks (filter by assignee_id, project_id)",
+"Görevler (assignee_id, project_id ile süzülür; ready: akışta sırası geldi mi)": "Tasks (filter by assignee_id, project_id; ready: whether its workflow stage is open)",
 "Görev ve notları": "Task and its notes",
 "Siteler ve sağlık durumu": "Sites and health",
 "Teklifler ve faturalar": "Quotes and invoices",
