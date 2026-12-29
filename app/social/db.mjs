@@ -148,6 +148,7 @@ export async function migrate() {
   await q(`CREATE TABLE IF NOT EXISTS task_history (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, task_id INT NOT NULL, task_title TEXT, user_id INT REFERENCES users(id) ON DELETE SET NULL, author TEXT,
     action TEXT NOT NULL, field TEXT, old_v TEXT, new_v TEXT, at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await q(`CREATE INDEX IF NOT EXISTS task_history_ws ON task_history(workspace_id, id DESC)`);
+  await q(`CREATE TABLE IF NOT EXISTS task_keys (user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, key_hash TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_used TIMESTAMPTZ)`); // görev bağlantısı: kişi başına bir anahtar
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS task_digest DATE`); // günlük görev özeti en son hangi gün gitti
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_size TEXT NOT NULL DEFAULT 'kompakt'`); // kompakt | normal | genis
 }

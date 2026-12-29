@@ -54,7 +54,7 @@ const dueLine = (t) => t.due_at ? `Son tarih: ${fmtDateTime(t.due_at)}` : '';
 const assigned = (ctx, t, ids) => tell(t, ids, ctx.user.id, `Yeni görev: ${t.title}`, `${ctx.user.name} size bir görev verdi`, [t.title, dueLine(t), t.priority !== 'normal' ? `Öncelik: ${PRIO[t.priority][0]}` : '', t.ref_label ? `Bağlı olduğu yer: ${t.ref_label}` : '', clip(t.notes, 500)]);
 const people = (t, role) => (t.people || []).filter(p => !role || p.role === role).map(p => p.id);
 
-async function setStatus(ctx, t, st, note) {
+export async function setStatus(ctx, t, st, note) {
   if (!Object.hasOwn(STATUS, String(st))) throw new HttpError(400, 'Durum geçersiz.');
   const wait = st === 'bekliyor' ? clip(nn(note), 200) ?? t.wait_note : null; if (st === t.status && wait === t.wait_note) return;
   await q(`UPDATE tasks SET status=$1, wait_note=$2, done_at=CASE WHEN $3 THEN NULL WHEN status=$1 THEN done_at ELSE now() END, done_by=CASE WHEN $3 THEN NULL ELSE $4::int END, updated_at=now() WHERE id=$5`, [st, wait, OPEN.includes(st), ctx.user.id, t.id]);
