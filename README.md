@@ -48,6 +48,8 @@ Bağımlılık: yalnızca `pg`. Node 22, PostgreSQL 16.
 | `/kanallar` | Tam yetkili kanallar: Instagram + Facebook, LinkedIn, TikTok (fotoğraf gönderisi), Pinterest (pano başına pin); süreli anahtarlar otomatik yenilenir |
 | `/analitik` | Etkileşim eğilimi, platform payı, gün × saat ısı haritası, en iyi gönderiler |
 
+Görev bağlantısı (0.17, `baglanti.mjs`): ekip üyesi Hesabım'dan kendi anahtarını oluşturur; TaskArvela `/api/gorev-baglantisi` üzerinden yalnız onun sorumlu olduğu görevleri okur ve bitti/açık yazar. Yalnız karma saklanır (`task_keys`); şifre değişince silinir.
+
 Arayüz (0.14, "Galeri"): menü yedi bölümdür (Bugün, Görevler, Takvim, Stüdyo, Onay, Sonuçlar, Marka; `nav.mjs`). Görünüm katmanı `galeri-css.mjs`, ortak parçalar (fotoğraf kartı, beş aşama, tek "sıradaki adım" düğmesi) `galeri.mjs`, yeni ekranlar `studio.mjs`. Tanıtım ve giriş fotoğrafları `app/social/assets/` (kaynak: `KAYNAK.txt`).
 
 Görevler (0.15): ekip içi iş takibi (`tasks-core.mjs` kurallar, `tasks-data.mjs` sorgular, `tasks-view.mjs` ekran, `tasks.mjs` rotalar ve e-postalar). Hesap sahibi hepsini, editör kendisine atanan/verdiği/izlediği görevi görür; onaylayıcı (müşteri) görmez. Görev, eklendiği sayfaya sunucuda çözülen adresle bağlanır. Hatırlatma ve gecikme bir kez, günlük özet 08.30'dan sonra günde bir kez gider (`startReminders`). Sayfa rehberi metinleri `guide-steps.mjs`; görünüm boyutu (Kompakt/Normal/Geniş) kişiye özeldir (`users.ui_size`).

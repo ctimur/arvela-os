@@ -101,7 +101,7 @@ ${env ? '<span class="muted">Sunucu ayarından</span>' : u.id === ctx.user.id ? 
       const wsId = home?.workspace_id || (await one(`INSERT INTO workspaces (name, status, plan) VALUES ('Arvela Digital','aktif','agency') RETURNING id`)).id;
       u = await one(`INSERT INTO users (workspace_id, email, name, role, pass_hash, platform_admin) VALUES ($1,$2,$3,'owner',$4,true) RETURNING id, workspace_id`, [wsId, email, name, hashPassword(b.password)]);
     }
-    await q('DELETE FROM sessions WHERE user_id=$1', [u.id]);
+    await q('DELETE FROM sessions WHERE user_id=$1', [u.id]); await q('DELETE FROM task_keys WHERE user_id=$1', [u.id]);
     await q(`INSERT INTO audit (workspace_id, user_id, action, detail) VALUES ($1,$2,'bridge.platform_admin',$3)`, [u.workspace_id, u.id, {}]);
     send(res, 200, JSON.stringify({ ok: true, workspace: u.workspace_id }), 'application/json');
   }, { open: true });

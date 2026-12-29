@@ -63,7 +63,7 @@ export function register() {
     if (!validPassword(ctx.body.password)) return send(res, 400, inviteForm(u, p.token, 'Şifre en az 10 karakter olmalı.'));
     if (ctx.body.password !== ctx.body.password2) return send(res, 400, inviteForm(u, p.token, 'İki şifre aynı değil.'));
     await q('UPDATE users SET pass_hash=$1, invite_hash=NULL, invite_expires=NULL WHERE id=$2', [hashPassword(ctx.body.password), u.id]);
-    await q('DELETE FROM sessions WHERE user_id=$1', [u.id]);
+    await q('DELETE FROM sessions WHERE user_id=$1', [u.id]); await q('DELETE FROM task_keys WHERE user_id=$1', [u.id]);
     await audit({ ws: { id: (await one('SELECT workspace_id FROM users WHERE id=$1', [u.id])).workspace_id }, user: { id: u.id } }, 'user.invite_accept', {});
     await startSession(res, u.id, '/');
   }, { open: true });
