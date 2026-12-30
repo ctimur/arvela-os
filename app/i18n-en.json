@@ -2017,5 +2017,21 @@
 "Google Takvim": "Google Calendar",
 "Nasıl çalışır?": "How it works",
 "Hesabınız bağlı": "Your account is connected",
-"Son eşitleme:": "Last sync:"
+"Son eşitleme:": "Last sync:",
+"Gelişmeler": "Updates",
+"Son gelişmeler": "Latest updates",
+"Henüz gelişme yazılmadı.": "No updates yet.",
+"Öncekileri göster": "Show earlier ones",
+"Gelişme ekle": "Add an update",
+"Ne yapıldı?": "What was done?",
+"Bağlantı (isteğe bağlı)": "Link (optional)",
+"Gelişmeyi ekle": "Add update",
+"GitHub deposu": "GitHub repository",
+"Depo": "Repository",
+"sahip/depo": "owner/repo",
+"Gelişmeyi kaldır": "Remove update",
+"Bu gelişme listeden kaldırılsın mı?": "Remove this update from the list?",
+"Proje gelişmesi değişti": "Project update changed",
+"Yayına giren her değişiklik 15 dakika içinde buraya bir satır olarak düşer. Deponun yalnız bir bölümü için sonuna # ve kelime ekleyin: sahip/depo#social": "Every change that goes live appears here as one line within 15 minutes. For only part of a repository, add # and a word at the end: owner/repo#social",
+"GitHub anahtarının bu depoyu okuma izni yok.": "The GitHub key has no permission to read this repository."
 }
