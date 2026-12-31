@@ -16,4 +16,4 @@ export function menuFor(who) {
   return SECTIONS.map(s => ({ ...s, tabs: s.tabs.filter(t => can(t[2], who)) })).filter(s => s.tabs.length).map(s => ({ ...s, href: s.tabs[0][0] }));
 }
 // Etkin sayfanın başlığı; menüde olmayan sayfalar (ekip, paket, entegrasyon…) Ayarlar altındadır
-export const sectionOf = (path) => SECTIONS.find(s => s.tabs.some(t => t[0] === path))?.k || 'ayar';
+export const sectionOf = (path) => path === '/ara' ? 'ara' : SECTIONS.find(s => s.tabs.some(t => t[0] === path))?.k || 'ayar';

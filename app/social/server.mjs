@@ -11,7 +11,7 @@ import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 import { pageTasks } from './tasks-data.mjs';
 
-export const VERSION = '0.17.0';
+export const VERSION = '0.18.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -94,8 +94,8 @@ export const server = http.createServer(async (req, res) => {
     for (const r of routes) {
       if (r.method !== req.method) continue; const m = url.pathname.match(r.re); if (!m) continue;
       if (!r.open && !ctx.user) return redirect(res, '/giris');
-      if (req.method === 'GET' && ctx.user && ctx.brand && guideKey(url.pathname)) ctx.flow = await flowFor(ctx).catch(e => { console.error('akış', e.message); return null; });
-      if (req.method === 'GET' && ctx.user && guideKey(url.pathname) && !/\/(panel|uyari)$/.test(url.pathname)) ctx.tasks = await pageTasks(ctx).catch(e => { console.error('görevler', e.message); return null; });
+      if (req.method === 'GET' && ctx.user && ctx.brand && guideKey(url.pathname) && !url.searchParams.has('parca')) ctx.flow = await flowFor(ctx).catch(e => { console.error('akış', e.message); return null; });
+      if (req.method === 'GET' && ctx.user && guideKey(url.pathname) && !/\/(panel|uyari)$/.test(url.pathname) && !url.searchParams.has('parca')) ctx.tasks = await pageTasks(ctx).catch(e => { console.error('görevler', e.message); return null; });
       return await r.fn(ctx, res, Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]])));
     }
     throw new HttpError(404, 'Sayfa bulunamadı.');
@@ -108,7 +108,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 // Rotaları yükle ve başlat
-const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs', './setup.mjs', './studio.mjs', './tasks.mjs', './baglanti.mjs'];
+const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs', './setup.mjs', './studio.mjs', './tasks.mjs', './baglanti.mjs', './pano.mjs'];
 export async function start() {
   await ensureDatabase(); await migrate();
   for (const m of mods) (await import(m)).register();

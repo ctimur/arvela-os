@@ -5,6 +5,7 @@ import { CLIENT_JS } from './client.mjs';
 import { LANDING_CSS } from './landing-css.mjs';
 import { GALERI_CSS } from './galeri-css.mjs';
 import { TASKS_CSS } from './tasks-css.mjs';
+import { PANO_CSS } from './pano-css.mjs';
 import { section as taskSection } from './tasks-view.mjs';
 import { GUIDES, FLOW, guideKey, flowNext } from './guide.mjs';
 import { STEPS } from './guide-steps.mjs';
@@ -18,6 +19,7 @@ export const opts = (map, sel) => Object.entries(map).map(([k, v]) => `<option v
 
 // İkonlar: Tabler Icons (outline), MIT, Copyright (c) 2020-2026 Paweł Kuna — https://tabler.io/icons
 const ICON = {
+  ara: '<path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/>',
   studyo: '<path d="M6 21l15 -15l-3 -3l-15 15l3 3"/><path d="M15 6l3 3"/><path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/>',
   gorev: '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2"/><path d="M9 14l2 2l4 -4"/>',
   onay: '<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/>',
@@ -326,7 +328,8 @@ ${GUIDE_CSS}
 ${SETUP_CSS}
 ${LANDING_CSS}
 ${GALERI_CSS}
-${TASKS_CSS}`;
+${TASKS_CSS}
+${PANO_CSS}`;
 
 // Stil ve betik adresi içerikle değişir: yeni sürümde tarayıcı eski dosyayı önbellekten kullanmaz
 const REV = createHash('sha1').update(CSS + CLIENT_JS).digest('hex').slice(0, 8);
@@ -355,10 +358,10 @@ export function layout(ctx, title, body, active = '') {
   const nb = nextBar(ctx); const ini = String(u.name || '?').trim().split(/\s+/).map(x => x[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR');
   return `${HEAD(title)}<body class="sz-${Object.hasOwn(SIZES, u.ui_size) ? u.ui_size : 'kompakt'}">
 <div class="app"${T ? ' data-tasks' : ''}><aside class="rail" id="side"><a class="rail-l" href="/" aria-label="Arvela Social, ana sayfa">${symbol('light', 46)}</a><a class="rail-h" href="/">${brandLine('light', 104)}</a>
-<nav aria-label="Ana menü" style="display:contents">${menu.map(m => item(m.k, m.href, { sonuc: 'analitik' }[m.k] || m.k, m.t, ...(m.k === 'gorev' ? (T?.geciken ? [T.geciken, 'geciken görev', ' red'] : [T?.bugun || 0, 'görev bugün bitmeli']) : [m.k === 'onay' ? wait : 0]))).join('')}</nav>
+<nav aria-label="Ana menü" style="display:contents"><a class="rail-n${sec === 'ara' ? ' on' : ''}" href="/ara" data-ara title="Ara (Ctrl + K)">${icon('ara')}<span>Ara</span></a>${menu.map(m => item(m.k, m.href, { sonuc: 'analitik' }[m.k] || m.k, m.t, ...(m.k === 'gorev' ? (T?.geciken ? [T.geciken, 'geciken görev', ' red'] : [T?.bugun || 0, 'görev bugün bitmeli']) : [m.k === 'onay' ? wait : 0]))).join('')}</nav>
 <div class="rail-f">${item('ayar', '/ayarlar', 'ayar', 'Ayarlar')}<a class="me-av" href="/hesabim" title="${esc(u.name)} · ${esc(ws?.name || '')}" aria-label="Hesabım: ${esc(u.name)}">${esc(ini)}</a><form method="post" action="/cikis">${csrf(ctx)}<button class="out">Çıkış</button></form></div></aside>
-<div class="main"><header class="top"><button class="menu-btn" data-menu aria-label="Menüyü aç" aria-controls="side" aria-expanded="false">${icon('menu')}</button><a class="lg" href="/">${brandLine('light', 92)}</a><div class="sw">${sw}</div><span class="grow"></span>${nb}
-${guideBtn(ctx)}${sizeMenu(ctx)}${task ? `<a class="btn ghost add-task" href="/gorev/yeni" data-panel data-task-new title="Görev ekle (Ctrl + G)" aria-label="Görev ekle">${icon('gorev')}<span>Görev ekle</span></a>` : ''}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Yeni gönderi</span></a>' : ''}</header><main class="wrap">${sw && brands.length > 1 ? `<div class="sw-m">${sw}</div>` : ''}${banner}${showTabs ? `<nav class="tabs" aria-label="${esc(menu.find(m => m.k === sec).t)} sayfaları">${tabs.map(([h, t]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>` : ''}${nb ? `<div class="nb-m">${nb}</div>` : ''}${guidePanel(ctx)}${body}${taskSection(ctx)}</main></div></div>${doneToast(ctx)}</body></html>`;
+<div class="main"><header class="top${sw ? ' has-b' : ''}"><button class="menu-btn" data-menu aria-label="Menüyü aç" aria-controls="side" aria-expanded="false">${icon('menu')}</button><a class="lg" href="/">${brandLine('light', 92)}</a><div class="sw">${sw}</div><span class="grow"></span>${nb}
+${guideBtn(ctx)}${sizeMenu(ctx)}${task ? `<a class="btn ghost add-task" href="/gorev/yeni" data-panel data-task-new title="Görev ekle (Ctrl + G)" aria-label="Görev ekle">${icon('gorev')}<span>Görev ekle</span></a>` : ''}${u.role !== 'approver' ? '<a class="btn gold add-post" href="/gonderi/yeni" aria-label="Yeni gönderi">+<span> Yeni gönderi</span></a>' : ''}</header><main class="wrap">${banner}${showTabs ? `<nav class="tabs" aria-label="${esc(menu.find(m => m.k === sec).t)} sayfaları">${tabs.map(([h, t]) => `<a href="${h}"${h === here ? ' class="on" aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>` : ''}${nb ? `<div class="nb-m">${nb}</div>` : ''}${guidePanel(ctx)}${body}${taskSection(ctx)}</main></div></div>${doneToast(ctx)}</body></html>`;
 }
 
 // ---------- Sayfa rehberi (0.9) ----------

@@ -15,14 +15,15 @@ import { avatar, KIND_NAME } from './channels.mjs';
 import { REPEATS, createNextRepeat } from './publisher.mjs';
 import { onStatus, onBulkApproval } from './notify.mjs';
 import { flowNext } from './guide.mjs';
-import { bars } from './viz.mjs';
+import { bars, emojiFor } from './viz.mjs';
+import { othersStrip, LATE } from './pano.mjs';
 import { pic, tile, phases, stateLabel, stateEmoji, phaseOf, PHASES, titleOf, nextStep, nextButton, safeBack, withDone, doneCode, greeting } from './galeri.mjs';
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const DOW = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 export const postFor = async (ctx, id) => { const p = await one('SELECT p.*, b.name brand FROM posts p JOIN brands b ON b.id=p.brand_id WHERE p.id=$1 AND p.workspace_id=$2', [int(id), ctx.ws.id]); if (!p) throw new HttpError(404, 'Gönderi bulunamadı.'); return p; };
 const plats = (p) => (p.platforms || []).map(k => `<span class="plat">${esc(PLATFORMS[k]?.name || k)}</span>`).join('');
-const thumb = (p) => p.media_ids?.length ? `<img src="/medya/${p.media_ids[0]}" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:12px" loading="lazy">` : '';
+const thumb = (p) => p.media_ids?.length ? `<img src="/medya/${p.media_ids[0]}" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:12px" loading="lazy">` : `<span class="idea" aria-hidden="true" style="width:60px;height:60px;border-radius:12px;--e:26px">${emojiFor(p.pillar || p.title, '💡')}</span>`;
 const needBrand = (ctx) => { if (!ctx.brand) throw new HttpError(400, 'Önce bir marka oluşturun.'); };
 export const monthCount = async (wsId) => (await one(`SELECT count(*)::int n FROM posts WHERE workspace_id=$1 AND created_at >= date_trunc('month', now()) AND status<>'iptal'`, [wsId])).n;
 
@@ -35,11 +36,12 @@ export function register() {
     const [next, waiting, urgent, st, pub, weeks] = await Promise.all([
       all(`SELECT * FROM posts WHERE brand_id=$1 AND status NOT IN ('iptal','paylasildi','fikir') AND scheduled_at > now() ORDER BY scheduled_at LIMIT 5`, [b]),
       all(`SELECT * FROM posts WHERE brand_id=$1 AND status='onay' ORDER BY (cardinality(media_ids)>0) DESC, scheduled_at NULLS LAST LIMIT 3`, [b]),
-      all(`SELECT * FROM posts WHERE brand_id=$1 AND (status='duzeltme' OR (status NOT IN ('iptal','paylasildi','fikir') AND scheduled_at < now())) ORDER BY scheduled_at NULLS LAST LIMIT 12`, [b]),
+      all(`SELECT * FROM posts p WHERE brand_id=$1 AND (status='duzeltme' OR (publish_error IS NOT NULL AND status NOT IN ('iptal','paylasildi','fikir')) OR (${LATE})) ORDER BY (publish_error IS NOT NULL) DESC, scheduled_at NULLS LAST LIMIT 12`, [b]),
       all(`SELECT status, count(*)::int n FROM posts WHERE brand_id=$1 AND status<>'iptal' AND (status<>'paylasildi' OR published_at > now() - interval '30 days') GROUP BY status`, [b]),
       one(`SELECT count(*) FILTER (WHERE status='paylasildi' AND published_at >= date_trunc('month', now()))::int pub, count(*) FILTER (WHERE status NOT IN ('iptal','paylasildi','fikir') AND scheduled_at >= now())::int planned FROM posts WHERE brand_id=$1`, [b]),
       all(`SELECT floor(extract(epoch FROM now() - t.published_at) / 604800)::int w, sum(${REACH})::float v FROM post_targets t JOIN posts p ON p.id=t.post_id WHERE p.brand_id=$1 AND t.status='paylasildi' AND t.metrics IS NOT NULL AND t.published_at > now() - interval '56 days' GROUP BY 1`, [b])]);
     const best = await one(`SELECT extract(hour FROM t.published_at AT TIME ZONE 'Europe/Istanbul')::int h, avg(${REACH}) v, count(*)::int n FROM post_targets t JOIN posts p ON p.id=t.post_id WHERE p.brand_id=$1 AND t.status='paylasildi' AND t.metrics IS NOT NULL AND t.published_at > now() - interval '90 days' GROUP BY 1 HAVING count(*) > 1 ORDER BY v DESC LIMIT 1`, [b]);
+    const [lost, others] = await Promise.all([ap ? [] : all(`SELECT name, handle FROM accounts WHERE brand_id=$1 AND status='yeniden' ORDER BY id`, [b]), othersStrip(ctx)]);
     const cnt = [0, 0, 0, 0, 0]; for (const r of st) cnt[phaseOf(r.status)] += r.n; const waitN = cnt[2];
     const wk = (i) => Number(weeks.find(x => x.w === i)?.v || 0); const num = (n) => Number(Math.round(n)).toLocaleString('tr-TR'); const diff = wk(1) ? Math.round((wk(0) - wk(1)) / wk(1) * 100) : null;
     const step = ctx.flow && !ap ? flowNext(ctx.flow, { admin: ctx.admin }) : null; const setupFirst = step && ctx.flow.setup && !ctx.flow.setup.ready;
@@ -51,11 +53,12 @@ export function register() {
     const bits = [youN ? `<b>${youN} gönderi</b> sizi bekliyor` : '', pub.planned ? `<b>${pub.planned} gönderi</b> sırada` : 'takviminiz boş'].filter(Boolean).join(', ');
     const late = (p) => p.status !== 'duzeltme'; const pal = ['#EBD9B4', '#E2BE7A', '#CFA35A', '#8F6A2A', '#141A22']; const to = ['/studyo', '/studyo', '/onaylar', '/takvim', '/analitik'];
     send(res, 200, layout(ctx, 'Bugün', `<div class="page-head"><div><h1>${greeting(h)} ${esc(ctx.user.name.split(' ')[0])} 👋</h1><p>${esc(ctx.brand.name)}: ${bits}.</p></div>${showFan && step && !step.done && !/durum=onay|onaylar/.test(step.href) ? `<a class="nb" href="${esc(step.href)}" title="${esc(step.text)}"><span aria-hidden="true">${step.e}</span><span>Sırada: ${esc(step.short || step.text)}</span></a>` : ''}</div>
+${lost.length ? `<div class="err row lost"><span><b>${esc(lost.map(a => a.name || a.handle).join(', '))}</b> hesabının bağlantısı koptu. Yeniden bağlanana kadar otomatik paylaşım yapılmaz.</span><a class="btn ghost sm" href="/kanallar">Yeniden bağla</a></div>` : ''}
 <div class="bento">${hero ? tile(hero, { cls: 'w2 h2', eager: true }) : `<a class="gb g-gold w2 h2" href="${ap ? '/takvim' : '/studyo'}"><b class="big">Önümüzdeki günler boş</b><p>${ap ? 'Yeni gönderi planlandığında burada görünür.' : 'Bir fikirle başlayın, metni ve görseli birlikte hazırlayalım.'}</p></a>`}
 ${ink}${weeks.length ? `<a class="gb" href="/analitik"><span>Son 7 günde</span><b class="big">${num(wk(0))}</b><p>kişiye ulaştınız${diff == null ? '' : `<br><span class="pill">${diff >= 0 ? '↑' : '↓'} önceki haftaya göre %${Math.abs(diff)}</span>`}</p></a>` : `<a class="gb" href="/takvim"><span>Bu ay</span><b class="big">${pub.pub}</b><p>gönderi yayınlandı</p></a>`}
 ${best ? `<a class="gb g-gold" href="/analitik"><span>En iyi saatiniz</span><b class="big">${String(best.h).padStart(2, '0')}.00</b><p>En çok kişiye bu saatte ulaşıyorsunuz.</p></a>` : `<a class="gb g-gold" href="${ap ? '/takvim' : '/studyo'}"><span>Fikir havuzu</span><b class="big">${cnt[0]}</b><p>${cnt[0] ? 'fikir hazırlanmayı bekliyor' : 'Aklınıza geleni yazın, biz hazırlayalım.'}</p></a>`}
 ${rest.length ? tile(rest[0]) : `<a class="gb" href="${ap ? '/takvim' : '/gonderi/yeni'}"><span>Sırada</span><b class="t">${hero ? 'Bir gönderi daha ekleyin' : 'İlk gönderinizi ekleyin'}</b><p>${ap ? '' : 'Düzenli paylaşım daha çok kişiye ulaşır.'}</p></a>`}</div>
-${todaySection(ctx)}${urgent.length && !ap ? `<section class="stack"><h2>Sizi bekleyenler</h2><div class="late">${urgent.map(p => `<div>${pic(p)}<div class="x"><a class="l" href="/gonderi/${p.id}" data-panel><b>${esc(titleOf(p))}</b></a>${late(p) ? `⏰ ${fmtDateTime(p.scheduled_at)} geçti` : '✏️ Düzeltme istendi'}<br>${late(p) && !ap && (p.status === 'onaylandi' || !ctx.lim.approvals) ? `<a class="go" href="/gonderi/${p.id}/paylas">Şimdi paylaş</a>` : `<a class="go" href="/gonderi/${p.id}" data-panel>${late(p) ? 'Yeni gün seç' : 'Düzelt'}</a>`}</div></div>`).join('')}</div></section>` : ''}
+${todaySection(ctx)}${urgent.length && !ap ? `<section class="stack"><h2>Sizi bekleyenler</h2><div class="late">${urgent.map(p => `<div>${pic(p)}<div class="x"><a class="l" href="/gonderi/${p.id}" data-panel><b>${esc(titleOf(p))}</b></a>${p.publish_error ? `<span class="fail">Paylaşılamadı: ${esc(String(p.publish_error).slice(0, 120))}</span>` : late(p) ? `⏰ ${fmtDateTime(p.scheduled_at)} geçti<br>` : '✏️ Düzeltme istendi<br>'}${p.publish_error && p.status === 'onaylandi' && p.publish_mode === 'otomatik' && !lost.length && ctx.lim.usable && new Date(p.scheduled_at) > Date.now() - 3 * 864e5 ? `<form method="post" action="/gonderi/${p.id}/yeniden">${f}<input type="hidden" name="back" value="/"><button class="go">Yeniden dene</button></form>` : late(p) && !ap && (p.status === 'onaylandi' || !ctx.lim.approvals) ? `<a class="go" href="/gonderi/${p.id}/paylas">Şimdi paylaş</a>` : `<a class="go" href="/gonderi/${p.id}" data-panel>${late(p) ? 'Yeni gün seç' : 'Düzelt'}</a>`}</div></div>`).join('')}</div></section>` : ''}${others}
 ${rest.length > 1 ? `<section class="stack"><h2>Sıradakiler</h2><div class="bento">${rest.slice(1, 5).map(p => tile(p)).join('')}</div></section>` : ''}
 <div class="${weeks.length ? 'g2' : 'stack'}"><section class="card stack"><h2>Gönderileriniz nerede?</h2><nav class="flowbar" aria-label="Aşamalar">${PHASES.map(([t, e], i) => `<a href="${ap && to[i] === '/studyo' ? '/gonderiler' : to[i]}" class="${i > 2 ? 'dk' : ''}" style="--c:${pal[i]}"><span aria-hidden="true">${e}</span><b>${cnt[i]}</b>${i === 4 ? 'Yayında' : t}</a>`).join('')}</nav><p class="muted" style="margin:0">Her gönderi bu beş aşamadan geçer. Yayındakiler son 30 günü gösterir.</p></section>
 ${weeks.length ? `<section class="card stack"><h2>Haftalık erişim</h2>${bars(Array.from({ length: 8 }, (_, i) => ({ label: i === 7 ? 'Şimdi' : `${7 - i} hf`, value: wk(7 - i) })), { h: 170, hi: 7 })}</section>` : ''}</div>`, '/'));
@@ -122,7 +125,7 @@ ${unscheduled.length ? `<section class="stack"><h2>Günü belli olmayanlar</h2><
 <form class="row" method="get" action="/gonderiler"><label>Durum<select name="durum" data-autosubmit><option value="">Tümü (iptal hariç)</option>${opts(LIST_ST, st)}</select></label></form></div>
 ${ctx.url.searchParams.get('sonuc') ? `<div class="flash">${esc(ctx.url.searchParams.get('sonuc'))}</div>` : ''}
 <form method="post" action="/gonderiler/toplu" class="stack" id="bulk">${csrf(ctx)}<input type="hidden" name="durum" value="${esc(st)}">${bulkOk && rows.length ? `<div class="bulk"><strong>Seçilenleri:</strong><select name="action" aria-label="Toplu işlem">${opts(BULK, st === 'onay' || !ctx.lim.approvals ? 'onayla' : 'onaya')}</select><button class="gold sm">Uygula</button><span class="muted" style="font-size:12.5px">Kutuları işaretleyin; uygun olmayanlar atlanır.</span></div>` : ''}
-<div class="tbl"><table><tr><th>${bulkOk && rows.length ? '<input type="checkbox" data-check-all="#bulk input[name=ids]" aria-label="Tümünü seç">' : ''}</th><th></th><th>Gönderi</th><th>Zaman</th><th>Platform</th><th>Durum</th></tr>${rows.map(p => `<tr><td style="width:28px">${bulkOk && !['paylasildi', 'iptal'].includes(p.status) ? `<input type="checkbox" name="ids" value="${p.id}" aria-label="Seç">` : ''}</td><td style="width:72px">${thumb(p)}</td><td><a href="/gonderi/${p.id}">${esc(p.title || (p.caption || 'Başlıksız').slice(0, 70))}</a>${p.pillar ? `<br><span class="muted">${esc(p.pillar)}</span>` : ''}</td>
+<div class="tbl plist"><table><tr><th>${bulkOk && rows.length ? '<input type="checkbox" data-check-all="#bulk input[name=ids]" aria-label="Tümünü seç">' : ''}</th><th></th><th>Gönderi</th><th>Zaman</th><th>Platform</th><th>Durum</th></tr>${rows.map(p => `<tr><td style="width:28px">${bulkOk && !['paylasildi', 'iptal'].includes(p.status) ? `<input type="checkbox" name="ids" value="${p.id}" aria-label="Seç">` : ''}</td><td style="width:72px">${thumb(p)}</td><td><a href="/gonderi/${p.id}">${esc(p.title || (p.caption || 'Başlıksız').slice(0, 70))}</a>${p.pillar ? `<br><span class="muted">${esc(p.pillar)}</span>` : ''}</td>
 <td>${p.scheduled_at ? fmtDateTime(p.scheduled_at) : '<span class="muted">Tarihsiz</span>'}</td><td>${plats(p)}</td><td>${badge(POST_ST[p.status], POST_TONE[p.status])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Gönderi yok.</td></tr>'}</table></div></form>`, '/gonderiler'));
   });
 
@@ -178,7 +181,7 @@ ${ctx.url.searchParams.get('sonuc') ? `<div class="flash">${esc(ctx.url.searchPa
 ${p.status === 'iptal' ? '' : phases(p)}
 ${lastRev ? `<div class="err"><strong>Düzeltme istendi</strong> · ${esc(lastRev.author || '')} · ${fmtDateTime(lastRev.created_at)}<br><span style="white-space:pre-wrap">${esc(lastRev.body)}</span></div>` : ''}
 ${canRevise ? `<details class="card more" id="duzelt"${(p.status === 'onay' && ctx.user.role === 'approver') || duzelt ? ' open' : ''}><summary>Düzeltme iste</summary><form class="stack" method="post" action="/gonderi/${p.id}/durum">${f}<input type="hidden" name="action" value="duzeltme"><label>Neyin değişmesini istiyorsunuz?<textarea name="comment" rows="2" maxlength="1000" required${duzelt ? ' autofocus' : ''} placeholder="Metin biraz uzun, fiyatı çıkaralım; görselde logo daha görünür olsun."></textarea></label><div><button class="ghost">Düzeltme iste</button></div></form></details>` : ''}
-<div class="ed"><div class="stack"><form class="card stack" method="post" action="/gonderi/${p.id}">${f}
+<div class="ed"><div class="stack"><form class="card stack" data-guard method="post" action="/gonderi/${p.id}">${f}
 <label id="metin">Metin <span class="count" id="cap-count"></span><textarea id="caption" name="caption" rows="10" maxlength="63206" data-count="#cap-count" data-max="${max}"${dis}>${esc(p.caption || '')}</textarea></label>
 ${edit && sigs.length ? `<div class="row" style="align-items:end"><label>İmza<select id="sig-pick">${sigs.map(g => `<option value="${esc(g.body)}">${esc(g.name)}${g.is_default ? ' (varsayılan)' : ''}</option>`).join('')}</select></label><button type="button" class="ghost" data-sig="#sig-pick" data-target="#caption">İmzayı ekle</button></div>` : ''}
 <label>Hashtag'ler<input id="hashtags" name="hashtags" maxlength="600" value="${esc(p.hashtags || '')}" placeholder="#marka #kampanya"${dis}></label>
@@ -242,7 +245,7 @@ ${notes.map(n => `<div style="border-top:1px solid #ECE6DA;padding-top:8px"><str
       try { if (await setStatus(ctx, p, action, '', false) === 'onay') onaya.push(p); ok++; } catch (e) { errs.push(`${p.title || 'Gönderi ' + p.id}: ${e.message}`); } }
     await onBulkApproval({ ...ctx.ws, lim: ctx.lim }, onaya, { actorId: ctx.user.id, actorName: ctx.user.name });
     const msg = `${ok} gönderi "${BULK[action]}" yapıldı.${errs.length ? ` ${errs.length} gönderi atlandı: ${errs.slice(0, 3).join(' · ')}${errs.length > 3 ? ' …' : ''}` : ''}`;
-    if (ctx.body.back === '/onaylar') return redirect(res, `/onaylar?${new URLSearchParams({ sonuc: msg })}`);
+    if (['/onaylar', '/onaylar?marka=hepsi'].includes(ctx.body.back)) return redirect(res, `/onaylar?${new URLSearchParams({ ...(ctx.body.back === '/onaylar' ? {} : { marka: 'hepsi' }), sonuc: msg })}`);
     redirect(res, `/gonderiler?${new URLSearchParams({ ...(ctx.body.durum ? { durum: ctx.body.durum } : {}), sonuc: msg })}`);
   });
   registerRest();
@@ -276,7 +279,7 @@ function registerRest() {
     need(ctx, 'owner', 'editor'); needUsable(ctx); const p = await postFor(ctx, pr.id);
     if (p.status === 'paylasildi') throw new HttpError(400, 'Gönderi zaten paylaşıldı.');
     await q(`UPDATE post_targets SET attempts=0, next_try=NULL, error=NULL, status='bekliyor' WHERE post_id=$1 AND status='hata'`, [p.id]);
-    await q('UPDATE posts SET publish_error=NULL WHERE id=$1', [p.id]); await audit(ctx, 'post.retry', { id: p.id }); redirect(res, `/gonderi/${p.id}`);
+    await q('UPDATE posts SET publish_error=NULL WHERE id=$1', [p.id]); await audit(ctx, 'post.retry', { id: p.id }); redirect(res, ctx.body.back === '/' ? withDone('/', 'yeniden') : `/gonderi/${p.id}`);
   });
   route('POST', '/gonderi/:id/cogalt', async (ctx, res, pr) => {
     need(ctx, 'owner', 'editor'); needUsable(ctx); const p = await postFor(ctx, pr.id);
