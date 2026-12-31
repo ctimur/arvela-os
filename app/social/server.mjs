@@ -12,7 +12,7 @@ import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 import { pageTasks } from './tasks-data.mjs';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.20.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -116,7 +116,7 @@ export const server = http.createServer(async (req, res) => {
 });
 
 // Rotaları yükle ve başlat
-const mods = ['./auth.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs', './setup.mjs', './studio.mjs', './tasks.mjs', './baglanti.mjs', './pano.mjs'];
+const mods = ['./auth.mjs', './iki-adim.mjs', './brands.mjs', './posts.mjs', './media.mjs', './team.mjs', './billing.mjs', './admin.mjs', './ai.mjs', './approve.mjs', './notify.mjs', './report.mjs', './landing.mjs', './channels.mjs', './analytics.mjs', './automation.mjs', './legal.mjs', './agency.mjs', './connect.mjs', './catalog.mjs', './setup.mjs', './studio.mjs', './tasks.mjs', './baglanti.mjs', './pano.mjs'];
 export async function start() {
   await ensureDatabase(); await migrate();
   for (const m of mods) (await import(m)).register();

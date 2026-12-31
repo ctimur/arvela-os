@@ -24,7 +24,7 @@ const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz'
 const DOW = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 export const postFor = async (ctx, id) => { const p = await one('SELECT p.*, b.name brand FROM posts p JOIN brands b ON b.id=p.brand_id WHERE p.id=$1 AND p.workspace_id=$2', [int(id), ctx.ws.id]); if (!p) throw new HttpError(404, 'Gönderi bulunamadı.'); return p; };
 const plats = (p) => (p.platforms || []).map(k => `<span class="plat">${esc(PLATFORMS[k]?.name || k)}</span>`).join('');
-const thumb = (p) => p.media_ids?.length ? `<img src="/medya/${p.media_ids[0]}" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:12px" loading="lazy">` : `<span class="idea" aria-hidden="true" style="width:60px;height:60px;border-radius:12px;--e:26px">${emojiFor(p.pillar || p.title, '💡')}</span>`;
+const thumb = (p) => p.media_ids?.length ? `<img src="/medya/${p.media_ids[0]}?k=1" alt="" style="width:60px;height:60px;object-fit:cover;border-radius:12px" loading="lazy">` : `<span class="idea" aria-hidden="true" style="width:60px;height:60px;border-radius:12px;--e:26px">${emojiFor(p.pillar || p.title, '💡')}</span>`;
 const needBrand = (ctx) => { if (!ctx.brand) throw new HttpError(400, 'Önce bir marka oluşturun.'); };
 export const monthCount = async (wsId) => (await one(`SELECT count(*)::int n FROM posts WHERE workspace_id=$1 AND created_at >= date_trunc('month', now()) AND status<>'iptal'`, [wsId])).n;
 
@@ -311,7 +311,7 @@ function registerRest() {
     need(ctx, 'owner', 'editor'); const p = await postFor(ctx, pr.id);
     const rows = await all(`SELECT id FROM media WHERE workspace_id=$1 AND brand_id=$2 AND kind<>'logo' ORDER BY id DESC LIMIT 120`, [ctx.ws.id, p.brand_id]);
     send(res, 200, layout(ctx, 'Görsel seç', `<div class="page-head"><div><p class="muted" style="margin:0"><a href="/gonderi/${p.id}">Gönderiye dön</a></p><h1>Kütüphaneden görsel seç</h1></div></div>
-<form class="stack" method="post" action="/gonderi/${p.id}/kutuphane">${csrf(ctx)}<div class="media-grid">${rows.map(m => `<figure><label style="display:block;cursor:pointer"><img src="/medya/${m.id}" alt="" loading="lazy"><figcaption><span><input type="checkbox" name="media" value="${m.id}"${p.media_ids?.includes(m.id) ? ' checked disabled' : ''}> Seç</span></figcaption></label></figure>`).join('') || '<p class="muted">Kütüphane boş.</p>'}</div>
+<form class="stack" method="post" action="/gonderi/${p.id}/kutuphane">${csrf(ctx)}<div class="media-grid">${rows.map(m => `<figure><label style="display:block;cursor:pointer"><img src="/medya/${m.id}?k=1" alt="" loading="lazy"><figcaption><span><input type="checkbox" name="media" value="${m.id}"${p.media_ids?.includes(m.id) ? ' checked disabled' : ''}> Seç</span></figcaption></label></figure>`).join('') || '<p class="muted">Kütüphane boş.</p>'}</div>
 <div><button class="gold">Seçilenleri ekle</button></div></form>`, '/takvim'));
   });
   route('POST', '/gonderi/:id/kutuphane', async (ctx, res, pr) => {

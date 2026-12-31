@@ -12,7 +12,7 @@ export const stateLabel = { fikir: 'Fikir', taslak: 'Hazırlanıyor', duzeltme: 
 export const stateEmoji = (st) => st === 'duzeltme' ? '✏️' : st === 'iptal' ? '🚫' : PHASES[phaseOf(st)][1];
 export const titleOf = (p, n = 60) => String(p.title || p.caption || 'Başlıksız').trim().slice(0, n);
 
-export const pic = (p, { src = (id) => `/medya/${id}`, eager = false, cls = 'ph' } = {}) => p.media_ids?.length
+export const pic = (p, { eager = false, src = (id) => `/medya/${id}${eager ? '' : '?k=1'}`, cls = 'ph' } = {}) => p.media_ids?.length
   ? `<img class="${cls}" src="${src(p.media_ids[0])}" alt="" draggable="false"${eager ? '' : ' loading="lazy"'} decoding="async">`
   : `<span class="${cls} idea" aria-hidden="true">${emojiFor(p.pillar || p.title, '💡')}</span>`;
 // Fotoğraf kutusu: tıklayınca gönderi yandan açılır (betik yoksa gönderi sayfası açılır)

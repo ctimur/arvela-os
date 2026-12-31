@@ -5,6 +5,7 @@ import { layout, csrf, opts, badge } from './ui.mjs';
 import { esc, nn, int, clip, HttpError, token, sha, validEmail, hashPassword, fmtDate } from './lib.mjs';
 import { ROLES } from './plans.mjs';
 import { sendMail, mailHtml } from './notify.mjs';
+import { resetTwo, canResetTwo } from './iki-adim.mjs';
 
 const ROLE_HELP = { owner: 'Her şey: marka, ekip, paket', editor: 'Gönderi ve marka hazırlar, onaya gönderir', approver: 'Gönderileri okur, onaylar ya da düzeltme ister' };
 const shown = new Map(); // davet bağlantısı yalnız bir kez gösterilir (adres çubuğuna yazılmaz)
@@ -20,7 +21,7 @@ ${fresh ? `<section class="card"><h2>Davet bağlantısı hazır</h2><p class="mu
 <div class="tbl"><table><tr><th>Ad</th><th>E-posta</th><th>Rol</th><th>Durum</th><th></th></tr>${rows.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
 <td>${u.id === ctx.user.id ? esc(ROLES[u.role]) : `<form class="row" method="post" action="/ekip/${u.id}/rol">${f}<select name="role" data-autosubmit aria-label="Rol">${opts(ROLES, u.role)}</select></form>`}</td>
 <td>${!u.active ? badge('Kapalı') : u.invite_hash ? badge('Davet bekliyor', 'warn') : `<span class="muted">Son giriş ${fmtDate(u.last_login)}</span>`}</td>
-<td>${u.id === ctx.user.id ? '<span class="muted">Siz</span>' : `<form method="post" action="/ekip/${u.id}/erisim">${f}<button class="ghost">${u.active ? 'Erişimi kapat' : 'Erişimi aç'}</button></form>`}</td></tr>`).join('')}</table></div>
+<td>${u.id === ctx.user.id ? '<span class="muted">Siz</span>' : `<form method="post" action="/ekip/${u.id}/erisim">${f}<button class="ghost">${u.active ? 'Erişimi kapat' : 'Erişimi aç'}</button></form>${canResetTwo(ctx, u) ? `<form method="post" action="/ekip/${u.id}/iki-adim" style="margin-top:6px">${f}<button class="ghost" data-confirm="${esc(u.name)} yalnız şifresiyle girebilecek. Telefonunu kaybettiyse sıfırlayın; sonra yeniden kurabilir.">İki adımlı girişi sıfırla</button></form>` : ''}`}</td></tr>`).join('')}</table></div>
 ${active < ctx.lim.users ? `<form class="card row" method="post" action="/ekip">${f}<label>Ad soyad<input name="name" required maxlength="80"></label><label>E-posta<input type="email" name="email" required></label>
 <label>Rol<select name="role">${opts({ editor: ROLES.editor, approver: ROLES.approver, owner: ROLES.owner }, 'editor')}</select></label><button class="gold">Davet bağlantısı oluştur</button></form>
 <p class="muted">${Object.entries(ROLE_HELP).map(([k, v]) => `<strong>${ROLES[k]}:</strong> ${v}`).join(' · ')}</p>` : `<div class="note">Paketinizdeki kullanıcı sınırına ulaştınız. <a href="/paket">Paketi yükseltin</a>.</div>`}`, '/ekip'));
@@ -42,6 +43,9 @@ ${active < ctx.lim.users ? `<form class="card row" method="post" action="/ekip">
     need(ctx, 'owner'); const u = await one('SELECT id FROM users WHERE id=$1 AND workspace_id=$2', [int(p.id), ctx.ws.id]);
     if (!u || u.id === ctx.user.id || !ROLES[ctx.body.role]) throw new HttpError(400, 'Rol değiştirilemedi.');
     await q('UPDATE users SET role=$1 WHERE id=$2', [ctx.body.role, u.id]); await audit(ctx, 'user.role', { id: u.id, role: ctx.body.role }); redirect(res, '/ekip');
+  });
+  route('POST', '/ekip/:id/iki-adim', async (ctx, res, p) => {
+    need(ctx, 'owner'); await resetTwo(ctx, await one('SELECT * FROM users WHERE id=$1 AND workspace_id=$2', [int(p.id), ctx.ws.id])); redirect(res, '/ekip');
   });
   route('POST', '/ekip/:id/erisim', async (ctx, res, p) => {
     need(ctx, 'owner'); const u = await one('SELECT id, active FROM users WHERE id=$1 AND workspace_id=$2', [int(p.id), ctx.ws.id]);

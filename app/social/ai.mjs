@@ -2,7 +2,7 @@
 // KVKK: ilk kullanımdan önce hesap sahibinin açık rızası alınır (yurt dışına aktarım: Anthropic, ABD). E-posta ve telefon numaraları gönderilmeden maskelenir.
 import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { requireSetup } from './setup.mjs';
-import { one, all, q } from './db.mjs';
+import { one, all, q, withTx } from './db.mjs';
 import { layout, csrf, badge } from './ui.mjs';
 import { esc, nn, int, clip, HttpError, fmtDateTime, fromLocalInput, imageType } from './lib.mjs';
 import { productTags } from './scrape.mjs';
@@ -102,7 +102,7 @@ async function guard(ctx, kind) {
     if (u.img >= ctx.lim.aiImagesPerMonth) throw new HttpError(402, `Bu ayki görsel hakkınız doldu (${ctx.lim.aiImagesPerMonth}).`);
   } else if (u.text >= ctx.lim.aiPerMonth) throw new HttpError(402, `Bu ayki yapay zekâ hakkınız doldu (${ctx.lim.aiPerMonth}).`);
 }
-const finish = (id, status, out, err, tok = {}) => q(`UPDATE ai_jobs SET status=$1, output=$2, error=$3, in_tokens=$4, out_tokens=$5, model=COALESCE($6, model), done_at=now() WHERE id=$7`,
+const finish = (id, status, out, err, tok = {}, run = q) => run(`UPDATE ai_jobs SET status=$1, output=$2, error=$3, in_tokens=$4, out_tokens=$5, model=COALESCE($6, model), done_at=now() WHERE id=$7`,
   [status, out == null ? null : JSON.stringify(out), err, tok.in || null, tok.out || null, tok.model || null, id]);
 
 // ---------- Arka plan işleri ----------
@@ -116,15 +116,15 @@ export async function runPlan(jobId) {
     const best = accounts.map(a => /(\d{2}:\d{2})/.exec(a.best_times || '')?.[1]).find(Boolean) || '19:00';
     const items = normalizePlan(j.gonderiler, { month: inp.month, platforms: inp.platforms, pillars: brand.pillars || [], defaultTime: best });
     if (!items.length) throw new Error('Plan oluşturulamadı; tekrar deneyin.');
-    const ids = [];
+    await withTx(async (tq) => { const ids = []; // gönderiler ve işin bitişi birlikte yazılır: kesinti yarım ya da çift plan bırakmaz
     for (const it of items.slice(0, inp.count)) {
       const accIds = accounts.filter(a => it.platforms.includes(a.platform)).map(a => a.id); const auto = accounts.some(a => accIds.includes(a.id) && a.kind && a.status === 'bagli');
-      const p = await one(`INSERT INTO posts (workspace_id, brand_id, platforms, scheduled_at, status, title, caption, hashtags, first_comment, visual_brief, pillar, template, template_data, ai, created_by, account_ids, publish_mode)
+      const p = (await tq(`INSERT INTO posts (workspace_id, brand_id, platforms, scheduled_at, status, title, caption, hashtags, first_comment, visual_brief, pillar, template, template_data, ai, created_by, account_ids, publish_mode)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true,$14,$15,$16) RETURNING id`, [job.workspace_id, job.brand_id, it.platforms, fromLocalInput(`${it.day}T${it.time}`), inp.as === 'fikir' ? 'fikir' : 'taslak',
-        it.title, it.caption, it.hashtags, it.first_comment, it.visual_brief, it.pillar, it.template, JSON.stringify(it.template_data), job.created_by, accIds, auto ? 'otomatik' : 'elle']);
+        it.title, it.caption, it.hashtags, it.first_comment, it.visual_brief, it.pillar, it.template, JSON.stringify(it.template_data), job.created_by, accIds, auto ? 'otomatik' : 'elle'])).rows[0];
       ids.push(p.id);
     }
-    await finish(jobId, 'bitti', { posts: ids }, null, r);
+    await finish(jobId, 'bitti', { posts: ids }, null, r, tq); });
   } catch (e) { await finish(jobId, 'hata', null, String(e.message || e).slice(0, 300)); }
 }
 
@@ -193,7 +193,7 @@ async function refPicker(ctx, p) {
   const rows = await all(`SELECT id FROM media WHERE workspace_id=$1 AND brand_id=$2 AND kind='upload' AND mime IN ('image/png','image/jpeg','image/webp') ORDER BY (id = ANY($3::int[])) DESC, id DESC LIMIT 24`, [ctx.ws.id, p.brand_id, p.media_ids || []]);
   const b = await one('SELECT logo_id FROM brands WHERE id=$1 AND workspace_id=$2', [p.brand_id, ctx.ws.id]);
   const on = new Set(rows.filter(m => (p.media_ids || []).includes(m.id)).slice(0, MAX_LIB_REFS).map(m => m.id));
-  const grid = rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;max-height:260px;overflow:auto">${rows.map(m => `<label style="position:relative;display:block;cursor:pointer"><img src="/medya/${m.id}" alt="Kütüphane görseli ${m.id}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block"><input type="checkbox" name="ref" value="${m.id}"${on.has(m.id) ? ' checked' : ''} style="position:absolute;top:4px;left:4px;width:18px;height:18px"></label>`).join('')}</div>`
+  const grid = rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;max-height:260px;overflow:auto">${rows.map(m => `<label style="position:relative;display:block;cursor:pointer"><img src="/medya/${m.id}?k=1" alt="Kütüphane görseli ${m.id}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block"><input type="checkbox" name="ref" value="${m.id}"${on.has(m.id) ? ' checked' : ''} style="position:absolute;top:4px;left:4px;width:18px;height:18px"></label>`).join('')}</div>`
     : `<p class="muted" style="margin:0">Kütüphanede ürün fotoğrafı yok. <a href="/medya">Kütüphaneye yükleyin</a>; seçtikleriniz görsele aynen girer.</p>`;
   return `<fieldset style="border:0;padding:0;margin:0"><legend style="font-size:13px;font-weight:600;margin-bottom:6px">📦 Referans görseller (en çok ${MAX_LIB_REFS})</legend>${grid}
 <p class="muted" style="margin:6px 0 0;font-size:12px">Seçtiğiniz kütüphane fotoğrafları yapay zekâya gönderilir; görselde yalnız bu ürünler ve istemdeki katalog ürünleri kullanılır, yeni ürün uydurulmaz.</p>${b?.logo_id ? `<label class="chk" style="margin-top:6px"><input type="checkbox" name="logo" value="1"> Marka logosunu da kullan</label>` : ''}</fieldset>`;

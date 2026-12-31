@@ -3,12 +3,13 @@ import { route, send, redirect, startSession, endSession, audit } from './server
 import { one, q, withTx } from './db.mjs';
 import { authPage } from './ui.mjs';
 import { esc, nn, clip, hashPassword, checkPassword, validPassword, validEmail, clientIp, sha, token } from './lib.mjs';
+import { signIn } from './iki-adim.mjs';
 import { TRIAL_DAYS } from './plans.mjs';
 import { sendMail, mailHtml } from './notify.mjs';
 
 const hits = new Map();
-const failCount = (k) => { const now = Date.now(); const l = (hits.get(k) || []).filter(t => now - t < 15 * 60e3); hits.set(k, l); return l.length; };
-const failHit = (k) => { failCount(k); hits.get(k).push(Date.now()); };
+export const failCount = (k) => { const now = Date.now(); const l = (hits.get(k) || []).filter(t => now - t < 15 * 60e3); hits.set(k, l); return l.length; };
+export const failHit = (k) => { failCount(k); hits.get(k).push(Date.now()); };
 
 const loginForm = (msg = '', email = '') => authPage('Giriş', `<h1>Giriş</h1>${msg}
 <form class="stack" method="post" action="/giris"><label>E-posta<input type="email" name="email" required autocomplete="username" value="${esc(email)}"></label>
@@ -30,7 +31,7 @@ export function register() {
     if (failCount('ip:' + ip) >= 20 || failCount('em:' + em) >= 8) return send(res, 429, loginForm('<div class="err">Çok fazla deneme. 15 dakika sonra tekrar deneyin.</div>', em));
     const u = await one('SELECT id, pass_hash FROM users WHERE lower(email)=$1 AND active', [em]);
     if (!u || !checkPassword(ctx.body.password || '', u.pass_hash)) { failHit('ip:' + ip); failHit('em:' + em); return send(res, 401, loginForm('<div class="err">E-posta ya da şifre hatalı.</div>', em)); }
-    await startSession(res, u.id, '/');
+    await signIn(res, u.id);
   }, { open: true });
   route('POST', '/cikis', async (ctx, res) => endSession(ctx, res));
 
@@ -67,7 +68,7 @@ export function register() {
     await q('UPDATE users SET pass_hash=$1, invite_hash=NULL, invite_expires=NULL WHERE id=$2', [hashPassword(ctx.body.password), u.id]);
     await q('DELETE FROM sessions WHERE user_id=$1', [u.id]); await q('DELETE FROM task_keys WHERE user_id=$1', [u.id]);
     await audit({ ws: { id: (await one('SELECT workspace_id FROM users WHERE id=$1', [u.id])).workspace_id }, user: { id: u.id } }, 'user.invite_accept', {});
-    await startSession(res, u.id, '/');
+    await signIn(res, u.id);
   }, { open: true });
 
   // Şifre sıfırlama (0.19): tek kullanımlık, 1 saat geçerli bağlantı; yalnız karması saklanır. Yanıt hesabın var olup olmadığını söylemez.
@@ -96,7 +97,7 @@ export function register() {
     if (ctx.body.password !== ctx.body.password2) return send(res, 400, resetForm(u, p.token, 'İki şifre aynı değil.'));
     const done = await one('UPDATE users SET pass_hash=$1, reset_hash=NULL, reset_expires=NULL, invite_hash=NULL, invite_expires=NULL WHERE id=$2 AND reset_hash=$3 RETURNING id', [hashPassword(ctx.body.password), u.id, sha(p.token)]); if (!done) return send(res, 404, stale());
     await q('DELETE FROM sessions WHERE user_id=$1', [u.id]); await q('DELETE FROM task_keys WHERE user_id=$1', [u.id]); hits.delete('em:' + u.email.toLowerCase()); // tüm cihazlardan çıkış
-    await audit({ ws: { id: u.workspace_id }, user: { id: u.id } }, 'user.reset', {}); await startSession(res, u.id, '/');
+    await audit({ ws: { id: u.workspace_id }, user: { id: u.id } }, 'user.reset', {}); await signIn(res, u.id);
   }, { open: true });
 
   route('GET', '/gizlilik', async (ctx, res) => send(res, 200, authPage('Aydınlatma metni', `<h1>Aydınlatma metni</h1>
