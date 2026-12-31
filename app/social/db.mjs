@@ -24,6 +24,12 @@ export async function ensureDatabase() {
   if (typeof pool.on === 'function') pool.on('connect', (c) => { c.query(`SET timezone TO 'Europe/Istanbul'`).catch(() => {}); });
 }
 
+// Yarım kalan iş bir kez sürdürülür (resume.mjs); yeniden kesilen ya da eski olan "hata" olur
+async function keepOnce(table, ok) {
+  await q(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS tries INT NOT NULL DEFAULT 0`);
+  await q(`UPDATE ${table} SET status='hata', error='Sunucu yeniden başladı; lütfen tekrar deneyin.', done_at=now() WHERE status='calisiyor' AND NOT (tries = 0 AND ${ok})`);
+  await q(`UPDATE ${table} SET tries = tries + 1 WHERE status='calisiyor'`);
+}
 export async function migrate() {
   // Ay başı ve gün hesapları İstanbul saatine göre (yeni bağlantılarda geçerli)
   await q(`DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET timezone TO %L', current_database(), 'Europe/Istanbul'); END $$`);
@@ -65,7 +71,7 @@ export async function migrate() {
   await q(`ALTER TABLE media ADD COLUMN IF NOT EXISTS qc JSONB`); // 0.13: yapay zekâ görselinin kalite kontrolü (puan, sorunlar)
   await q(`CREATE TABLE IF NOT EXISTS approval_links (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
     token_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL, email TEXT, created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), revoked_at TIMESTAMPTZ, last_used_at TIMESTAMPTZ)`);
-  await q(`UPDATE ai_jobs SET status='hata', error='Sunucu yeniden başladı; lütfen tekrar deneyin.', done_at=now() WHERE status='calisiyor'`); // işler süreç içinde koşar; yeniden başlamada yarım kalanlar kapanır
+  await keepOnce('ai_jobs', `kind IN ('plan','gorsel') AND created_at > now() - interval '3 hours'`); // metin önerisi isteğin içinde beklenir, sonradan sürdürülmez
   // Faz 3 (0.33): insan editör kontrolü (SAAS-06), aylık rapor e-postası
   await q(`ALTER TABLE posts ADD COLUMN IF NOT EXISTS editor_status TEXT CHECK (editor_status IN ('bekliyor','kontrol_edildi'))`);
   await q(`ALTER TABLE posts ADD COLUMN IF NOT EXISTS editor_checked_at TIMESTAMPTZ`);
@@ -105,7 +111,7 @@ export async function migrate() {
     created_by INT REFERENCES users(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ)`);
   await q(`CREATE INDEX IF NOT EXISTS agent_runs_agent ON agent_runs(workspace_id, agent, created_at)`);
   await q(`CREATE INDEX IF NOT EXISTS agent_runs_brand ON agent_runs(brand_id, created_at)`);
-  await q(`UPDATE agent_runs SET status='hata', error='Sunucu yeniden başladı; lütfen tekrar deneyin.', done_at=now() WHERE status='calisiyor'`);
+  await keepOnce('agent_runs', `created_at > now() - interval '3 hours'`);
   await q(`CREATE TABLE IF NOT EXISTS agency_docs (id SERIAL PRIMARY KEY, workspace_id INT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE, brand_id INT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
     kind TEXT NOT NULL, version INT NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'onay' CHECK (status IN ('taslak','onay','onaylandi','duzeltme','arsiv')), title TEXT, body JSONB NOT NULL DEFAULT '{}',
     agent TEXT, run_id INT, note TEXT, decided_by INT REFERENCES users(id) ON DELETE SET NULL, decided_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
@@ -150,5 +156,11 @@ export async function migrate() {
   await q(`CREATE INDEX IF NOT EXISTS task_history_ws ON task_history(workspace_id, id DESC)`);
   await q(`CREATE TABLE IF NOT EXISTS task_keys (user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, key_hash TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_used TIMESTAMPTZ)`); // görev bağlantısı: kişi başına bir anahtar
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS task_digest DATE`); // günlük görev özeti en son hangi gün gitti
+  // 0.19: şifre sıfırlama, ölçüm geçmişi, kopan hesap uyarısı
+  await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_hash TEXT`); await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_expires TIMESTAMPTZ`);
+  await q(`CREATE INDEX IF NOT EXISTS users_reset ON users(reset_hash) WHERE reset_hash IS NOT NULL`);
+  await q(`CREATE TABLE IF NOT EXISTS metric_log (target_id INT NOT NULL REFERENCES post_targets(id) ON DELETE CASCADE, day DATE NOT NULL, metrics JSONB NOT NULL, PRIMARY KEY (target_id, day))`);
+  await q(`CREATE TABLE IF NOT EXISTS follower_log (account_id INT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day DATE NOT NULL, followers INT NOT NULL, PRIMARY KEY (account_id, day))`);
+  await q(`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS warned_at TIMESTAMPTZ`);
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_size TEXT NOT NULL DEFAULT 'kompakt'`); // kompakt | normal | genis
 }

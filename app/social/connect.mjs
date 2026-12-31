@@ -10,6 +10,7 @@ import { FORMATS } from './plans.mjs';
 import { sealJson, openJson, vaultReady } from './vault.mjs';
 import { saveImage } from './media.mjs';
 import { postIdFromName } from './agents-core.mjs';
+import { mediaChanged, byUser } from './approval.mjs';
 
 const BASE = () => (process.env.SOCIAL_URL || 'https://social.arveladigital.com').replace(/\/$/, '');
 export const PROV = {
@@ -141,7 +142,7 @@ ${card('google', 'Drive klasöründen görselleri medyaya ya da (P123-1.png gibi
     const url = job.urls?.[0]; if (!url) throw new HttpError(502, 'Canva dışa aktarım adresi vermedi.');
     const buf = await http(url, { raw: true, timeout: 120_000 }, 'Canva indirme');
     const m = await saveImage(ctx, buf, `P${p.id}-canva.png`, 'upload', p.brand_id);
-    await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, p.id]); await audit(ctx, 'canva.export', { post: p.id });
+    await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, p.id]); await mediaChanged(p.id, byUser(ctx)); await audit(ctx, 'canva.export', { post: p.id });
     redirect(res, `/gonderi/${p.id}`);
   });
 
@@ -155,7 +156,7 @@ ${card('google', 'Drive klasöründen görselleri medyaya ya da (P123-1.png gibi
       const pid = postIdFromName(file.name); const post = pid ? await one('SELECT id, caption FROM posts WHERE id=$1 AND brand_id=$2', [pid, ctx.brand.id]) : null;
       const buf = await d.call(`/files/${encodeURIComponent(file.id)}?alt=media&supportsAllDrives=true`, { raw: true, timeout: 120_000 }).catch(() => null); if (!buf || !Buffer.isBuffer(buf)) { skipped++; continue; }
       if (file.mimeType === 'text/plain') { if (post && !String(post.caption || '').trim()) { await q('UPDATE posts SET caption=$1, updated_at=now() WHERE id=$2', [buf.toString('utf8').slice(0, 5000), post.id]); attached++; } else skipped++; continue; }
-      try { const m = await saveImage(ctx, buf, file.name, 'upload', ctx.brand.id); if (post) { await q('UPDATE posts SET media_ids = array_append(media_ids, $1::int), updated_at=now() WHERE id=$2', [m.id, post.id]); attached++; } else library++; } catch { skipped++; }
+      try { const m = await saveImage(ctx, buf, file.name, 'upload', ctx.brand.id); if (post) { await q('UPDATE posts SET media_ids = array_append(media_ids, $1::int), updated_at=now() WHERE id=$2', [m.id, post.id]); await mediaChanged(post.id, byUser(ctx)); attached++; } else library++; } catch { skipped++; }
     }
     await audit(ctx, 'drive.import', { attached, library, skipped });
     redirect(res, `/baglantilar?ok=${encodeURIComponent(`Drive: ${attached} dosya gönderilere eklendi, ${library} dosya medya kütüphanesine alındı${skipped ? `, ${skipped} dosya atlandı` : ''}.`)}`);

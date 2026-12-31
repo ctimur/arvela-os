@@ -2,6 +2,7 @@
 // Çalıştırma: node social/server.mjs (PORT, SOCIAL_DATABASE_URL). Bağımlılık yalnız "pg".
 import http from 'node:http';
 import fs from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { HttpError, token, safeEqual, parseCookies, cookie, readBody, esc } from './lib.mjs';
 import { ensureDatabase, migrate, one, all, q } from './db.mjs';
 import { CSS, authPage } from './ui.mjs';
@@ -11,7 +12,7 @@ import { guideKey } from './guide.mjs';
 import { flowFor } from './agency-data.mjs';
 import { pageTasks } from './tasks-data.mjs';
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.19.0';
 const PORT = Number(process.env.PORT || 3100);
 const SECURE = process.env.NODE_ENV === 'production';
 const SESSION_DAYS = 14;
@@ -24,7 +25,13 @@ export const route = (method, pattern, fn, { open = false } = {}) => {
   routes.push({ method, re, keys, fn, open });
 };
 export const redirect = (res, to, headers = {}) => { res.writeHead(303, { Location: to, ...headers }); res.end(); };
-export const send = (res, status, html, type = 'text/html; charset=utf-8', extra = {}) => { res.writeHead(status, { 'Content-Type': type, ...extra }); res.end(html); };
+// Metin yanıtlar sıkıştırılır. Sorgulu sayfalar hariç: adresten gelen metin ile oturum anahtarı aynı sıkıştırılmış yanıtta buluşmasın (BREACH)
+export const canGzip = (req, type, size) => size > 1400 && /^(text\/|application\/json|image\/svg)/.test(type) && /\bgzip\b/.test(req?.headers['accept-encoding'] || '') && (!/^text\/html/.test(type) || !String(req.url).includes('?'));
+export const send = (res, status, html, type = 'text/html; charset=utf-8', extra = {}) => {
+  if (typeof html === 'string' && canGzip(res.req, type, html.length)) { html = gzipSync(html, { level: 5 }); extra = { ...extra, 'Content-Encoding': 'gzip' }; }
+  res.writeHead(status, { 'Content-Type': type, Vary: 'Accept-Encoding', ...extra }); res.end(html); };
+const pack = (text, type) => { const gz = gzipSync(text, { level: 9 }); return (req, res) => { const z = canGzip(req, type, text.length); // içerik ?v= ile değişir; sürümlü adres kalıcı önbelleğe girer
+  send(res, 200, z ? gz : Buffer.from(text), type, { 'Cache-Control': /[?&]v=/.test(req.url) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600', ...(z ? { 'Content-Encoding': 'gzip' } : {}) }); }; };
 export async function audit(ctx, action, detail = {}) { await q('INSERT INTO audit (workspace_id, user_id, action, detail) VALUES ($1,$2,$3,$4)', [ctx.ws?.id || null, ctx.user?.id || null, action, detail]).catch(() => {}); }
 export async function startSession(res, uid, to = '/') {
   const sid = token(); const csrfT = token(16);
@@ -70,6 +77,7 @@ async function loadSession(req, ctx) {
 const files = (dir, re) => { const u = new URL(dir, import.meta.url); return Object.fromEntries(fs.readdirSync(u).filter(f => re.test(f)).map(f => [f, fs.readFileSync(new URL(f, u))])); };
 const STATIC = { font: [files('../web/assets/', /\.woff$/), 'font/woff'], gorsel: [files('./assets/', /\.webp$/), 'image/webp'] };
 const FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14.08" fill="#0B0D12"/><path d="M41.53 15.77 37.53 33.29 25.06 33.29Z" fill="#E2BE7A"/><path d="M20.88 23.94 32.29 51.17 43.12 12.83" fill="none" stroke="#fff" stroke-width="5.18" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const sendCss = pack(CSS, 'text/css; charset=utf-8'), sendJs = pack(CLIENT_JS, 'text/javascript; charset=utf-8');
 const SECURITY = { 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://www.facebook.com https://www.linkedin.com https://www.tiktok.com https://www.pinterest.com https://www.canva.com https://accounts.google.com", // OAuth: bağla formu platformun izin sayfasına yönlenir; form-action yönlendirmeyi de denetler
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 
@@ -78,8 +86,8 @@ export const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'); const ctx = { req, url };
   try {
     if (url.pathname === '/healthz') return send(res, 200, JSON.stringify({ ok: true, version: VERSION }), 'application/json');
-    if (url.pathname === '/app.css') return send(res, 200, CSS, 'text/css; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
-    if (url.pathname === '/app.js') return send(res, 200, CLIENT_JS, 'text/javascript; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
+    if (url.pathname === '/app.css') return sendCss(req, res);
+    if (url.pathname === '/app.js') return sendJs(req, res);
     if (url.pathname === '/favicon.svg') return send(res, 200, FAVICON, 'image/svg+xml', { 'Cache-Control': 'public, max-age=86400' });
     const st = /^\/(font|gorsel)\/([a-z0-9-]+\.\w+)$/.exec(url.pathname); const file = st && Object.hasOwn(STATIC[st[1]][0], st[2]) && STATIC[st[1]][0][st[2]];
     if (file) return send(res, 200, file, STATIC[st[1]][1], { 'Cache-Control': 'public, max-age=31536000, immutable' });
@@ -116,6 +124,7 @@ export async function start() {
   if (process.env.SOCIAL_PUBLISHER !== '0') (await import('./publisher.mjs')).startPublisher();
   if (process.env.SOCIAL_AUTOPILOT !== '0') (await import('./agency-run.mjs')).startAutopilot();
   if (process.env.SOCIAL_CATALOG !== '0') (await import('./catalog.mjs')).startCatalog();
+  await (await import('./resume.mjs')).resumeJobs().catch(e => console.error('yarım kalan işler:', e.message));
   server.listen(PORT, () => console.log(`Arvela Social ${VERSION} :${PORT}`));
 }
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) start().catch(e => { console.error('başlatılamadı', e); process.exit(1); });
