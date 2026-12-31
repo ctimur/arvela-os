@@ -3,6 +3,7 @@ import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf, badge } from './ui.mjs';
 import { esc, int, clip, HttpError, imageType } from './lib.mjs';
+import { mediaChanged, byUser } from './approval.mjs';
 
 export const MAX_IMAGE = 8 * 1024 * 1024;
 export async function saveImage(ctx, buf, name, kind = 'upload', brandId = ctx.brand?.id) {
@@ -34,7 +35,7 @@ ${rows.length ? `<div class="media-grid">${rows.map(m => `<figure><a href="/medy
     const ids = []; for (const f of files) ids.push((await saveImage(ctx, f.data, f.name)).id);
     await audit(ctx, 'media.upload', { n: ids.length });
     const back = ctx.body.back && /^\/gonderi\/\d+$/.test(ctx.body.back) ? ctx.body.back : null;
-    if (back) { await q(`UPDATE posts SET media_ids = media_ids || $1::int[], updated_at=now() WHERE id=$2 AND workspace_id=$3`, [ids, int(back.split('/').pop()), ctx.ws.id]); return redirect(res, back); }
+    if (back) { await q(`UPDATE posts SET media_ids = media_ids || $1::int[], updated_at=now() WHERE id=$2 AND workspace_id=$3`, [ids, int(back.split('/').pop()), ctx.ws.id]); if (await one('SELECT 1 FROM posts WHERE id=$1 AND workspace_id=$2', [int(back.split('/').pop()), ctx.ws.id])) await mediaChanged(int(back.split('/').pop()), byUser(ctx)); return redirect(res, back); }
     redirect(res, '/medya');
   });
   route('POST', '/medya/:id/sil', async (ctx, res, p) => {

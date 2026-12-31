@@ -21,6 +21,7 @@ import { GUIDE_MAX } from './ai-core.mjs';
 import { requireSetup } from './setup.mjs';
 import { saveLogo } from './brands.mjs';
 import { MIN_VISUALS } from './setup-core.mjs';
+import { mediaChanged, byUser } from './approval.mjs';
 
 export const needAgency = (ctx) => { need(ctx); if (!ctx.admin) throw new HttpError(403, 'Ajans paneli yalnız Arvela yöneticilerine açık.'); if (ctx.user.role === 'approver') throw new HttpError(403, 'Bu işlem için yetkiniz yok.'); };
 const brandOrGo = (ctx, res) => { if (!ctx.brand) { redirect(res, '/markalar'); return null; } return ctx.brand; };
@@ -539,7 +540,7 @@ ${packs.length ? `<h3 style="margin-top:14px">Hazır paketler</h3>${packs.map(x 
       const pid = postIdFromName(e.name); const post = pid ? await one('SELECT id, caption FROM posts WHERE id=$1 AND brand_id=$2 AND workspace_id=$3', [pid, brandId, ctx.ws.id]) : null;
       if (/\.(txt|md)$/i.test(e.name)) { if (post && !String(post.caption || '').trim()) { await q('UPDATE posts SET caption=$1, updated_at=now() WHERE id=$2', [e.data.toString('utf8').slice(0, 5000), post.id]); captions++; } else skipped++; continue; }
       try { const m = await saveImage(ctx, e.data, e.name, 'upload', brandId);
-        if (post) { await q('UPDATE posts SET media_ids = array_append(media_ids, $1::int), updated_at=now() WHERE id=$2', [m.id, post.id]); attached++; } else library++; }
+        if (post) { await q('UPDATE posts SET media_ids = array_append(media_ids, $1::int), updated_at=now() WHERE id=$2', [m.id, post.id]); await mediaChanged(post.id, byUser(ctx)); attached++; } else library++; }
       catch { skipped++; }
     }
     await audit(ctx, 'zip.import', { attached, library, captions, skipped });

@@ -4,7 +4,7 @@ import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf, opts, badge } from './ui.mjs';
 import { esc, nn, int, clip, HttpError, fmtDateTime, fmtTime, toLocalInput, fromLocalInput, dayKey } from './lib.mjs';
-import { PLATFORMS, POST_ST, POST_TONE, FORMATS, transition } from './plans.mjs';
+import { PLATFORMS, POST_ST, POST_TONE, FORMATS, transition, contentChanged } from './plans.mjs';
 export { transition };
 import { TEMPLATES, renderSvg } from './templates.mjs';
 import { saveImage, mediaDataUri } from './media.mjs';
@@ -14,6 +14,7 @@ import { qcLabel, qcTone } from './image-core.mjs';
 import { avatar, KIND_NAME } from './channels.mjs';
 import { REPEATS, createNextRepeat } from './publisher.mjs';
 import { onStatus, onBulkApproval } from './notify.mjs';
+import { mediaChanged, byUser } from './approval.mjs';
 import { flowNext } from './guide.mjs';
 import { bars, emojiFor } from './viz.mjs';
 import { othersStrip, LATE } from './pano.mjs';
@@ -221,12 +222,12 @@ ${notes.map(n => `<div style="border-top:1px solid #ECE6DA;padding-top:8px"><str
     const repeat = REPEATS[b.repeat_rule] ? b.repeat_rule : null; const until = repeat && /^\d{4}-\d{2}-\d{2}$/.test(b.repeat_until || '') ? b.repeat_until : null;
     const when = b.scheduled_at ? fromLocalInput(b.scheduled_at) : null; if (b.scheduled_at && !when) throw new HttpError(400, 'Paylaşım zamanı geçersiz.');
     // onaylanmış gönderi değişirse yeniden onaya düşer
-    const changed = (p.caption || '') !== (b.caption || '') || String(p.scheduled_at || '') !== String(when || '');
+    const known = (p.account_ids || []).filter(id => accs.some(a => a.id === id)); const changed = contentChanged({ ...p, account_ids: known }, { caption: b.caption, scheduled_at: when, hashtags: nn(b.hashtags), first_comment: nn(b.first_comment), account_ids: ids });
     const st = p.status === 'onaylandi' && changed && ctx.lim.approvals ? 'taslak' : p.status;
     await q(`UPDATE posts SET title=$1, platforms=$2, scheduled_at=$3, format=$4, pillar=$5, caption=$6, hashtags=$7, first_comment=$8, visual_brief=$9, status=$10, account_ids=$11, publish_mode=$12, tags=$13, repeat_rule=$14, repeat_until=$15, publish_error=NULL, updated_at=now() WHERE id=$16`,
       [clip(nn(b.title), 120), platforms, when, FORMATS[b.format] ? b.format : 'kare', clip(nn(b.pillar), 60), clip(b.caption ?? '', 63206), clip(nn(b.hashtags), 600), clip(nn(b.first_comment), 2200), clip(nn(b.visual_brief), 1000), st, ids, mode, tags, repeat, until, p.id]);
     await q(`DELETE FROM post_targets WHERE post_id=$1 AND status<>'paylasildi' AND NOT (account_id = ANY($2::int[]))`, [p.id, ids]);
-    if (st !== p.status) await q(`INSERT INTO post_notes (post_id, user_id, author, kind, body) VALUES ($1,$2,$3,'durum','Onaylı metin ya da zaman değişti; yeniden onay gerekiyor.')`, [p.id, ctx.user.id, ctx.user.name]);
+    if (st !== p.status) await q(`INSERT INTO post_notes (post_id, user_id, author, kind, body) VALUES ($1,$2,$3,'durum','Onaylı içerik (metin, etiket, ilk yorum, hesap ya da zaman) değişti; yeniden onay gerekiyor.')`, [p.id, ctx.user.id, ctx.user.name]);
     await audit(ctx, 'post.update', { id: p.id });
     if (b.islem === 'gorsel') return redirect(res, `/gonderi/${p.id}#gorseller`);
     const go = ['onaya', 'onayla'].includes(b.islem) ? b.islem : null; if (go) await setStatus(ctx, await postFor(ctx, p.id), go); // önce kaydedilir, yazılan metin kaybolmaz
@@ -304,7 +305,7 @@ function registerRest() {
   });
   route('POST', '/gonderi/:id/gorsel-cikar', async (ctx, res, pr) => {
     need(ctx, 'owner', 'editor'); const p = await postFor(ctx, pr.id);
-    await q('UPDATE posts SET media_ids = array_remove(media_ids, $1::int), updated_at=now() WHERE id=$2', [int(ctx.body.media_id), p.id]); redirect(res, `/gonderi/${p.id}`);
+    await q('UPDATE posts SET media_ids = array_remove(media_ids, $1::int), updated_at=now() WHERE id=$2', [int(ctx.body.media_id), p.id]); if (p.media_ids?.includes(int(ctx.body.media_id))) await mediaChanged(p.id, byUser(ctx)); redirect(res, `/gonderi/${p.id}`);
   });
   route('GET', '/gonderi/:id/kutuphane', async (ctx, res, pr) => {
     need(ctx, 'owner', 'editor'); const p = await postFor(ctx, pr.id);
@@ -318,7 +319,7 @@ function registerRest() {
     const ids = [].concat(ctx.body.media || []).map(int).filter(Boolean);
     const ok = ids.length ? (await all('SELECT id FROM media WHERE id = ANY($1::int[]) AND workspace_id=$2', [ids, ctx.ws.id])).map(r => r.id) : [];
     const merged = [...new Set([...(p.media_ids || []), ...ok])].slice(0, 10);
-    await q('UPDATE posts SET media_ids=$1, updated_at=now() WHERE id=$2', [merged, p.id]); redirect(res, `/gonderi/${p.id}`);
+    await q('UPDATE posts SET media_ids=$1, updated_at=now() WHERE id=$2', [merged, p.id]); if (merged.length !== (p.media_ids || []).length) await mediaChanged(p.id, byUser(ctx)); redirect(res, `/gonderi/${p.id}`);
   });
 
   // ---------- Şablon görsel ----------
@@ -352,7 +353,7 @@ ${photos.length ? '' : '<p class="muted">Fotoğraflı şablonlar için önce <a 
     need(ctx, 'owner', 'editor'); needUsable(ctx); const p = await postFor(ctx, pr.id);
     const f = ctx.files.find(x => x.field === 'file'); if (!f) throw new HttpError(400, 'Görsel gelmedi.');
     const m = await saveImage(ctx, f.data, `sablon-${p.id}.png`, 'render', p.brand_id);
-    await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, p.id]);
+    await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, p.id]); await mediaChanged(p.id, byUser(ctx));
     await audit(ctx, 'post.render', { id: p.id, media: m.id }); send(res, 200, JSON.stringify({ redirect: `/gonderi/${p.id}` }), 'application/json');
   });
 

@@ -8,6 +8,7 @@ import { recipients, sendMail, mailHtml, base } from './notify.mjs';
 
 export const RETRY_MIN = [5, 15, 60]; export const MAX_ATTEMPTS = 3;
 export const REPEATS = { gunluk: 'Her gün', haftalik: 'Her hafta', aylik: 'Her ay' };
+const TODAY = `(now() AT TIME ZONE 'Europe/Istanbul')::date`; // ölçüm geçmişi günde bir satır
 const INTERVAL = { gunluk: '1 day', haftalik: '7 days', aylik: '1 month' };
 export const postText = (p) => [String(p.caption || '').trim(), String(p.hashtags || '').trim()].filter(Boolean).join('\n\n');
 const hooks = { onPublished: async (p, ev) => { const a = await import('./automation.mjs'); const cur = await one('SELECT * FROM posts WHERE id=$1', [p.id]); await a.fireWebhooks(p.workspace_id, ev, await a.postPayload(cur || p)); } };
@@ -117,16 +118,32 @@ export async function refreshMetrics() {
   let n = 0;
   for (const r of rows) {
     const prov = providerFor(r.kind); if (!prov) continue;
-    try { const tok = await liveToken(r, prov); if (!tok) continue; const m = await prov.postMetrics(r, tok, r.post_ext); await q('UPDATE post_targets SET metrics=$1, metrics_at=now() WHERE id=$2', [m ? JSON.stringify(m) : null, r.target_id]); n++; }
+    try { const tok = await liveToken(r, prov); if (!tok) continue; const m = await prov.postMetrics(r, tok, r.post_ext); await q('UPDATE post_targets SET metrics=$1, metrics_at=now() WHERE id=$2', [m ? JSON.stringify(m) : null, r.target_id]); if (m) await q(`INSERT INTO metric_log (target_id, day, metrics) VALUES ($1, ${TODAY}, $2) ON CONFLICT (target_id, day) DO UPDATE SET metrics=EXCLUDED.metrics`, [r.target_id, JSON.stringify(m)]); n++; }
     catch (e) { await q('UPDATE post_targets SET metrics_at=now() WHERE id=$1', [r.target_id]); if (e.auth) await q(`UPDATE accounts SET status='yeniden', last_error=$1 WHERE id=$2`, [e.message.slice(0, 300), r.account_id]); }
   }
   const accs = await all(`SELECT * FROM accounts WHERE kind IS NOT NULL AND status='bagli' AND (followers_at IS NULL OR followers_at < now() - interval '20 hours') LIMIT 40`);
   for (const a of accs) {
     const prov = providerFor(a.kind); if (!prov) continue;
-    try { const tok = await liveToken(a, prov); if (!tok) continue; const f = await prov.followers(a, tok); await q('UPDATE accounts SET followers=COALESCE($1, followers), followers_at=now() WHERE id=$2', [f, a.id]); } catch { await q('UPDATE accounts SET followers_at=now() WHERE id=$1', [a.id]); }
+    try { const tok = await liveToken(a, prov); if (!tok) continue; const f = await prov.followers(a, tok); await q('UPDATE accounts SET followers=COALESCE($1, followers), followers_at=now() WHERE id=$2', [f, a.id]); if (f != null) await q(`INSERT INTO follower_log (account_id, day, followers) VALUES ($1, ${TODAY}, $2) ON CONFLICT (account_id, day) DO UPDATE SET followers=EXCLUDED.followers`, [a.id, f]); } catch { await q('UPDATE accounts SET followers_at=now() WHERE id=$1', [a.id]); }
   }
   // Süresi dolan bağlantılar
   await q(`UPDATE accounts SET status='yeniden', last_error='Bağlantının süresi doldu.' WHERE status='bagli' AND token_expires IS NOT NULL AND token_expires < now()`);
+  return n;
+}
+
+// Kopan ya da 5 gün içinde süresi dolacak bağlantı için ekibe tek e-posta (bağlantı başına bir kez; yeniden bağlanınca sayaç sıfırlanır)
+export async function warnAccounts() {
+  const rows = await all(`SELECT a.*, b.name brand, b.workspace_id FROM accounts a JOIN brands b ON b.id=a.brand_id JOIN workspaces w ON w.id=b.workspace_id
+    WHERE a.kind IS NOT NULL AND w.status<>'askida' AND (a.status='yeniden' OR (a.status='bagli' AND a.token_expires BETWEEN now() AND now() + interval '5 days')) AND (a.warned_at IS NULL OR a.warned_at < a.connected_at) ORDER BY a.id LIMIT 50`);
+  let n = 0;
+  for (const a of rows) {
+    if (a.status === 'bagli' && providerFor(a.kind)?.fresh) continue; // anahtarı kendiliğinden yenilenen kanal
+    if (!await one('UPDATE accounts SET warned_at=now() WHERE id=$1 AND (warned_at IS NULL OR warned_at < connected_at) RETURNING id', [a.id])) continue;
+    const name = a.name || a.handle; const lost = a.status === 'yeniden'; const wait = (await one(`SELECT count(*)::int n FROM posts WHERE $1 = ANY(account_ids) AND publish_mode='otomatik' AND status IN ('onay','onaylandi') AND scheduled_at > now()`, [a.id])).n;
+    for (const u of await recipients(a.workspace_id, ['owner', 'editor'])) await sendMail(u.email, `${lost ? 'Bağlantı koptu' : 'Bağlantının süresi doluyor'}: ${name} (${a.brand})`,
+      mailHtml(lost ? 'Bir sosyal hesabın bağlantısı koptu' : 'Bir sosyal hesabın bağlantısı bitmek üzere', [`${a.brand} · ${name}`, wait ? `Bu hesapta sırada ${wait} otomatik gönderi var; yeniden bağlanmazsa paylaşılmaz.` : 'Yeniden bağlanana kadar bu hesaba otomatik paylaşım yapılmaz.', 'Yeniden bağlamak yaklaşık bir dakika sürer.'], ['Hesabı yeniden bağla', '/kanallar'], { marka: a.brand }), 'genel');
+    n++;
+  }
   return n;
 }
 
@@ -135,7 +152,7 @@ export function startPublisher(everyMs = 60_000) {
   if (timer) return; let busy = false; let last = 0;
   const tick = async () => {
     if (busy) return; busy = true;
-    try { await publishDue(); if (Date.now() - last > 30 * 60_000) { last = Date.now(); await refreshMetrics(); } }
+    try { await publishDue(); if (Date.now() - last > 30 * 60_000) { last = Date.now(); await refreshMetrics(); await warnAccounts(); } }
     catch (e) { console.error('paylaşım motoru:', e.message); } finally { busy = false; }
   };
   timer = setInterval(tick, everyMs); timer.unref?.(); setTimeout(tick, 10_000).unref?.();

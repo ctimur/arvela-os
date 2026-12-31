@@ -56,3 +56,9 @@ export function transition(action, post, role, lim) {
   if (!T.from.includes(post.status)) return { error: `"${POST_ST[post.status]}" durumundaki gönderide bu işlem yapılamaz.` };
   return { to: T.to };
 }
+
+// Onaylanan içerik değişti mi? Yalnız verilen alanlar karşılaştırılır. Tarayıcı satır sonunu \r\n gönderir, saat dakikaya yuvarlanır; bunlar değişiklik sayılmaz.
+export function contentChanged(p, next) {
+  const norm = { caption: (v) => String(v || '').replace(/\r\n/g, '\n').trim(), scheduled_at: (v) => v ? Math.floor(new Date(v).getTime() / 60000) : 0, account_ids: (v) => [...new Set((v || []).map(Number))].sort((a, b) => a - b).join() };
+  return Object.keys(next).some(k => (norm[k] || norm.caption)(p[k]) !== (norm[k] || norm.caption)(next[k]));
+}

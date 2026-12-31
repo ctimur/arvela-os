@@ -3,7 +3,7 @@ import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf } from './ui.mjs';
 import { esc, clip, HttpError, fmtDateTime, toLocalInput, fromLocalInput } from './lib.mjs';
-import { transition } from './plans.mjs';
+import { transition, contentChanged } from './plans.mjs';
 import { postFor, setStatus } from './posts.mjs';
 import { setupFor } from './agency-data.mjs';
 import { TONE_CARDS } from './setup-core.mjs';
@@ -90,7 +90,7 @@ ${note ? `<div class="note">✏️ <strong>${esc(note.author || '')}</strong>: $
     if (['paylasildi', 'iptal'].includes(p.status)) throw new HttpError(400, 'Bu gönderi değiştirilemez.');
     const when = b.scheduled_at ? fromLocalInput(b.scheduled_at) : null; if (b.scheduled_at && !when) throw new HttpError(400, 'Paylaşım zamanı geçersiz.');
     const caption = clip(b.caption ?? '', 63206);
-    const changed = String(p.caption || '').replace(/\r\n/g, '\n') !== String(caption || '').replace(/\r\n/g, '\n') || toLocalInput(p.scheduled_at) !== toLocalInput(when);
+    const changed = contentChanged(p, { caption, scheduled_at: when });
     if (changed) {
       const st = p.status === 'onaylandi' && ctx.lim.approvals ? 'taslak' : p.status; // onaylı gönderi değişirse yeniden onaya düşer
       await q('UPDATE posts SET caption=$1, scheduled_at=$2, status=$3, publish_error=NULL, updated_at=now() WHERE id=$4', [caption, when, st, p.id]);

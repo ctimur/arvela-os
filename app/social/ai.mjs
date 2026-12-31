@@ -17,6 +17,7 @@ const MOCK = () => process.env.SOCIAL_AI_MOCK === '1';
 export const aiReady = () => MOCK() || !!process.env.ANTHROPIC_API_KEY;
 export const imageReady = () => MOCK() || !!process.env.OPENAI_API_KEY;
 import { MONTHS, OPS, planPrompt, textPrompt, normalizePlan, normalizeOptions, imagePrompt } from './ai-core.mjs';
+import { mediaChanged } from './approval.mjs';
 export { OPS, maskPII, extractJson, brandBrief, planPrompt, textPrompt, normalizePlan, normalizeOptions } from './ai-core.mjs';
 
 // ---------- Sağlayıcılar ----------
@@ -163,7 +164,7 @@ export async function runImage(jobId) {
     const ctx = { ws: { id: job.workspace_id }, user: { id: job.created_by } };
     const m = await saveImage(ctx, best.buf, `yz-${job.post_id || 'gorsel'}.${imageType(best.buf) === 'image/jpeg' ? 'jpg' : 'png'}`, 'ai', job.brand_id);
     if (qc) await q('UPDATE media SET qc=$1 WHERE id=$2', [JSON.stringify(qc), m.id]);
-    if (job.post_id) await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, job.post_id]);
+    if (job.post_id) { await q('UPDATE posts SET media_ids = array_prepend($1::int, media_ids), updated_at=now() WHERE id=$2', [m.id, job.post_id]); await mediaChanged(job.post_id); }
     await finish(jobId, 'bitti', { media: m.id, qc }, null, { model: IMAGE_MODEL() });
   } catch (e) { await finish(jobId, 'hata', null, String(e.message || e).slice(0, 300)); }
 }

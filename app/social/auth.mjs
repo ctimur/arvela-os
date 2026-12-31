@@ -2,8 +2,9 @@
 import { route, send, redirect, startSession, endSession, audit } from './server.mjs';
 import { one, q, withTx } from './db.mjs';
 import { authPage } from './ui.mjs';
-import { esc, nn, clip, hashPassword, checkPassword, validPassword, validEmail, clientIp, sha } from './lib.mjs';
+import { esc, nn, clip, hashPassword, checkPassword, validPassword, validEmail, clientIp, sha, token } from './lib.mjs';
 import { TRIAL_DAYS } from './plans.mjs';
+import { sendMail, mailHtml } from './notify.mjs';
 
 const hits = new Map();
 const failCount = (k) => { const now = Date.now(); const l = (hits.get(k) || []).filter(t => now - t < 15 * 60e3); hits.set(k, l); return l.length; };
@@ -12,6 +13,7 @@ const failHit = (k) => { failCount(k); hits.get(k).push(Date.now()); };
 const loginForm = (msg = '', email = '') => authPage('Giriş', `<h1>Giriş</h1>${msg}
 <form class="stack" method="post" action="/giris"><label>E-posta<input type="email" name="email" required autocomplete="username" value="${esc(email)}"></label>
 <label>Şifre<input type="password" name="password" required autocomplete="current-password"></label><button class="gold">Giriş yap</button></form>
+<p style="margin:0"><a href="/sifre-unuttum">Şifremi unuttum</a></p>
 <p class="muted">Hesabınız yok mu? <a href="/kayit">14 gün ücretsiz deneyin</a></p>`);
 const signupForm = (msg = '', b = {}) => authPage('Ücretsiz dene', `<h1>14 gün ücretsiz deneyin</h1><p class="muted">Kart bilgisi istemiyoruz. Deneme süresinde Business paketinin tüm özellikleri açık.</p>${msg}
 <form class="stack" method="post" action="/kayit"><label>Adınız soyadınız<input name="name" required maxlength="80" value="${esc(b.name || '')}" autocomplete="name"></label>
@@ -66,6 +68,35 @@ export function register() {
     await q('DELETE FROM sessions WHERE user_id=$1', [u.id]); await q('DELETE FROM task_keys WHERE user_id=$1', [u.id]);
     await audit({ ws: { id: (await one('SELECT workspace_id FROM users WHERE id=$1', [u.id])).workspace_id }, user: { id: u.id } }, 'user.invite_accept', {});
     await startSession(res, u.id, '/');
+  }, { open: true });
+
+  // Şifre sıfırlama (0.19): tek kullanımlık, 1 saat geçerli bağlantı; yalnız karması saklanır. Yanıt hesabın var olup olmadığını söylemez.
+  const askForm = (msg = '') => authPage('Şifremi unuttum', `<h1>Şifrenizi yenileyin</h1><p class="muted">E-posta adresinizi yazın, yeni şifre belirleme bağlantısı gönderelim.</p>${msg}
+<form class="stack" method="post" action="/sifre-unuttum"><label>E-posta<input type="email" name="email" required autocomplete="username" autofocus></label><button class="gold">Bağlantı gönder</button></form><p class="muted"><a href="/giris">Girişe dön</a></p>`);
+  route('GET', '/sifre-unuttum', async (ctx, res) => ctx.user ? redirect(res, '/hesabim') : send(res, 200, askForm()), { open: true });
+  route('POST', '/sifre-unuttum', async (ctx, res) => {
+    const em = String(ctx.body.email || '').trim().toLowerCase().slice(0, 200); const ip = 'reset-ip:' + clientIp(ctx.req), key = 'reset-em:' + em;
+    if (!validEmail(em)) return send(res, 400, askForm('<div class="err">Geçerli bir e-posta girin.</div>'));
+    if (failCount(ip) >= 10) return send(res, 429, askForm('<div class="err">Çok fazla deneme. 15 dakika sonra tekrar deneyin.</div>'));
+    failHit(ip);
+    if (failCount(key) < 3) { failHit(key); const t = token();
+      const u = await one(`UPDATE users SET reset_hash=$1, reset_expires=now() + interval '1 hour' WHERE lower(email)=$2 AND active RETURNING id, workspace_id, email`, [sha(t), em]);
+      if (u) { sendMail(u.email, 'Arvela Social şifrenizi yenileyin', mailHtml('Yeni şifrenizi belirleyin', ['Bu bağlantı 1 saat geçerlidir ve bir kez kullanılır.', 'Bu isteği siz yapmadıysanız bir şey yapmanız gerekmez; şifreniz değişmez.'], ['Yeni şifre belirle', `/sifre/${t}`]), 'genel').then(ok => { if (!ok) console.error('şifre e-postası gönderilemedi'); });
+        await audit({ ws: { id: u.workspace_id }, user: { id: u.id } }, 'user.reset_ask', {}); } }
+    send(res, 200, authPage('E-postanızı kontrol edin', '<h1>E-postanızı kontrol edin</h1><p>Bu adresle kayıtlı bir hesap varsa şifre yenileme bağlantısını gönderdik. Bağlantı 1 saat geçerlidir.</p><p class="muted">Birkaç dakika içinde gelmezse gereksiz posta klasörüne bakın.</p><a class="btn ghost" href="/giris">Girişe dön</a>'));
+  }, { open: true });
+  const resetUser = (tok) => one('SELECT id, email, workspace_id FROM users WHERE reset_hash=$1 AND reset_expires > now() AND active', [sha(tok)]);
+  const resetForm = (u, tok, err = '') => authPage('Yeni şifre', `<h1>Yeni şifrenizi belirleyin</h1><p class="muted">Hesap: <strong>${esc(u.email)}</strong></p>${err ? `<div class="err">${esc(err)}</div>` : ''}
+<form class="stack" method="post" action="/sifre/${esc(tok)}"><label>Yeni şifre (en az 10 karakter)<input type="password" name="password" required minlength="10" autocomplete="new-password"></label><label>Yeni şifre (tekrar)<input type="password" name="password2" required minlength="10" autocomplete="new-password"></label><button class="gold">Şifremi kaydet ve gir</button></form>`);
+  const stale = () => authPage('Yeni şifre', '<h1>Bağlantı geçersiz</h1><p>Bağlantının süresi dolmuş ya da daha önce kullanılmış.</p><a class="btn gold" href="/sifre-unuttum">Yeni bağlantı iste</a>');
+  route('GET', '/sifre/:token', async (ctx, res, p) => { const u = await resetUser(p.token); send(res, u ? 200 : 404, u ? resetForm(u, p.token) : stale(), undefined, { 'Cache-Control': 'no-store' }); }, { open: true });
+  route('POST', '/sifre/:token', async (ctx, res, p) => {
+    const u = await resetUser(p.token); if (!u) return send(res, 404, stale());
+    if (!validPassword(ctx.body.password)) return send(res, 400, resetForm(u, p.token, 'Şifre en az 10 karakter olmalı.'));
+    if (ctx.body.password !== ctx.body.password2) return send(res, 400, resetForm(u, p.token, 'İki şifre aynı değil.'));
+    const done = await one('UPDATE users SET pass_hash=$1, reset_hash=NULL, reset_expires=NULL, invite_hash=NULL, invite_expires=NULL WHERE id=$2 AND reset_hash=$3 RETURNING id', [hashPassword(ctx.body.password), u.id, sha(p.token)]); if (!done) return send(res, 404, stale());
+    await q('DELETE FROM sessions WHERE user_id=$1', [u.id]); await q('DELETE FROM task_keys WHERE user_id=$1', [u.id]); hits.delete('em:' + u.email.toLowerCase()); // tüm cihazlardan çıkış
+    await audit({ ws: { id: u.workspace_id }, user: { id: u.id } }, 'user.reset', {}); await startSession(res, u.id, '/');
   }, { open: true });
 
   route('GET', '/gizlilik', async (ctx, res) => send(res, 200, authPage('Aydınlatma metni', `<h1>Aydınlatma metni</h1>
