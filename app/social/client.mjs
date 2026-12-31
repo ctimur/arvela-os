@@ -156,5 +156,11 @@ if(pv){var form=pv.closest('form')||document;var timer;
       if(x.type==='image/jpeg'||!/^image\/(png|webp)$/.test(x.type)){dt.items.add(x);return next()}
       var u=URL.createObjectURL(x);var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0);
         c.toBlob(function(b){dt.items.add(new File([b],x.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}));URL.revokeObjectURL(u);next()},'image/jpeg',0.92)};im.onerror=function(){dt.items.add(x);next()};im.src=u})()})});
+// küçük önizleme: asıl görsel geldiyse 640 piksellik JPEG'i burada üretilip sunucuya bir kez yazılır; sonraki açılış hafif olur
+  var tq=[],tb=0,ts={};var small=function(im){var m=/^\/medya\/(\d+)\?k=1$/.exec(im.getAttribute('src')||'');if(!m||ts[m[1]]||Math.max(im.naturalWidth,im.naturalHeight)<=720)return;ts[m[1]]=1;tq.push([m[1],im]);if(!tb){tb=1;setTimeout(tn,600)}};
+  var tn=function(){var x=tq.shift();if(!x||!csrf()){tb=0;return}var im=x[1],k=640/Math.max(im.naturalWidth,im.naturalHeight),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';
+    try{g.drawImage(im,0,0,c.width,c.height)}catch(e){return tn()}
+    c.toBlob(function(b){if(!b)return tn();var fd=new FormData();fd.append('csrf',csrf());fd.append('file',b,'k.jpg');fetch('/medya/'+x[0]+'/kucuk',{method:'POST',body:fd,credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){if(r.status===403){tq=[]}setTimeout(tn,120)}).catch(function(){tq=[];tb=0})},'image/jpeg',0.82)};
+  document.addEventListener('load',function(e){if(e.target.tagName==='IMG')small(e.target)},true);$$('img[src*="?k=1"]').forEach(function(i){if(i.complete&&i.naturalWidth)small(i)});
 })();
 `;

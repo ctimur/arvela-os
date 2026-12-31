@@ -162,5 +162,8 @@ export async function migrate() {
   await q(`CREATE TABLE IF NOT EXISTS metric_log (target_id INT NOT NULL REFERENCES post_targets(id) ON DELETE CASCADE, day DATE NOT NULL, metrics JSONB NOT NULL, PRIMARY KEY (target_id, day))`);
   await q(`CREATE TABLE IF NOT EXISTS follower_log (account_id INT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day DATE NOT NULL, followers INT NOT NULL, PRIMARY KEY (account_id, day))`);
   await q(`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS warned_at TIMESTAMPTZ`);
+  // 0.20: iki adımlı giriş (anahtar şifreli, kurtarma kodları karma) ve küçük görsel önizlemesi
+  for (const c of ['totp_enc TEXT', 'totp_at TIMESTAMPTZ', 'totp_step BIGINT', `backup_codes TEXT[] NOT NULL DEFAULT '{}'`]) await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ${c}`);
+  await q(`ALTER TABLE media ADD COLUMN IF NOT EXISTS thumb BYTEA`);
   await q(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_size TEXT NOT NULL DEFAULT 'kompakt'`); // kompakt | normal | genis
 }

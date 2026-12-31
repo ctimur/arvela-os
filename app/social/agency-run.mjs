@@ -113,9 +113,11 @@ export async function runTask(id) {
         const weekly = (strategy?.yayin_ritmi || []).reduce((s, x) => s + (Number(x.haftalik) || 0), 0);
         const count = Math.max(4, Math.min(30, Number(inp.count) || (weekly ? Math.round(weekly * 4) : 12)));
         const plats = [...new Set(accounts.map(a => a.platform).filter(k => PLATFORMS[k]))]; const platforms = plats.length ? plats : ['instagram'];
-        const job = await one(`INSERT INTO ai_jobs (workspace_id, brand_id, kind, input, model, created_by) VALUES ($1,$2,'plan',$3,$4,$5) RETURNING id`,
+        // Kesintiden sonra sürdürülen iş kendi alt işini bulur: bittiyse sonucunu kullanır, yarımsa onu sürdürür
+        const prev = await one(`SELECT id, status FROM ai_jobs WHERE workspace_id=$1 AND kind='plan' AND input->>'agency_run'=$2 AND status<>'hata' ORDER BY id DESC LIMIT 1`, [ws, String(id)]);
+        const job = prev || await one(`INSERT INTO ai_jobs (workspace_id, brand_id, kind, input, model, created_by) VALUES ($1,$2,'plan',$3,$4,$5) RETURNING id, status`,
           [ws, brand.id, JSON.stringify({ month, count, platforms, focus: inp.note || null, as: 'taslak', today: new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), agency_run: id }), MODEL(), run.created_by]);
-        await runPlan(job.id);
+        if (job.status !== 'bitti') await runPlan(job.id);
         const j = await one('SELECT status, output, error, in_tokens, out_tokens, model FROM ai_jobs WHERE id=$1', [job.id]);
         if (j.status !== 'bitti') throw new Error(j.error || 'Plan hazırlanamadı.');
         await finish(id, 'bitti', { output: { job: job.id, posts: j.output?.posts || [], month }, tok: { model: j.model, in: j.in_tokens, out: j.out_tokens } });

@@ -74,7 +74,7 @@ export const GUIDES = {
   baglantilar: { e: '☁️', t: 'Canva ve Google Drive', d: 'Gönderileri Canva’da düzenlemek ve Drive’dan görsel almak ya da Drive’a aylık içerik göndermek için bağlantılar.', agency: true, n: ['/istem', 'Görsel stüdyosu'] },
   yonetim: { e: '🛡️', t: 'Yönetim', d: 'Tüm çalışma alanları ve markalar, paketler, fiyatlar ve editör kuyruğu (yalnız platform yöneticileri).', agency: true, n: ['/ajans', 'Ajans merkezi'] },
   ayarlar: { e: '⚙️', t: 'Ayarlar', d: 'Her gün kullanmadığınız sayfalar burada toplanır: markalar, rapor ve strateji, görsel tarz, yapay zekâ, bağlantılar, ekip ve paket.', n: ['/', 'Bugün'] },
-  hesabim: { e: '🙋', t: 'Hesabım', d: 'Ad, bildirim tercihleri ve şifre.', n: ['/', 'Bugün'] },
+  hesabim: { e: '🙋', t: 'Hesabım', d: 'Ad, bildirim tercihleri, şifre ve iki adımlı giriş.', n: ['/', 'Bugün'] },
 };
 
 // 0.13: menü sadeleşti; seyrek kullanılan sayfalar "Ayarlar" merkezinde toplanır (sayfaların hepsi yerinde, yalnız menüden çıktı)
@@ -89,7 +89,7 @@ export const SETTINGS = [
   ['Bağlantılar', [['/baglantilar', '☁️', 'Canva ve Drive', 'Tasarımı Canva’da düzenleyin, Drive’dan görsel alın.', 'agency'],
     ['/entegrasyonlar', '🔌', 'Entegrasyonlar', 'Etiketler, RSS, webhook ve API.', 'all']]],
   ['Hesap', [['/ekip', '👥', 'Ekip', 'Ekip arkadaşları ve rolleri.', 'owner'], ['/paket', '💳', 'Paket', 'Paketiniz, sınırlar ve ödeme.', 'owner'],
-    ['/hesabim', '🙋', 'Hesabım', 'Ad, bildirimler ve şifre.', 'all'], ['/sozluk', '📖', 'Sözlük', 'Sosyal medya terimleri, sade Türkçe ile.', 'all']]],
+    ['/hesabim', '🙋', 'Hesabım', 'Ad, bildirimler, şifre ve iki adımlı giriş.', 'all'], ['/sozluk', '📖', 'Sözlük', 'Sosyal medya terimleri, sade Türkçe ile.', 'all']]],
 ];
 export const settingsFor = ({ admin = false, owner = false } = {}) => SETTINGS.map(([g, items]) => [g, items.filter(i => i[4] === 'all' || (i[4] === 'agency' && admin) || (i[4] === 'owner' && owner))]).filter(([, items]) => items.length);
 export const SETTINGS_PATHS = new Set(SETTINGS.flatMap(([, items]) => items.map(i => i[0])));

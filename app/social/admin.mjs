@@ -1,4 +1,5 @@
 // Arvela Social — platform yönetimi (yalnız SOCIAL_ADMIN_EMAILS): çalışma alanları, paket ve ödeme durumu, fiyatlar.
+import { resetTwo, canResetTwo } from './iki-adim.mjs';
 import { route, send, redirect, audit, ADMINS } from './server.mjs';
 import { one, all, q } from './db.mjs';
 import { layout, csrf, opts, badge } from './ui.mjs';
@@ -38,7 +39,7 @@ export function register() {
   });
   route('GET', '/yonetim/:id', async (ctx, res, p) => {
     needAdmin(ctx); const w = await one('SELECT * FROM workspaces WHERE id=$1', [int(p.id)]); if (!w) throw new HttpError(404, 'Bulunamadı.'); const b = w.billing || {};
-    const users = await all('SELECT id, name, email, role, active, last_login, platform_admin FROM users WHERE workspace_id=$1 ORDER BY id', [w.id]);
+    const users = await all('SELECT id, name, email, role, active, last_login, platform_admin, totp_at FROM users WHERE workspace_id=$1 ORDER BY id', [w.id]);
     const iso = (d) => d ? new Date(d).toISOString().slice(0, 10) : '';
     send(res, 200, layout(ctx, w.name, `<div class="page-head"><div><p class="muted" style="margin:0"><a href="/yonetim">Yönetim</a></p><h1>${esc(w.name)}</h1>${w.arvela_client_id ? `<p><a href="${esc(osClientUrl(w.arvela_client_id))}" target="_blank" rel="noopener">Arvela OS'te müşteri #${w.arvela_client_id}</a></p>` : '<p class="muted">Henüz Arvela OS\'e aktarılmadı.</p>'}</div>
 <div class="row"><form method="post" action="/yonetim/${w.id}/gec">${csrf(ctx)}<button class="gold">Bu alana geç ve yönet</button></form><form method="post" action="/yonetim/${w.id}/aktar">${csrf(ctx)}<button class="ghost">Arvela OS'e aktar</button></form></div></div>
@@ -51,7 +52,7 @@ ${ctx.url.searchParams.get('aktarim') === '0' ? '<div class="err">Arvela OS\'e a
 <div class="stack"><section class="card"><h2>Fatura bilgileri</h2>${b.title ? `<p style="margin:0">${esc(b.title)}<br>${esc(b.tax_office || '')} ${esc(b.tax_no || '')}<br>${esc(b.address || '')}<br>${esc(b.email || '')} · ${esc(b.phone || '')}</p>${b.note ? `<p class="note">${esc(b.note)}</p>` : ''}` : '<p class="muted">Girilmedi.</p>'}</section>
 <section class="card stack"><h2>Kullanıcılar</h2>${users.map(u => { const env = ADMINS.includes(u.email.toLowerCase());
   return `<div class="row" style="justify-content:space-between;align-items:center"><p style="margin:0">${esc(u.name)} · ${esc(u.email)} · ${esc(u.role)}${u.active ? '' : ' (kapalı)'} ${env || u.platform_admin ? badge('Platform yöneticisi', 'ok') : ''}<br><span class="muted">Son giriş ${fmtDate(u.last_login)}</span></p>
-${env ? '<span class="muted">Sunucu ayarından</span>' : u.id === ctx.user.id ? '' : `<form method="post" action="/yonetim/kullanici/${u.id}/yetki">${csrf(ctx)}<input type="hidden" name="on" value="${u.platform_admin ? '0' : '1'}"><button class="ghost"${u.platform_admin ? '' : ' data-confirm="Bu kişi tüm çalışma alanlarını ve markaları yönetebilecek. Emin misiniz?"'}>${u.platform_admin ? 'Yöneticiliği kaldır' : 'Platform yöneticisi yap'}</button></form>`}</div>`; }).join('')}
+${env ? '<span class="muted">Sunucu ayarından</span>' : u.id === ctx.user.id ? '' : `<form method="post" action="/yonetim/kullanici/${u.id}/yetki">${csrf(ctx)}<input type="hidden" name="on" value="${u.platform_admin ? '0' : '1'}"><button class="ghost"${u.platform_admin ? '' : ' data-confirm="Bu kişi tüm çalışma alanlarını ve markaları yönetebilecek. Emin misiniz?"'}>${u.platform_admin ? 'Yöneticiliği kaldır' : 'Platform yöneticisi yap'}</button></form>`}${canResetTwo(ctx, u) ? `<form method="post" action="/yonetim/kullanici/${u.id}/iki-adim">${csrf(ctx)}<button class="ghost" data-confirm="${esc(u.name)} yalnız şifresiyle girebilecek. Emin misiniz?">İki adımlı girişi sıfırla</button></form>` : ''}</div>`; }).join('')}
 <p class="muted" style="margin:0">Platform yöneticisi tüm çalışma alanlarına geçebilir, tüm markaları ve Yönetim ekranını kullanır.</p></section></div></div>`, '/yonetim'));
   });
   route('POST', '/yonetim/:id', async (ctx, res, p) => {
@@ -88,6 +89,9 @@ ${env ? '<span class="muted">Sunucu ayarından</span>' : u.id === ctx.user.id ? 
     const u = await one('UPDATE users SET platform_admin=$1 WHERE id=$2 RETURNING id, workspace_id', [ctx.body.on === '1', id]); if (!u) throw new HttpError(404, 'Bulunamadı.');
     await audit(ctx, 'admin.platform_admin', { user: u.id, on: ctx.body.on === '1' }); redirect(res, `/yonetim/${u.workspace_id}`);
   });
+  route('POST', '/yonetim/kullanici/:id/iki-adim', async (ctx, res, p) => {
+    needAdmin(ctx); const u = await one('SELECT * FROM users WHERE id=$1', [int(p.id)]); await resetTwo(ctx, u); redirect(res, `/yonetim/${u.workspace_id}`);
+  });
   // Arvela OS köprüsü: platform yöneticisi hesabı kurar ya da şifresini yeniler (SOCIAL_BRIDGE_KEY ile; anahtar yoksa kapalı).
   // Yeni hesap ilk ortam yöneticisinin ajans çalışma alanına sahip olarak eklenir, böylece ajansın markalarını doğrudan görür.
   route('POST', '/kopru/yonetici', async (ctx, res) => {
@@ -95,7 +99,7 @@ ${env ? '<span class="muted">Sunucu ayarından</span>' : u.id === ctx.user.id ? 
     if (!key || !safeEqual(ctx.req.headers['x-arvela-key'] || '', key)) throw new HttpError(404, 'Sayfa bulunamadı.');
     const b = ctx.body; const email = String(b.email || '').trim().toLowerCase(); const name = clip(nn(b.name), 80) || email.split('@')[0];
     if (!validEmail(email) || !validPassword(b.password)) throw new HttpError(400, 'Geçerli e-posta ve en az 10 karakterlik şifre gerekli.');
-    let u = await one('UPDATE users SET pass_hash=$1, platform_admin=true, active=true, invite_hash=NULL, invite_expires=NULL WHERE lower(email)=$2 RETURNING id, workspace_id', [hashPassword(b.password), email]);
+    let u = await one('UPDATE users SET pass_hash=$1, platform_admin=true, active=true, invite_hash=NULL, invite_expires=NULL, totp_enc=NULL, totp_at=NULL, totp_step=NULL, backup_codes=DEFAULT WHERE lower(email)=$2 RETURNING id, workspace_id', [hashPassword(b.password), email]);
     if (!u) {
       const home = ADMINS.length ? await one(`SELECT workspace_id FROM users WHERE lower(email) = ANY($1) ORDER BY id LIMIT 1`, [ADMINS]) : null;
       const wsId = home?.workspace_id || (await one(`INSERT INTO workspaces (name, status, plan) VALUES ('Arvela Digital','aktif','agency') RETURNING id`)).id;
