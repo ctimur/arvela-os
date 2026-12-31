@@ -19,7 +19,7 @@ export const FLOW = [
 // e: emoji, t: başlık, d: sayfa ne işe yarar (maddeler: guide-steps.mjs), tip: ipucu, n: [varsayılan sonraki sayfa, etiket], flow: büyük resmi göster, agency: yalnız yöneticiye anlamlı
 export const GUIDES = {
   bugun: { e: '☀️', t: 'Bugün', d: 'Güne buradan başlayın: sıradaki gönderi, sizi bekleyen iş ve gönderilerinizin hangi aşamada olduğu.', flow: true,
-    tip: 'Bu bölümü kapatınca kapalı kalır; üstteki "?" düğmesi yeniden açar.', n: ['/takvim', 'Takvimi aç'] },
+    tip: 'Bu bölüm her sayfada yalnız ilk girişte açık gelir; üstteki "?" düğmesi yeniden açar.', n: ['/takvim', 'Takvimi aç'] },
   baslangic: { e: '🗺️', t: 'Yol haritası', d: 'Markanızın sosyal medya yolculuğu baştan sona: hangi aşamadasınız, sırada ne var. Sosyal medya bilgisi gerekmez.', flow: true, n: ['/marka-kurulum', 'Marka kurulumu'] },
   'marka-kurulum': { e: '🧩', t: 'Marka kurulumu', d: 'Markanızı birkaç kısa adımda tanıtırsınız: işletmeniz, müşterileriniz, logonuz, marka fotoğraflarınız, konuşma tarzınız ve hesaplarınız.',
     tip: 'Fotoğraflarınız müşteride mi? Marka DNA sayfasındaki müşteri bağlantısından logo ve fotoğrafları müşteri kendisi yükleyebilir.', n: ['/baslangic', 'Yol haritası'] },
@@ -55,7 +55,8 @@ export const GUIDES = {
     tip: 'Tekrar, ilk yorum ve biçim gibi seyrek kullanılanlar "Diğer ayarlar" altındadır.', n: ['/studyo', 'Stüdyo'] },
   paylas: { e: '📲', t: 'Paylaşım sayfası', d: 'Elle paylaşılacak gönderiler için telefona uygun üç adımlı ekran.', n: ['/', 'Bugün'] },
   sablon: { e: '🖌️', t: 'Şablondan görsel', d: 'Marka renkleri, yazı tipi ve logosuyla hazır şablonlardan gönderi görseli üretir.', n: ['/gonderiler', 'Gönderiler'] },
-  markalar: { e: '🏷️', t: 'Marka bilgileri', d: 'Yönettiğiniz markalar. Her marka ayrı takvim, kanal, DNA ve strateji taşır.', n: ['/dna', 'Marka DNA'] },
+  markalar: { e: '🏷️', t: 'Tüm markalar', d: 'Bütün markalarınızın durumu tek ekranda: paylaşılamayan gönderi, kopan hesap, geciken iş, bekleyen onay ve önümüzdeki 14 gün.', tip: 'En acil marka en başta durur. Düğmeye basınca o markaya geçer ve işin ekranı açılır.', n: ['/onaylar?marka=hepsi', 'Bütün onaylar'] },
+  ara: { e: '🔎', t: 'Ara', d: 'Gönderi, marka ve sayfaları tek kutudan bulursunuz.', tip: 'Her sayfada Ctrl + K arama kutusunu açar.', n: ['/', 'Bugün'] },
   marka: { e: '🏷️', t: 'Marka kartı', d: 'Markanın temel bilgileri, ses tonu, görsel kimliği, hesapları, imzaları ve müşteri onay bağlantısı.',
     tip: 'Markayı tamamen silmek için sayfanın en altındaki "Markayı sil" bölümünü kullanın.', n: ['/kanallar', 'Sosyal hesaplar'] },
   kanallar: { e: '🔗', t: 'Sosyal hesaplar', d: 'Instagram, Facebook, LinkedIn, TikTok ve Pinterest hesaplarını bağlayınca onaylı gönderiler zamanı gelince otomatik paylaşılır.',

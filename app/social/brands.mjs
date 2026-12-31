@@ -1,12 +1,14 @@
 // Arvela Social — markalar: marka sesi, içerik sütunları, renk/yazı/logo, sosyal hesaplar (planlama).
 import { route, send, redirect, audit, need, needUsable } from './server.mjs';
 import { one, all, q } from './db.mjs';
-import { layout, csrf, opts, badge } from './ui.mjs';
+import { layout, csrf, opts } from './ui.mjs';
 import { esc, nn, int, clip, HttpError, imageType } from './lib.mjs';
 import { PLATFORMS } from './plans.mjs';
 import { FONTS, brandColors } from './templates.mjs';
 import { linksSection } from './approve.mjs';
-import { setupStatus, missingText } from './setup-core.mjs';
+import { missingText } from './setup-core.mjs';
+import { brandBoard, boardCard } from './pano.mjs';
+import { BRAND_TO } from './pano-core.mjs';
 import { setupFor } from './agency-data.mjs';
 // Marka imzaları: gönderi sonuna eklenen hazır metinler; varsayılan imza yeni gönderiye kendiliğinden eklenir
 async function sigSection(ctx, brandId, editable) {
@@ -22,7 +24,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function brandForm(ctx, b, action) {
   const c = brandColors(b); const pillars = (b.pillars || []).join('\n');
-  return `<form class="stack" method="post" action="${action}" enctype="multipart/form-data">${csrf(ctx)}
+  return `<form class="stack" data-guard method="post" action="${action}" enctype="multipart/form-data">${csrf(ctx)}
 <section class="card"><h2>Temel bilgiler</h2><div class="row"><label>Marka adı<input name="name" required maxlength="80" value="${esc(b.name)}"></label><label>Sektör<input name="sector" maxlength="80" value="${esc(b.sector || '')}" placeholder="Kafe, emlak, klinik…"></label></div>
 <div class="row"><label>Web sitesi<input name="website" maxlength="200" value="${esc(b.website || '')}" placeholder="https://"></label><label>Dil<select name="language">${opts({ tr: 'Türkçe', en: 'İngilizce', de: 'Almanca' }, b.language)}</select></label></div>
 <label>Ne satıyorsunuz? (ürün, hizmet, öne çıkan teklif)<textarea name="offer" rows="2" maxlength="1000">${esc(b.offer || '')}</textarea></label>
@@ -59,17 +61,14 @@ export function register() {
   route('POST', '/marka-sec', async (ctx, res) => {
     const b = await brandFor(ctx, ctx.body.brand_id);
     const back = String(ctx.req.headers.referer || '/'); const to = (() => { try { const u = new URL(back); return u.pathname + u.search; } catch { return '/'; } })();
-    redirect(res, to.startsWith('/') && !to.startsWith('//') ? to : '/', { 'Set-Cookie': `sb=${b.id}; Path=/; SameSite=Lax; Max-Age=31536000` });
+    redirect(res, BRAND_TO.has(ctx.body.to) ? ctx.body.to : to.startsWith('/') && !to.startsWith('//') ? to : '/', { 'Set-Cookie': `sb=${b.id}; Path=/; SameSite=Lax; Max-Age=31536000` });
   });
 
   route('GET', '/markalar', async (ctx, res) => {
-    const rows = await all(`SELECT b.*, (SELECT count(*) FROM accounts a WHERE a.brand_id=b.id)::int acc, (SELECT count(*) FROM posts p WHERE p.brand_id=b.id AND p.status<>'iptal')::int posts, (SELECT count(*) FROM media m WHERE m.brand_id=b.id AND m.kind='upload')::int visuals FROM brands b WHERE b.workspace_id=$1 ORDER BY b.id`, [ctx.ws.id]);
-    const can = rows.length < ctx.lim.brands;
-    send(res, 200, layout(ctx, 'Markalar', `<div class="page-head"><div><h1>Tüm markalar</h1><p>${rows.length} / ${ctx.lim.brands} marka kullanılıyor</p></div>
-${ctx.user.role === 'owner' ? (can ? `<form method="post" action="/markalar" class="row new-brand">${csrf(ctx)}<input name="name" maxlength="80" required placeholder="Yeni markanın adı" aria-label="Yeni markanın adı"><button class="gold">+ Yeni marka</button></form>` : `<a class="btn ghost" href="/paket">Daha fazla marka için paketi yükselt</a>`) : ''}</div>
-<div class="grid3">${rows.map(b => { const c = brandColors(b); return `<a class="card" href="/markalar/${b.id}" style="text-decoration:none;color:inherit">
-<div class="row" style="align-items:center;justify-content:space-between"><h2>${esc(b.name)}</h2><span>${['primary', 'accent', 'bg'].map(k => `<span class="swatch" style="background:${c[k]}"></span>`).join(' ')}</span></div>
-<p class="muted" style="margin:0">${esc(b.sector || 'Sektör girilmedi')} · ${b.acc} hesap · ${b.posts} gönderi</p>${!setupStatus(b, { visuals: b.visuals, accounts: b.acc }).ready ? badge('Kurulum eksik', 'warn') : badge('Hazır', 'ok')}</a>`; }).join('')}</div>`, '/markalar'));
+    const rows = await brandBoard(ctx); const can = rows.length < ctx.lim.brands; const busy = rows.filter(x => x.h.level < 9).length;
+    send(res, 200, layout(ctx, 'Markalar', `<div class="page-head"><div><h1>Tüm markalar</h1><p>${rows.length > 1 ? (busy ? `${busy} markada yapılacak iş var. En acil olan başta.` : 'Bütün markalar yolunda.') + ' ' : ''}${rows.length} / ${ctx.lim.brands} marka kullanılıyor</p></div>
+${ctx.user.role === 'owner' ? (can ? `<form method="post" action="/markalar" class="row new-brand">${csrf(ctx)}<input name="name" maxlength="80" required placeholder="Yeni markanın adı" aria-label="Yeni markanın adı"><button class="ghost">+ Yeni marka</button></form>` : `<a class="btn ghost" href="/paket">Daha fazla marka için paketi yükselt</a>`) : ''}</div>
+<div class="bbs">${rows.map(boardCard(ctx)).join('')}</div>`, '/markalar'));
   });
   route('POST', '/markalar', async (ctx, res) => {
     need(ctx, 'owner'); needUsable(ctx);

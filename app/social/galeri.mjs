@@ -40,7 +40,7 @@ export const nextButton = (p, ctx, csrfHtml, back, cls = '') => { const n = next
 // İşlemden sonra yalnız bilinen sayfalara dönülür (açık yönlendirme yok)
 export const safeBack = (v, def) => /^\/(?:takvim|studyo|onaylar|gonderiler)?(?:\?[\w=&.%-]{0,200})?$/.test(String(v || '')) ? String(v) : def;
 export const withDone = (url, code) => `${url}${url.includes('?') ? '&' : '?'}tamam=${code}`;
-const DONE = { onaya: 'Onaya gönderildi 👀', onayla: 'Onaylandı. Zamanı gelince yayına çıkar 🚀', onaylaElle: 'Onaylandı. Paylaşım saatinde hatırlatırız ⏰', duzeltme: 'Düzeltme isteği iletildi ✏️', taslak: 'Taslağa alındı', iptal: 'İptal edildi', paylasildi: 'Paylaşıldı olarak işaretlendi 🎉', kaydet: 'Kaydedildi ✓',
+const DONE = { onaya: 'Onaya gönderildi 👀', onayla: 'Onaylandı. Zamanı gelince yayına çıkar 🚀', onaylaElle: 'Onaylandı. Paylaşım saatinde hatırlatırız ⏰', duzeltme: 'Düzeltme isteği iletildi ✏️', taslak: 'Taslağa alındı', iptal: 'İptal edildi', paylasildi: 'Paylaşıldı olarak işaretlendi 🎉', kaydet: 'Kaydedildi ✓', yeniden: 'Paylaşım yeniden denenecek 🔁',
   gorevEklendi: 'Görev eklendi 📋', gorevBitti: 'Görev tamamlandı ✅', gorevDurum: 'Görevin durumu değişti', gorevSilindi: 'Görev silindi', ertelendi: 'Ertelendi ⏰', boyut: 'Görünüm boyutu değişti' };
 export const doneCode = (action, p) => action === 'onayla' && p.publish_mode !== 'otomatik' ? 'onaylaElle' : action;
 export const doneToast = (ctx) => { const k = ctx.url?.searchParams.get('tamam'); const m = k && Object.hasOwn(DONE, k) && DONE[k]; return m ? `<div class="toast" role="status">${m}</div>` : ''; };
