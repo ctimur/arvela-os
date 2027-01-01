@@ -279,7 +279,7 @@ export function registerAutomation(d) {
   api('POST', '/clients', 'yaz', async (ctx, a) => {
     const b = body(ctx); if (!nn(b.name)) throw new HttpError(400, 'Firma adı gerekli.');
     const status = ['lead', 'active', 'paused', 'churned'].includes(b.status) ? b.status : 'lead';
-    const src = ['web', 'whatsapp', 'referans', 'sosyal', 'outbound', 'etkinlik', 'diger'].includes(b.lead_source) ? b.lead_source : (status === 'lead' ? 'web' : null);
+    const src = ['web', 'whatsapp', 'referans', 'sosyal', 'meta', 'outbound', 'etkinlik', 'diger'].includes(b.lead_source) ? b.lead_source : (status === 'lead' ? 'web' : null);
     const r = await one(`INSERT INTO clients (agency_id, name, sector, contact_name, phone, email, notes, status, stage, lead_source, interest, lead_score) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
       [a, nn(b.name), nn(b.sector), nn(b.contact_name), nn(b.phone), nn(b.email), nn(b.notes), status, status === 'lead' ? 'yeni' : null, src, nn(b.interest), status === 'lead' ? leadScore({ lead_source: src, phone: b.phone, email: b.email, sector: b.sector }) : null]);
     if (b.marketing_consent === true || b.marketing_consent === 'Evet') await q(`UPDATE clients SET marketing_consent_at=now(), marketing_consent_source=$1 WHERE id=$2`, [String(nn(b.consent_source) || ctx.apiKey.name).slice(0, 200), r.id]);

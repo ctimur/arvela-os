@@ -21,6 +21,7 @@ import { registerAi, migrateAi } from './ext-ai.js';
 import { createMotor, migrateMotor } from './yz-motor.js';
 import { registerToplanti, migrateToplanti } from './ext-toplanti.js';
 import { registerTakvim, migrateTakvim } from './ext-takvim.js';
+import { registerMetaForm, migrateMetaForm } from './ext-meta-form.js';
 import { registerOzet, migrateOzet, OZET_CSS } from './ext-ozet.js';
 import { registerSuggest, migrateSuggest } from './ext-suggest.js';
 import { registerOps, migrateOps } from './ext-ops.js';
@@ -39,7 +40,7 @@ import { guvenliYol } from './gorev-kural.js';
 import { THEMES } from './themes.js';
 import { NAV_CSS, DARK_CSS, NAV_ICON, navGroups } from './ext-look.js';
 
-const VERSION = '0.58.0';
+const VERSION = '0.59.0';
 let settingsApi = null;
 let notify = null;
 const PORT = Number(process.env.PORT || 3000);
@@ -905,6 +906,7 @@ const motor = createMotor({ one, all, q, withTx, HttpError });
 ai = registerAi({ motor, route, all, one, q, need, layout, h, badge, fmtDate, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, postHook: hooks.postHook, api: hooks.api, apiBody: hooks.body, onResult: (...a) => suggest.onResult(...a) });
 registerToplanti({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, nn, redirect, send, STAFF, audit, withTx, motor, aiConfig: ai.config });
 registerTakvim({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, redirect, send, STAFF, audit, withTx, safeEqual, SETUP_TOKEN, APP_URL: process.env.APP_URL });
+registerMetaForm({ route, all, one, q, need, layout, h, badge, csrfField, redirect, send, audit, withTx, safeEqual, SETUP_TOKEN, APP_URL: process.env.APP_URL, sendMail: (a, m) => hooks ? hooks.sendMail(a, m) : Promise.resolve(false) });
 ozet = registerOzet({ route, all, one, q, need, layout, h, badge, csrfField, HttpError, int, redirect, send, STAFF, audit, motor, aiConfig: ai.config, hatirlat });
 suggest = registerSuggest({ route, all, one, q, need, h, badge, fmtDate, csrfField, HttpError, int, redirect, STAFF, audit, aiDraft: (...a) => ai.draft(...a) });
 flow = registerFlow({ route, all, one, q, need, h, badge, fmtDate, csrfField, HttpError, int, redirect, STAFF, audit, TK_ST });
@@ -918,4 +920,4 @@ const gelisme = registerGelisme({ route, all, one, q, need, h, csrfField, HttpEr
 registerWork({ sure, route, all, one, q, need, layout, h, badge, fmtDate, csrfField, audit, HttpError, int, nn, opts, ROLE, PR_ST, TK_ST, AP_ST, CS_ST, STAFF, redirect, send, puan, hatirlat, projectExtra: async (ctx, pr) => (await gelisme.projeKarti(ctx, pr)) + (await playbooks.projectCard(ctx, pr)) + (await ai.projectCard(ctx, pr)), flowBanner: (ctx, pr, tasks) => flow.projectBanner(ctx, pr, tasks),
   taskExtra: async (ctx, tk) => (await flow.taskCard(ctx, tk)) + (await ai.taskCard(ctx, tk)) + (await suggest.taskCards(ctx, tk)), decisions, gorev });
 
-migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateUygulama({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migratePuan({ q })).then(() => migrateMarka({ q })).then(() => migrateHatirlat({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateMotor({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => migrateToplanti({ q })).then(() => migrateTakvim({ q })).then(() => migrateOzet({ q })).then(() => migrateSure({ q })).then(() => migrateGelisme({ q })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });
+migrate().then(() => migrateDemo({ q })).then(() => migrateInvite({ q })).then(() => migrateOps({ q })).then(() => migrateNotify({ q })).then(() => migrateUygulama({ q })).then(() => migrateSites({ q, one })).then(() => migrateQuotes({ q })).then(() => migrateInvoices({ q })).then(() => migrateWork({ q })).then(() => migratePuan({ q })).then(() => migrateMarka({ q })).then(() => migrateHatirlat({ q })).then(() => migrateSync({ q, one })).then(() => migrateAutomation({ q })).then(() => migrateCrm({ q })).then(() => migrateFreelance({ q })).then(() => migrateRetention({ q })).then(() => migratePlaybooks({ q, all })).then((n) => n && console.log(`hizmet kitabı yazıldı: ${n}`)).then(() => migrateDecisions({ q })).then(() => migrateFlow({ q })).then(() => migrateMotor({ q })).then(() => migrateAi({ q })).then(() => migrateSuggest({ q })).then(() => migrateSocial({ q })).then(() => migrateBooking({ q })).then(() => migrateGorev({ q, one })).then(() => migrateGorevPlan({ q, one })).then(() => migrateToplanti({ q })).then(() => migrateTakvim({ q })).then(() => migrateMetaForm({ q })).then(() => migrateOzet({ q })).then(() => migrateSure({ q })).then(() => migrateGelisme({ q })).then(() => loadThemes(all)).then(() => server.listen(PORT, () => console.log(`Arvela OS ${VERSION} :${PORT}`))).catch(e => { console.error('başlatılamadı', e); process.exit(1); });
