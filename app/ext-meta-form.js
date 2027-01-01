@@ -35,6 +35,7 @@ export async function migrateMetaForm({ q }) {
   // Kişisel veri burada tutulmaz: yalnız Meta kayıt numarası ve açılan aday.
   await q(`CREATE TABLE IF NOT EXISTS meta_form_basvuru (agency_id INT NOT NULL REFERENCES agencies(id), lead_id TEXT NOT NULL, client_id INT REFERENCES clients(id) ON DELETE SET NULL, form TEXT, reklam TEXT,
     geldi TIMESTAMPTZ, posta_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (agency_id, lead_id))`);
+  await q('ALTER TABLE meta_form_basvuru ADD COLUMN IF NOT EXISTS not_id INT REFERENCES client_notes(id) ON DELETE SET NULL');
 }
 
 export function registerMetaForm(d) {
@@ -60,16 +61,18 @@ export function registerMetaForm(d) {
   async function kaydet(a, form, lead) {
     if (await one('SELECT 1 FROM meta_form_basvuru WHERE agency_id=$1 AND lead_id=$2', [a, lead.id])) return;
     const v = cozumle(lead, form.questions), geldi = new Date(lead.created_time).toISOString(), ad = v.ad || v.eposta || v.telefon || 'Form başvurusu';
-    const not = ['Instagram/Facebook formu', ...v.cevaplar.map(([s, c]) => `${s}${/[?:]$/.test(s) ? '' : ':'} ${c}`), lead.ad_name ? `Reklam: ${clip(lead.ad_name, 160)}` : '', `Form: ${clip(form.name, 160)}`].filter(Boolean).join('\n');
+    const not = (fark) => ['Instagram/Facebook formu', ...fark, ...v.cevaplar.map(([s, c]) => `${s}${/[?:]$/.test(s) ? '' : ':'} ${c}`), lead.ad_name ? `Reklam: ${clip(lead.ad_name, 160)}` : '', `Form: ${clip(form.name, 160)}`].filter(Boolean).join('\n');
     const yeni = await withTx(async (tq) => {
       const ilk = (await tq('INSERT INTO meta_form_basvuru (agency_id, lead_id, form, reklam, geldi) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING lead_id', [a, lead.id, clip(form.name, 160), clip(lead.ad_name, 160), geldi])).rows[0]; if (!ilk) return null;
-      const eski = (await tq(`SELECT id, status, stage FROM clients WHERE agency_id=$1 AND NOT is_demo AND (lower(email)=$2 OR ($3<>'' AND right(regexp_replace(phone, '\\D', '', 'g'), 10)=$3)) ORDER BY id DESC LIMIT 1`, [a, v.eposta, rakam(v.telefon).length === 10 ? rakam(v.telefon) : ''])).rows[0];
+      const eski = (await tq(`SELECT id, phone, email FROM clients WHERE agency_id=$1 AND NOT is_demo AND (lower(email)=$2 OR ($3<>'' AND right(regexp_replace(phone, '\\D', '', 'g'), 10)=$3)) ORDER BY id DESC LIMIT 1`, [a, v.eposta, rakam(v.telefon).length === 10 ? rakam(v.telefon) : ''])).rows[0];
       const id = eski ? eski.id : (await tq(`INSERT INTO clients (agency_id, name, contact_name, phone, email, status, stage, lead_source, lead_score, interest, next_action, next_action_at) VALUES ($1,$2,$3,$4,$5,'lead','yeni','meta',$6,$7,'Ara: form başvurusu',now()) RETURNING id`,
         [a, ad, v.ad, v.telefon, v.eposta, leadScore({ lead_source: 'meta', phone: v.telefon, email: v.eposta }), v.konu])).rows[0].id;
       // Kayıtlı kişi yeniden başvurduysa ikinci kayıt açılmaz; kaybedilmiş aday yeniden açılır.
-      if (eski) await tq(`UPDATE clients SET next_action='Ara: yeni form başvurusu', next_action_at=now(), interest=COALESCE($2, interest), stage=CASE WHEN status='lead' AND stage='kaybedildi' THEN 'yeni' ELSE stage END WHERE id=$1`, [id, v.konu]);
-      await tq(`INSERT INTO client_notes (client_id, user_id, kind, body) VALUES ($1,NULL,'not',$2)`, [id, not]);
-      await tq('UPDATE meta_form_basvuru SET client_id=$3 WHERE agency_id=$1 AND lead_id=$2', [a, lead.id, id]); return !eski;
+      if (eski) await tq(`UPDATE clients SET next_action='Ara: yeni form başvurusu', next_action_at=now(), interest=COALESCE($2, interest), phone=COALESCE(NULLIF(phone,''), $3), email=COALESCE(NULLIF(email,''), $4), stage=CASE WHEN status='lead' AND stage='kaybedildi' THEN 'yeni' ELSE stage END WHERE id=$1`, [id, v.konu, v.telefon, v.eposta]);
+      // Kayıttakinden farklı yeni telefon/e-posta eskisinin üstüne yazılmaz, nota girer.
+      const fark = eski ? [v.telefon && eski.phone && rakam(v.telefon) !== rakam(eski.phone) ? `Yeni telefon: ${v.telefon}` : '', v.eposta && eski.email && v.eposta !== eski.email.toLowerCase() ? `Yeni e-posta: ${v.eposta}` : ''] : [];
+      const nid = (await tq(`INSERT INTO client_notes (client_id, user_id, kind, body) VALUES ($1,NULL,'not',$2) RETURNING id`, [id, not(fark)])).rows[0].id;
+      await tq('UPDATE meta_form_basvuru SET client_id=$3, not_id=$4 WHERE agency_id=$1 AND lead_id=$2', [a, lead.id, id, nid]); return !eski;
     });
     if (yeni === null) return;
     const b = await one('SELECT client_id FROM meta_form_basvuru WHERE agency_id=$1 AND lead_id=$2', [a, lead.id]);
@@ -77,8 +80,9 @@ export function registerMetaForm(d) {
   }
   // E-posta kayıttan kurulur: gönderim başarısızsa sonraki turda yeniden denenir.
   async function postala(a, kime) {
-    for (const x of await all(`SELECT b.lead_id, b.geldi, c.id, c.name, c.phone, c.email, c.interest, (SELECT body FROM client_notes n WHERE n.client_id=c.id AND n.body LIKE 'Instagram/Facebook formu%' ORDER BY n.id DESC LIMIT 1) metin
-      FROM meta_form_basvuru b JOIN clients c ON c.id=b.client_id WHERE b.agency_id=$1 AND b.posta_at IS NULL AND c.anonymized_at IS NULL ORDER BY b.geldi LIMIT 20`, [a])) {
+    for (const x of await all(`SELECT b.lead_id, b.geldi, c.id, c.name, c.phone, c.email, c.interest, n.body metin
+      FROM meta_form_basvuru b JOIN clients c ON c.id=b.client_id LEFT JOIN client_notes n ON n.id=b.not_id WHERE b.agency_id=$1 AND b.posta_at IS NULL AND c.anonymized_at IS NULL ORDER BY b.geldi LIMIT 20`, [a])) {
+      x.phone = String(x.metin || '').match(/^Yeni telefon: (.+)$/m)?.[1] || x.phone;
       const tel = x.phone && `tel:${String(x.phone).replace(/[^+\d]/g, '')}`, kayit = ['Kaydı Arvela OS’ta aç', `${kok}/satis/${x.id}`];
       const html = ufuk({ baslik: `Yeni başvuru: ${clip(x.name, 120)}`, metin: [[x.phone, x.email].filter(Boolean).join(' · '), String(x.metin || '').split('\n').slice(1).join('\n'), `Geldiği saat: ${zaman(x.geldi)}`],
         dugme: tel ? [`Ara: ${x.phone}`, tel] : kayit, ekler: tel ? [kayit] : [], not: 'Bu e-posta, reklam formunuz doldurulunca Arvela OS’tan gelir.' });

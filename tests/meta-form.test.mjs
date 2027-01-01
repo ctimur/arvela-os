@@ -45,6 +45,10 @@ if (process.env.TEST_DATABASE_URL) {
   postaVar = true; await M.tur(); assert.equal(posta.length, 2); await M.tur(); assert.equal(posta.length, 2);
   // telefonsuz iki ayrı kişi birbirine karışmaz
   gelen = [lead('3', { phone_number: '', email: 'a@ornek.test', full_name: '<b>A</b>' }), lead('4', { phone_number: '', email: 'b@ornek.test' })]; await M.tur(); assert.equal((await all('SELECT 1 FROM clients')).length, 3); assert.ok(!posta.some((m) => m.html.includes('<b>A</b>')));
+  // aynı turda iki başvuru: her e-posta kendi cevabını taşır; yeni telefon nota ve düğmeye girer, kayıttaki telefon değişmez
+  const k = posta.length; gelen = [lead('6', { phone_number: '+905550000009', adres: 'ikinci.test' }), lead('5', { adres: 'birinci.test' })]; await M.tur(); assert.equal(posta.length, k + 2);
+  const [p1, p2] = [posta.slice(k).find((m) => m.html.includes('birinci.test')), posta.slice(k).find((m) => m.html.includes('ikinci.test'))]; assert.ok(p1 && p2 && p1 !== p2);
+  assert.ok(p2.html.includes('tel:+905550000009') && !p1.html.includes('5550000009')); c = await one('SELECT phone, email FROM clients WHERE id=1'); assert.deepEqual([c.phone, c.email], ['0555 000 00 01', 'deneme@ornek.test']);
   // geçici sorun susar, kopan izin bir kez haber verir, düzelince uyarı sıfırlanır
   const n = posta.length; hata = { code: 4, message: 'limit' }; await M.tur(); assert.equal(posta.length, n); hata = { code: 190, message: 'expired' }; await M.tur(); await M.tur(); assert.equal(posta.length, n + 1); assert.match(posta.at(-1).subject, /gelmiyor/);
   await R['GET /ayarlar/meta-form'](ctx(), {}); assert.ok(sayfa.includes('Yeniden bağla')); hata = null; await M.tur(); assert.equal((await one('SELECT hata FROM meta_form')).hata, null);
