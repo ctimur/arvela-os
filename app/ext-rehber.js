@@ -194,6 +194,9 @@ export const YAP = [
     S('📧', 'Otomatik e-postayı seçin', 'Açıkken her onay isteğinde müşteriye bağlantı gider.', 'Choose automatic email', 'When on, each approval request sends the client a link.')]],
   [/^\/ayarlar\/randevu$/, [
     S('🗓️', 'Bağlantıyı kontrol edin', 'Siteden gelen görüşmeler bu ayarla buraya düşer.', 'Check the connection', 'Calls booked on the site arrive through this setting.')]],
+  [/^\/ayarlar\/meta-form$/, [
+    S('🔗', 'Facebook’a bir kez bağlanın', 'Sonra her başvuru kendiliğinden satış hattına düşer.', 'Connect to Facebook once', 'After that every submission lands in the sales pipeline by itself.'),
+    S('📞', 'Başvuranı aynı gün arayın', 'E-postadaki düğme telefonu doğrudan açar.', 'Call the person the same day', 'The button in the email opens the phone call directly.')]],
   [/^\/ayarlar\/demo$/, [
     S('🧪', 'Örnek veriyle deneyin', 'Demo kayıtlar kimseye e-posta ya da mesaj göndermez.', 'Try with sample data', 'Demo records never send emails or messages.')]],
   [/^\/portal$/, [

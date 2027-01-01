@@ -6,14 +6,14 @@ import { splitRecord } from './ext-settings.js';
 
 export const STAGES = { yeni: 'Yeni', ulasildi: 'Ulaşıldı', gorusme: 'Ön görüşme', teklif: 'Teklif', kazanildi: 'Kazanıldı', kaybedildi: 'Kaybedildi' };
 export const OPEN_STAGES = ['yeni', 'ulasildi', 'gorusme', 'teklif'];
-export const SOURCES = { web: 'Web formu', whatsapp: 'WhatsApp', referans: 'Referans', sosyal: 'Sosyal medya', outbound: 'Kişisel ulaşım', etkinlik: 'Etkinlik', diger: 'Diğer' };
+export const SOURCES = { web: 'Web formu', whatsapp: 'WhatsApp', referans: 'Referans', sosyal: 'Sosyal medya', meta: 'Reklam formu', outbound: 'Kişisel ulaşım', etkinlik: 'Etkinlik', diger: 'Diğer' };
 export const KINDS = { not: 'Not', arama: 'Arama', whatsapp: 'WhatsApp', eposta: 'E-posta', gorusme: 'Görüşme', karar: 'Müşteri kararı', puan: 'Memnuniyet puanı' };
 const STAGE_TONE = { yeni: 'warn', ulasildi: '', gorusme: 'warn', teklif: 'warn', kazanildi: 'ok', kaybedildi: '' };
 
 // Basit ve açıklanabilir aday puanı (0–100): kaynak, ilgi ve iletişim bilgisi.
 export function leadScore(x) {
   let s = 20;
-  if (x.lead_source === 'referans') s += 30; else if (x.lead_source === 'web') s += 20; else if (x.lead_source === 'whatsapp') s += 20; else if (x.lead_source === 'sosyal') s += 10;
+  if (x.lead_source === 'referans') s += 30; else if (x.lead_source === 'web' || x.lead_source === 'meta') s += 20; else if (x.lead_source === 'whatsapp') s += 20; else if (x.lead_source === 'sosyal') s += 10;
   if (x.phone) s += 15; if (x.email) s += 5; if (x.sector) s += 5;
   if (x.call_at) s += 15; if (x.stage === 'teklif') s += 10;
   if (Number(x.value_estimate) >= 15000) s += 10;
